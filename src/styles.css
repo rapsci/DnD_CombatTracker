@@ -1,0 +1,97 @@
+:root {
+  --bg: #15161a;
+  --surface: #1f2127;
+  --line: #353842;
+  --text: #e8e8ec;
+  --muted: #9a9daa;
+  --accent: #e0a843;
+  --bad: #e06a5e;
+  --good: #6cbf84;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+h2 { font-size: 1rem; margin: 0; }
+small, .hint { color: var(--muted); }
+a { color: var(--accent); }
+
+/* 16px verhindert das automatische Zoomen auf iOS */
+button, input { font: inherit; font-size: 1rem; color: inherit; min-height: 44px; border-radius: 8px; border: 1px solid var(--line); }
+input { background: var(--bg); padding: 0 10px; min-width: 0; width: 100%; }
+button { background: #2b2e37; padding: 0 12px; cursor: pointer; touch-action: manipulation; }
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary, button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #1b1503; font-weight: 600; }
+button.damage { border-color: var(--bad); }
+button.heal { border-color: var(--good); }
+button.remove { color: var(--bad); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.app { max-width: 1100px; margin: 0 auto; padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+header { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.round { flex: 1; font-weight: 700; }
+main, aside { padding: 12px; min-width: 0; }
+.warning { margin: 12px; padding: 10px; border: 1px solid var(--bad); border-radius: 8px; }
+.empty { color: var(--muted); text-align: center; }
+
+.combatants, .list, .dropdown { list-style: none; margin: 0; padding: 0; }
+.combatants { display: grid; gap: 10px; margin-bottom: 16px; }
+.card, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
+.card.pc { border-left: 4px solid #5b8fd9; }
+.card.monster { border-left: 4px solid var(--bad); }
+.card.active { outline: 2px solid var(--accent); background: #2a2620; }
+.card.down .who strong, .card.down .hp { opacity: 0.55; }
+.card-head { display: flex; gap: 10px; align-items: center; }
+.initiative { width: 64px; flex: none; text-align: center; font-weight: 700; font-size: 1.2rem; }
+.who { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.hp { text-align: right; }
+.hp strong { font-size: 1.4rem; }
+.temp { color: #7fb6ff; display: block; }
+.bad { color: var(--bad); }
+.hpbar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; }
+.hpbar div { height: 100%; background: var(--good); }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.actions .amount { width: 72px; flex: 1 1 60px; }
+.actions.secondary button { min-height: 36px; font-size: 0.9rem; }
+.actions.secondary .remove { margin-left: auto; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { min-height: 36px; border-radius: 18px; font-size: 0.9rem; }
+.saves { display: grid; gap: 4px; }
+.saves div { display: flex; align-items: center; gap: 8px; }
+.saves span { width: 90px; }
+.saves input { width: 28px; min-height: 28px; }
+.panel-inline { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+
+aside, .group { display: grid; gap: 12px; align-content: start; }
+.form { display: grid; gap: 8px; }
+.row { display: flex; gap: 8px; }
+.row > * { flex: 1; min-width: 0; }
+.field { display: grid; gap: 4px; }
+.field > span { font-size: 0.8rem; color: var(--muted); }
+.combobox { position: relative; }
+.dropdown { position: absolute; top: 100%; left: 0; right: 0; z-index: 2; background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; max-height: 320px; overflow-y: auto; }
+.dropdown li { display: flex; justify-content: space-between; gap: 8px; padding: 12px; cursor: pointer; }
+.dropdown li[aria-selected='true'], .dropdown li:hover { background: #3a3424; }
+.list { display: grid; gap: 6px; }
+.list li { display: flex; gap: 6px; align-items: center; }
+.list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; display: flex; gap: 6px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+nav button { flex: 1; }
+
+/* Handy: immer nur der gewählte Tab */
+@media (max-width: 899px) {
+  .app[data-tab='combat'] aside,
+  .app:not([data-tab='combat']) main,
+  .app[data-tab='add'] .group:not(.add),
+  .app[data-tab='party'] .group:not(.party),
+  .app[data-tab='more'] .group:not(.more) { display: none; }
+}
+
+/* Laptop: Kampf links, Werkzeuge rechts */
+@media (min-width: 900px) {
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 380px; align-content: start; padding-bottom: 24px; }
+  header, .warning { grid-column: 1 / -1; }
+  nav { display: none; }
+}

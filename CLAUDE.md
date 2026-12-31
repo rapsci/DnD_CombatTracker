@@ -1,0 +1,38 @@
+# DnD CombatTracker
+
+Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und am PC gut funktionieren.
+
+## Entscheidungen
+- Nur der DM benutzt die App. Keine Spieleransicht.
+- Daten liegen lokal pro Gerät (localStorage). Kein Server, kein Login. Übertragen per Export/Import.
+- Regelstand: DnD 2024 (SRD 5.2).
+- App-Sprache: Englisch.
+- Gewürfelt wird am Tisch, die App würfelt nicht.
+- Monsterdaten: nur Name, HP, AC, Initiative-Bonus.
+- Verlauf: nur Undo, kein Kampfprotokoll.
+
+## Nicht in Version 1
+Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.
+
+## Struktur
+- `src/domain/` – reine Kampflogik ohne UI, mit Tests
+- `src/storage/` – localStorage, Export/Import (Format hat eine Versionsnummer)
+- `src/components/` – React-Oberfläche
+- `src/data/monsters.json` – generiert, nicht von Hand ändern
+- `scripts/fetch-monsters.mjs` – erzeugt die Monsterdaten aus Open5e
+
+## Befehle
+- Doppelklick: `start.bat` (PC) oder `start-handy.bat` (baut die App und gibt nur `dist/` im WLAN frei; nie den Dev-Server ins WLAN stellen)
+- `npm run dev` – lokal starten
+- `npm test` – Tests
+- `npm run build` – Typprüfung und Build
+
+Hinweis Windows: Befehle aus `F:\...` (großer Laufwerksbuchstabe) starten, mit `f:\` bricht Vitest ab.
+
+## Regeln
+- Antworten an den Nutzer auf Deutsch.
+- Kampflogik gehört nach `src/domain/` und bekommt Tests.
+- UI-Änderungen in Handy- und Desktop-Breite prüfen.
+- IDs über `newId()` erzeugen: `crypto.randomUUID` gibt es über http im WLAN nicht.
+- Änderungen am gespeicherten Format müssen alte Daten weiter laden können.
+- Online: https://rapsci.github.io/DnD_CombatTracker/ (öffentliches Repository). Jeder Push auf `main` veröffentlicht automatisch, daher nur mit ausdrücklichem OK pushen.

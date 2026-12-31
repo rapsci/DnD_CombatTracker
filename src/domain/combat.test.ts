@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addCombatants, canMove, damage, emptyCombat, heal, move, nextTurn, previousTurn, removeCombatant,
+  setCondition, setInitiative, setTempHp,
+} from './combat'
+import { applyCombat, undo } from './history'
+import { searchMonsters } from './monsters'
+import { emptyData } from '../storage/storage'
+import type { Combat, Kind } from './types'
+
+const template = (name: string, kind: Kind = 'monster') => ({ name, kind, maxHp: 10, ac: 12, initiativeBonus: 1 })
+const names = (c: Combat) => c.combatants.map((x) => x.name)
+const byName = (c: Combat, name: string) => c.combatants.find((x) => x.name === name)!
+const active = (c: Combat) => c.combatants.find((x) => x.id === c.activeId)?.name
+
+/** A (20), B (15), C (10) */
+function three(): Combat {
+  let c = emptyCombat
+  for (const n of ['C', 'A', 'B']) c = addCombatants(c, template(n))
+  for (const [n, i] of [['A', 20], ['B', 15], ['C', 10]] as const) c = setInitiative(c, byName(c, n).id, i)
+  return c
+}
+
+describe('adding and ordering', () => {
+  it('numbers duplicates, including the first one', () => {
+    let c = addCombatants(emptyCombat, template('Goblin'))
+    expect(names(c)).toEqual(['Goblin'])
+    c = addCombatants(c, template('Goblin'), 2)
+    expect(names(c)).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3'])
+  })
+
+  it('sorts by initiative and only moves within a tie', () => {
+    let c = three()
+    expect(names(c)).toEqual(['A', 'B', 'C'])
+    expect(canMove(c, byName(c, 'B').id, -1)).toBe(false)
+    c = setInitiative(c, byName(c, 'B').id, 20)
+    c = move(c, byName(c, 'B').id, -1)
+    expect(names(c)).toEqual(['B', 'A', 'C'])
+  })
+})
+
+describe('turns', () => {
+  it('starts, wraps into the next round and goes back', () => {
+    let c = nextTurn(three())
+    expect([c.round, active(c)]).toEqual([1, 'A'])
+    c = nextTurn(nextTurn(nextTurn(c)))
+    expect([c.round, active(c)]).toEqual([2, 'A'])
+    c = previousTurn(c)
+    expect([c.round, active(c)]).toEqual([1, 'C'])
+  })
+
+  it('does not go back before the first turn', () => {
+    const c = nextTurn(three())
+    expect(previousTurn(c)).toBe(c)
+  })
+
+  it('skips defeated monsters but not player characters', () => {
+    let c = addCombatants(three(), template('Hero', 'pc'))
+    c = damage(damage(c, byName(c, 'B').id, 99), byName(c, 'Hero').id, 99)
+    c = nextTurn(nextTurn(c))
+    expect(active(c)).toBe('C')
+    expect(active(nextTurn(c))).toBe('Hero')
+  })
+
+  it('counts condition rounds down at the end of the target turn', () => {
+    let c = nextTurn(three())
+    c = setCondition(c, byName(c, 'A').id, 'Poisoned', { rounds: 2 })
+    c = nextTurn(c)
+    expect(byName(c, 'A').conditions).toEqual([{ name: 'Poisoned', rounds: 1 }])
+    c = nextTurn(nextTurn(nextTurn(c)))
+    expect(byName(c, 'A').conditions).toEqual([])
+  })
+
+  it('passes the turn on when the active combatant is removed', () => {
+    let c = nextTurn(three())
+    c = removeCombatant(c, byName(c, 'A').id)
+    expect([c.round, active(c)]).toEqual([1, 'B'])
+    c = nextTurn(c)
+    c = removeCombatant(c, byName(c, 'C').id)
+    expect([c.round, active(c)]).toEqual([2, 'B'])
+    expect(removeCombatant(c, byName(c, 'B').id)).toEqual(emptyCombat)
+  })
+})
+
+describe('hit points', () => {
+  it('uses temp HP first, stops at 0 and caps healing', () => {
+    let c = three()
+    const id = byName(c, 'A').id
+    c = damage(setTempHp(c, id, 5), id, 8)
+    expect([byName(c, 'A').tempHp, byName(c, 'A').hp]).toEqual([0, 7])
+    c = damage(c, id, 50)
+    expect(byName(c, 'A').hp).toBe(0)
+    c = heal(c, id, 50)
+    expect(byName(c, 'A').hp).toBe(10)
+  })
+
+  it('adds a death save failure for damage at 0 HP and resets on healing', () => {
+    let c = addCombatants(emptyCombat, template('Hero', 'pc'))
+    const id = byName(c, 'Hero').id
+    c = damage(damage(c, id, 10), id, 1)
+    expect(byName(c, 'Hero').deathSaves.failures).toBe(1)
+    c = heal(c, id, 1)
+    expect(byName(c, 'Hero').deathSaves.failures).toBe(0)
+  })
+})
+
+describe('undo', () => {
+  it('restores the previous combat and ignores changes without effect', () => {
+    const start = { ...emptyData(), combat: three() }
+    const same = applyCombat(start, (c) => damage(c, 'unknown', 3))
+    expect(same).toBe(start)
+    const hit = applyCombat(start, (c) => damage(c, byName(c, 'A').id, 3))
+    expect(undo(hit).combat).toEqual(start.combat)
+  })
+})
+
+describe('monster search', () => {
+  const list = ['Ankheg', 'Giant Ape', 'Kobold Warrior', 'Ape'].map((name) => ({ name, hp: 1, ac: 1, init: 0 }))
+  it('ranks name start before word start before substring', () => {
+    expect(searchMonsters(list, 'kob').map((m) => m.name)).toEqual(['Kobold Warrior'])
+    expect(searchMonsters(list, 'ap').map((m) => m.name)).toEqual(['Ape', 'Giant Ape'])
+    expect(searchMonsters(list, 'k')).toEqual([])
+  })
+})

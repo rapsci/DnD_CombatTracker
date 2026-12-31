@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { addCombatants, emptyCombat } from '../domain/combat'
+import { BACKUP_KEY, deserialize, emptyData, load, save, serialize, STORAGE_KEY } from './storage'
+
+const fake = (initial: Record<string, string> = {}) => {
+  const map = new Map(Object.entries(initial))
+  return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) }
+}
+
+describe('storage', () => {
+  it('round-trips saved data', () => {
+    const template = { name: 'Aria', kind: 'pc' as const, maxHp: 20, ac: 15, initiativeBonus: 2 }
+    const data = { ...emptyData(), combat: addCombatants(emptyCombat, template), party: [{ ...template, id: 'p1' }] }
+    const storage = fake()
+    expect(save(storage, data)).toBe(true)
+    expect(load(storage)).toEqual({ data })
+  })
+
+  it('rejects foreign or broken files', () => {
+    expect(() => deserialize('{"version":1}')).toThrow()
+    expect(() => deserialize(serialize(emptyData()).replace('"version":1', '"version":2'))).toThrow()
+  })
+
+  it('keeps unreadable data aside', () => {
+    const storage = fake({ [STORAGE_KEY]: 'garbage' })
+    expect(load(storage).warning).toBeTruthy()
+    expect(storage.map.get(BACKUP_KEY)).toBe('garbage')
+  })
+})

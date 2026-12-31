@@ -1,0 +1,202 @@
+import { newId } from './id'
+import type { Combat, Combatant, ConditionName, Template } from './types'
+
+export const emptyCombat: Combat = { combatants: [], activeId: null, round: 0 }
+
+const score = (c: Combatant) => c.initiative ?? -Infinity
+
+/** Fügt nach allen ein, die mindestens dieselbe Initiative haben. */
+function insertByInitiative(list: Combatant[], c: Combatant): Combatant[] {
+  const at = list.findIndex((other) => score(other) < score(c))
+  return at === -1 ? [...list, c] : [...list.slice(0, at), c, ...list.slice(at)]
+}
+
+const update = (combat: Combat, id: string, fn: (c: Combatant) => Combatant): Combat => ({
+  ...combat,
+  combatants: combat.combatants.map((c) => (c.id === id ? fn(c) : c)),
+})
+
+/** "Goblin 3" -> "Goblin", wenn es zur Nummerierung gehört */
+function numberOf(name: string, base: string): number | null {
+  if (name === base) return 0
+  if (!name.startsWith(base + ' ')) return null
+  const rest = name.slice(base.length + 1)
+  return /^\d+$/.test(rest) ? Number(rest) : null
+}
+
+export function addCombatants(combat: Combat, template: Template, count = 1): Combat {
+  const base = template.name.trim()
+  const used = combat.combatants.map((c) => numberOf(c.name, base)).filter((n): n is number => n !== null)
+  const numbered = count > 1 || used.length > 0
+  let next = used.length ? Math.max(...used) : 0
+
+  // Ein bisher allein stehender "Goblin" wird zu "Goblin 1"
+  let combatants = combat.combatants
+  if (numbered && used.includes(0)) {
+    next += 1
+    const renamed = `${base} ${next}`
+    combatants = combatants.map((c) => (c.name === base ? { ...c, name: renamed } : c))
+  }
+
+  for (let i = 0; i < count; i++) {
+    next += 1
+    combatants = insertByInitiative(combatants, {
+      name: numbered ? `${base} ${next}` : base,
+      kind: template.kind,
+      maxHp: template.maxHp,
+      ac: template.ac,
+      initiativeBonus: template.initiativeBonus,
+      id: newId(),
+      initiative: null,
+      hp: template.maxHp,
+      tempHp: 0,
+      conditions: [],
+      deathSaves: { successes: 0, failures: 0 },
+    })
+  }
+  return { ...combat, combatants }
+}
+
+export function setInitiative(combat: Combat, id: string, initiative: number | null): Combat {
+  const target = combat.combatants.find((c) => c.id === id)
+  if (!target || target.initiative === initiative) return combat
+  const rest = combat.combatants.filter((c) => c.id !== id)
+  return { ...combat, combatants: insertByInitiative(rest, { ...target, initiative }) }
+}
+
+/** Verschieben ist nur bei Gleichstand erlaubt. */
+export function canMove(combat: Combat, id: string, direction: -1 | 1): boolean {
+  const i = combat.combatants.findIndex((c) => c.id === id)
+  const a = combat.combatants[i]
+  const b = combat.combatants[i + direction]
+  return !!a && !!b && a.initiative === b.initiative
+}
+
+export function move(combat: Combat, id: string, direction: -1 | 1): Combat {
+  if (!canMove(combat, id, direction)) return combat
+  const i = combat.combatants.findIndex((c) => c.id === id)
+  const combatants = [...combat.combatants]
+  ;[combatants[i], combatants[i + direction]] = [combatants[i + direction], combatants[i]]
+  return { ...combat, combatants }
+}
+
+/** Monster mit 0 HP werden übersprungen; Spielercharaktere brauchen ihren Zug für Death Saves. */
+export const takesTurns = (c: Combatant) => c.kind === 'pc' || c.hp > 0
+
+/** Am Ende des eigenen Zuges zählt die Dauer der Conditions herunter. */
+const tickConditions = (c: Combatant): Combatant => ({
+  ...c,
+  conditions: c.conditions
+    .map((k) => (k.rounds === undefined ? k : { ...k, rounds: k.rounds - 1 }))
+    .filter((k) => k.rounds === undefined || k.rounds > 0),
+})
+
+export function nextTurn(combat: Combat): Combat {
+  const list = combat.combatants
+  if (!list.some(takesTurns)) return combat
+  if (combat.round === 0) return { ...combat, round: 1, activeId: list.find(takesTurns)!.id }
+
+  const current = list.findIndex((c) => c.id === combat.activeId)
+  let i = current
+  let round = combat.round
+  do {
+    i += 1
+    if (i >= list.length) {
+      i = 0
+      round += 1
+    }
+  } while (!takesTurns(list[i]))
+
+  const ticked = current === -1 ? combat : update(combat, list[current].id, tickConditions)
+  return { ...ticked, round, activeId: list[i].id }
+}
+
+/** Nur zum Zurückblättern; abgelaufene Conditions stellt Undo wieder her. */
+export function previousTurn(combat: Combat): Combat {
+  const list = combat.combatants
+  if (combat.round === 0 || !list.some(takesTurns)) return combat
+  let i = list.findIndex((c) => c.id === combat.activeId)
+  let round = combat.round
+  do {
+    i -= 1
+    if (i < 0) {
+      i = list.length - 1
+      round -= 1
+    }
+  } while (!takesTurns(list[i]))
+  return round < 1 ? combat : { ...combat, round, activeId: list[i].id }
+}
+
+export function removeCombatant(combat: Combat, id: string): Combat {
+  // Ist der Entfernte gerade dran, geht der Zug vorher weiter
+  let next = combat
+  if (combat.activeId === id) {
+    next = nextTurn(combat)
+    if (next.activeId === id) next = { ...next, round: combat.round, activeId: null }
+  }
+  const combatants = next.combatants.filter((c) => c.id !== id)
+  if (!combatants.length) return emptyCombat
+  if (next.round > 0 && next.activeId === null) {
+    return { ...next, combatants, activeId: (combatants.find(takesTurns) ?? combatants[0]).id }
+  }
+  return { ...next, combatants }
+}
+
+export function damage(combat: Combat, id: string, amount: number): Combat {
+  if (amount <= 0) return combat
+  return update(combat, id, (c) => {
+    const absorbed = Math.min(c.tempHp, amount)
+    const rest = amount - absorbed
+    // Schaden bei 0 HP ist für Spielercharaktere ein misslungener Death Save
+    const failed = c.kind === 'pc' && c.hp === 0 && rest > 0
+    return {
+      ...c,
+      tempHp: c.tempHp - absorbed,
+      hp: Math.max(0, c.hp - rest),
+      deathSaves: failed
+        ? { ...c.deathSaves, failures: Math.min(3, c.deathSaves.failures + 1) }
+        : c.deathSaves,
+    }
+  })
+}
+
+export function heal(combat: Combat, id: string, amount: number): Combat {
+  if (amount <= 0) return combat
+  return update(combat, id, (c) => ({
+    ...c,
+    hp: Math.min(c.maxHp, c.hp + amount),
+    deathSaves: { successes: 0, failures: 0 },
+  }))
+}
+
+export const setTempHp = (combat: Combat, id: string, tempHp: number): Combat =>
+  update(combat, id, (c) => ({ ...c, tempHp: Math.max(0, tempHp) }))
+
+export const setDeathSaves = (combat: Combat, id: string, key: 'successes' | 'failures', value: number): Combat =>
+  update(combat, id, (c) => ({ ...c, deathSaves: { ...c.deathSaves, [key]: Math.max(0, Math.min(3, value)) } }))
+
+export const editCombatant = (combat: Combat, id: string, changes: Omit<Template, 'kind'>): Combat =>
+  update(combat, id, (c) => ({ ...c, ...changes, hp: Math.min(c.hp, changes.maxHp) }))
+
+/** Setzt eine Condition oder ersetzt die vorhandene gleichen Namens. */
+export const setCondition = (
+  combat: Combat,
+  id: string,
+  name: ConditionName,
+  options: { rounds?: number; level?: number } = {},
+): Combat =>
+  update(combat, id, (c) => {
+    const condition = {
+      name,
+      ...(options.rounds && options.rounds > 0 ? { rounds: options.rounds } : {}),
+      ...(name === 'Exhaustion' ? { level: Math.max(1, Math.min(6, options.level ?? 1)) } : {}),
+    }
+    const exists = c.conditions.some((k) => k.name === name)
+    return {
+      ...c,
+      conditions: exists ? c.conditions.map((k) => (k.name === name ? condition : k)) : [...c.conditions, condition],
+    }
+  })
+
+export const removeCondition = (combat: Combat, id: string, name: ConditionName): Combat =>
+  update(combat, id, (c) => ({ ...c, conditions: c.conditions.filter((k) => k.name !== name) }))
