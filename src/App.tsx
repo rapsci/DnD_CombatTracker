@@ -1,93 +1,73 @@
-import { useEffect, useState } from 'react'
-import { AddPanel } from './components/AddPanel'
-import { CombatantCard } from './components/CombatantCard'
-import { Icon } from './components/Icon'
-import { BackupPanel, EncounterPanel, MonsterPanel, PartyPanel } from './components/LibraryPanels'
-import { addCombatants, emptyCombat, nextTurn, previousTurn, takesTurns } from './domain/combat'
-import { applyCombat, undo } from './domain/history'
-import { saveMonster } from './domain/monsters'
-import type { Combat } from './domain/types'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { AdventureView } from './components/AdventureView'
+import { MainMenu } from './components/MainMenu'
+import { addAdventure, newAdventure } from './domain/adventures'
 import { load, save } from './storage/storage'
 
-const TABS = [
-  ['combat', 'Combat', 'fighter'],
-  ['add', 'Add', 'monster'],
-  ['party', 'Party', 'hero'],
-  ['more', 'More', 'book'],
-] as const
+/** Offenes Adventure im Browserverlauf, damit "Zurück" am Handy ins Menü führt statt aus der App. */
+const adventureInHistory = (): string | null => window.history.state?.adventure ?? null
 
 export function App() {
   const [initial] = useState(() => load(localStorage))
   const [data, setData] = useState(initial.data)
   const [saved, setSaved] = useState(true)
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('combat')
+  const [openId, setOpenId] = useState<string | null>(null)
 
   useEffect(() => setSaved(save(localStorage, data)), [data])
 
-  const change = (fn: (c: Combat) => Combat) => setData((d) => applyCombat(d, fn))
-  const { combat, history } = data
-  const canStart = combat.combatants.some(takesTurns)
+  useEffect(() => {
+    // Die App startet immer im Menü, auch nach dem Neuladen in einem Adventure
+    window.history.replaceState(null, '')
+    window.history.scrollRestoration = 'manual'
+    const onPopState = () => setOpenId(adventureInHistory())
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
 
-  return (
-    <div className="app" data-tab={tab}>
-      <header>
-        <div className="round">
-          {combat.round ? <>Round <strong>{combat.round}</strong></> : 'Not started'}
-        </div>
-        <button disabled={!history.length} onClick={() => setData(undo)}>Undo</button>
-        <button disabled={!combat.round} onClick={() => change(previousTurn)}>Previous</button>
-        <button className="primary" disabled={!canStart} onClick={() => change(nextTurn)}>
-          {combat.round ? 'Next turn' : 'Start'}
-        </button>
-      </header>
+  useLayoutEffect(() => {
+    // Klammern nötig: neue Browser geben hier ein Promise zurück, React hielte es für die Aufräumfunktion
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [openId])
 
+  const open = (id: string) => {
+    window.history.pushState({ adventure: id }, '')
+    setOpenId(id)
+  }
+
+  const create = (name: string) => {
+    const adventure = newAdventure(name)
+    setData((d) => addAdventure(d, adventure))
+    open(adventure.id)
+  }
+
+  const warnings = (
+    <>
       {initial.warning && <p className="warning" role="alert">{initial.warning}</p>}
       {!saved && <p className="warning" role="alert">Could not save. Export a backup before closing this page.</p>}
+    </>
+  )
 
-      <main>
-        {combat.combatants.length === 0 ? (
-          <div className="empty">
-            <Icon name="dragon" />
-            <p>No combatants yet. Add monsters or your party.</p>
-          </div>
-        ) : (
-          <>
-            <ul className="combatants">
-              {combat.combatants.map((c) => (
-                <CombatantCard key={c.id} c={c} state={combat} change={change} />
-              ))}
-            </ul>
-            <button className="remove" onClick={() => change(() => emptyCombat)}>Clear combat</button>
-          </>
-        )}
-      </main>
+  // Ein gelöschtes Adventure kann noch im Browserverlauf stehen, dann bleibt das Menü
+  const adventure = data.adventures.find((a) => a.id === openId)
+  useEffect(() => {
+    // Sonst spränge es ungefragt auf, sobald ein Import es wiederherstellt
+    if (openId && !adventure) setOpenId(null)
+  }, [openId, adventure])
 
-      <aside>
-        <div className="group add">
-          <AddPanel
-            ownMonsters={data.monsters}
-            onAdd={(template, count) => change((s) => addCombatants(s, template, count))}
-            onSaveMonster={(m) => setData((d) => ({ ...d, monsters: saveMonster(d.monsters, m) }))}
-          />
-        </div>
-        <div className="group party">
-          <PartyPanel data={data} setData={setData} change={change} />
-        </div>
-        <div className="group more">
-          <EncounterPanel data={data} setData={setData} change={change} />
-          <MonsterPanel data={data} setData={setData} />
-          <BackupPanel data={data} setData={setData} />
-        </div>
-      </aside>
-
-      <nav>
-        {TABS.map(([id, label, icon]) => (
-          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
-            <Icon name={icon} />
-            {label}
-          </button>
-        ))}
-      </nav>
-    </div>
+  return adventure ? (
+    <AdventureView
+      key={adventure.id}
+      adventure={adventure}
+      data={data}
+      setData={setData}
+      onClose={() => window.history.back()}
+    >
+      {warnings}
+    </AdventureView>
+  ) : (
+    <>
+      {warnings}
+      <MainMenu data={data} setData={setData} onOpen={open} onCreate={create} />
+    </>
   )
 }

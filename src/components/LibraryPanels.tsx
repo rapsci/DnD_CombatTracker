@@ -1,17 +1,27 @@
 import { useRef, useState } from 'react'
+import { addGroup, deleteGroup, deleteMember, newGroup, renameGroup, saveMember } from '../domain/adventures'
 import { addCombatants } from '../domain/combat'
 import { newId } from '../domain/id'
 import { creatureTypeOf, titleCase } from '../domain/identity'
-import { CLASS_NAMES, type AppData, type ClassName, type Combat, type PartyMember, type SavedEncounter, type Template } from '../domain/types'
+import {
+  CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type PartyGroup, type PartyMember,
+  type SavedEncounter, type Template,
+} from '../domain/types'
 import { deserialize, serialize } from '../storage/storage'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
 import { Token } from './Token'
 
-interface Props {
+interface AdventureProps {
+  adventure: Adventure
+  setAdventure: (fn: (a: Adventure) => Adventure) => void
+  change: (fn: (c: Combat) => Combat) => void
+}
+
+/** Für alles, was in allen Adventures gilt */
+interface SharedProps {
   data: AppData
   setData: (fn: (d: AppData) => AppData) => void
-  change: (fn: (c: Combat) => Combat) => void
 }
 
 const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus, side, type, class: className }: Template): Template => ({
@@ -19,7 +29,70 @@ const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus, side, type, class:
   ...(side ? { side } : {}), ...(type ? { type } : {}), ...(className ? { class: className } : {}),
 })
 
-export function PartyPanel({ data, setData, change }: Props) {
+export function PartyPanel({ adventure, setAdventure, change }: AdventureProps) {
+  const [selected, setSelected] = useState('')
+  const [groupName, setGroupName] = useState('')
+  const { parties } = adventure
+  const group = parties.find((g) => g.id === selected) ?? parties[0]
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!groupName.trim()) return
+    const created = newGroup(groupName.trim())
+    setAdventure((a) => addGroup(a, created))
+    setSelected(created.id)
+    setGroupName('')
+  }
+
+  const rename = () => {
+    const next = prompt('Rename group', group.name)?.trim()
+    if (next) setAdventure((a) => renameGroup(a, group.id, next))
+  }
+
+  return (
+    <section className="panel">
+      <h2>Party</h2>
+      {parties.length > 1 && (
+        <div className="chips" role="group" aria-label="Party groups">
+          {parties.map((g) => (
+            <button key={g.id} aria-pressed={g === group} onClick={() => setSelected(g.id)}>{g.name}</button>
+          ))}
+        </div>
+      )}
+      {group ? (
+        <>
+          <div className="group-head">
+            <h3>{group.name}</h3>
+            <button aria-label={`Rename group ${group.name}`} onClick={rename}>Rename</button>
+            <button
+              className="remove"
+              aria-label={`Delete group ${group.name}`}
+              onClick={() =>
+                confirm(`Delete group "${group.name}" and its characters?`) &&
+                setAdventure((a) => deleteGroup(a, group.id))
+              }
+            >
+              ✕
+            </button>
+          </div>
+          {/* key leert das Formular beim Wechsel, sonst landet ein Charakter in der falschen Gruppe */}
+          <GroupMembers key={group.id} group={group} adventure={adventure} setAdventure={setAdventure} change={change} />
+        </>
+      ) : (
+        <small className="hint">Create a group to add characters.</small>
+      )}
+      <form className="row new-group" onSubmit={submit}>
+        <label className="field">
+          <span>New group</span>
+          <input value={groupName} placeholder="e.g. Hirelings" onChange={(e) => setGroupName(e.target.value)} />
+        </label>
+        <button type="submit" disabled={!groupName.trim()}>Add group</button>
+      </form>
+    </section>
+  )
+}
+
+function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps & { group: PartyGroup }) {
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
   const [ac, setAc] = useState('')
@@ -27,7 +100,7 @@ export function PartyPanel({ data, setData, change }: Props) {
   const [className, setClassName] = useState<ClassName | ''>('')
   const nameInput = useRef<HTMLInputElement>(null)
 
-  const missing = (p: PartyMember) => !data.combat.combatants.some((c) => c.kind === 'pc' && c.name === p.name)
+  const missing = (p: PartyMember) => !adventure.combat.combatants.some((c) => c.kind === 'pc' && c.name === p.name)
   const add = (members: PartyMember[]) =>
     change((s) => members.filter(missing).reduce((acc, p) => addCombatants(acc, toTemplate(p)), s))
 
@@ -49,8 +122,7 @@ export function PartyPanel({ data, setData, change }: Props) {
       ac: Math.trunc(Number(ac)) || 0, initiativeBonus: Math.trunc(Number(bonus)) || 0,
       ...(className ? { class: className } : {}),
     }
-    // gleicher Name ersetzt den alten Eintrag, so aktualisiert man z. B. nach einem Level-up
-    setData((d) => ({ ...d, party: [...d.party.filter((p) => p.name !== member.name), member] }))
+    setAdventure((a) => saveMember(a, group.id, member))
     setName('')
     setHp('')
     setAc('')
@@ -59,12 +131,11 @@ export function PartyPanel({ data, setData, change }: Props) {
   }
 
   return (
-    <section className="panel">
-      <h2>Party</h2>
-      {data.party.length > 0 && (
+    <>
+      {group.members.length > 0 && (
         <>
           <ul className="list">
-            {data.party.map((p) => (
+            {group.members.map((p) => (
               <li key={p.id}>
                 <Token c={p} />
                 <span className="entry">
@@ -77,8 +148,8 @@ export function PartyPanel({ data, setData, change }: Props) {
                   className="remove"
                   aria-label={`Delete ${p.name}`}
                   onClick={() =>
-                    confirm(`Delete ${p.name} from the party?`) &&
-                    setData((d) => ({ ...d, party: d.party.filter((x) => x.id !== p.id) }))
+                    confirm(`Delete ${p.name} from ${group.name}?`) &&
+                    setAdventure((a) => deleteMember(a, group.id, p.id))
                   }
                 >
                   ✕
@@ -86,8 +157,8 @@ export function PartyPanel({ data, setData, change }: Props) {
               </li>
             ))}
           </ul>
-          <button className="primary" disabled={!data.party.some(missing)} onClick={() => add(data.party)}>
-            Add whole party
+          <button className="primary" disabled={!group.members.some(missing)} onClick={() => add(group.members)}>
+            Add whole group
           </button>
         </>
       )}
@@ -104,21 +175,21 @@ export function PartyPanel({ data, setData, change }: Props) {
         </div>
         <button type="submit">Save character</button>
       </form>
-    </section>
+    </>
   )
 }
 
-export function EncounterPanel({ data, setData, change }: Props) {
+export function EncounterPanel({ adventure, setAdventure, change }: AdventureProps) {
   const [name, setName] = useState('')
-  const monsters = data.combat.combatants.filter((c) => c.kind === 'monster')
+  const monsters = adventure.combat.combatants.filter((c) => c.kind === 'monster')
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const title = name.trim()
     if (!title || !monsters.length) return
-    if (data.encounters.some((x) => x.name === title) && !confirm(`Overwrite "${title}"?`)) return
+    if (adventure.encounters.some((x) => x.name === title) && !confirm(`Overwrite "${title}"?`)) return
     const encounter: SavedEncounter = { id: newId(), name: title, creatures: monsters.map(toTemplate) }
-    setData((d) => ({ ...d, encounters: [...d.encounters.filter((x) => x.name !== title), encounter] }))
+    setAdventure((a) => ({ ...a, encounters: [...a.encounters.filter((x) => x.name !== title), encounter] }))
     setName('')
   }
 
@@ -134,9 +205,9 @@ export function EncounterPanel({ data, setData, change }: Props) {
   return (
     <section className="panel">
       <h2>Encounters</h2>
-      {data.encounters.length > 0 && (
+      {adventure.encounters.length > 0 && (
         <ul className="list">
-          {data.encounters.map((x) => (
+          {adventure.encounters.map((x) => (
             <li key={x.id}>
               <span className="entry">
                 <strong>{x.name}</strong>
@@ -148,7 +219,7 @@ export function EncounterPanel({ data, setData, change }: Props) {
                 aria-label={`Delete ${x.name}`}
                 onClick={() =>
                   confirm(`Delete encounter "${x.name}"?`) &&
-                  setData((d) => ({ ...d, encounters: d.encounters.filter((y) => y.id !== x.id) }))
+                  setAdventure((a) => ({ ...a, encounters: a.encounters.filter((y) => y.id !== x.id) }))
                 }
               >
                 ✕
@@ -168,7 +239,7 @@ export function EncounterPanel({ data, setData, change }: Props) {
   )
 }
 
-export function MonsterPanel({ data, setData }: Omit<Props, 'change'>) {
+export function MonsterPanel({ data, setData }: SharedProps) {
   return (
     <section className="panel">
       <h2>My monsters</h2>
@@ -196,13 +267,14 @@ export function MonsterPanel({ data, setData }: Omit<Props, 'change'>) {
         </ul>
       )}
       <small className="hint">
-        Fill in "Add combatant" and press "Save monster". It then shows up in the search. Same name updates.
+        Fill in "Add combatant" and press "Save monster". It then shows up in the search in all adventures. Same name
+        updates.
       </small>
     </section>
   )
 }
 
-export function BackupPanel({ data, setData }: Omit<Props, 'change'>) {
+export function BackupPanel({ data, setData }: SharedProps) {
   const file = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
 
@@ -218,7 +290,7 @@ export function BackupPanel({ data, setData }: Omit<Props, 'change'>) {
   const importFile = async (f: File) => {
     try {
       const imported = deserialize(await f.text())
-      if (!confirm('Replace party, encounters, your monsters and current combat with this file?')) return
+      if (!confirm('Replace all adventures and your monsters with this file?')) return
       setData(() => imported)
       setMessage('Imported.')
     } catch {

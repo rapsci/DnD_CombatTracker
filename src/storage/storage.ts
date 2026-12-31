@@ -1,11 +1,13 @@
-import { emptyCombat } from '../domain/combat'
-import { CLASS_NAMES, CREATURE_TYPES, type AppData, type Combat, type Template } from '../domain/types'
+import { newAdventure, newGroup } from '../domain/adventures'
+import {
+  CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type PartyMember, type Template,
+} from '../domain/types'
 
 export const STORAGE_KEY = 'dnd-combat-tracker'
 export const BACKUP_KEY = 'dnd-combat-tracker-unreadable'
-export const VERSION = 1
+export const VERSION = 2
 
-export const emptyData = (): AppData => ({ combat: emptyCombat, history: [], party: [], encounters: [], monsters: [] })
+export const emptyData = (): AppData => ({ adventures: [], monsters: [] })
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -36,6 +38,26 @@ const isCombatant = (v: unknown) =>
 const isCombat = (v: unknown): v is Combat =>
   isObj(v) && listOf(v.combatants, isCombatant) && (v.activeId === null || isStr(v.activeId)) && isNum(v.round)
 
+const isMember = (v: unknown) => isTemplate(v) && isStr(v.id)
+
+const isGroup = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.members, isMember)
+
+const isEncounter = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.creatures, isTemplate)
+
+/** Kampf, Undo und Encounters sehen in beiden Versionen gleich aus */
+const hasCombatData = (v: Obj) => isCombat(v.combat) && listOf(v.history, isCombat) && listOf(v.encounters, isEncounter)
+
+const isAdventure = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.name) && hasCombatData(v) && listOf(v.parties, isGroup)
+
+type DataV1 = Pick<Adventure, 'combat' | 'history' | 'encounters'> & { party: PartyMember[] }
+
+/** Version 1 kannte nur einen Kampf und eine Party. Sie werden zu einem Adventure, ein leerer Stand zu keinem. */
+function migrateV1({ combat, history, party, encounters }: DataV1): Adventure[] {
+  if (![combat.combatants, history, party, encounters].some((list) => list.length)) return []
+  return [{ ...newAdventure('My adventure'), combat, history, encounters, parties: [newGroup('Party', party)] }]
+}
+
 export function serialize(data: AppData): string {
   return JSON.stringify({ version: VERSION, ...data })
 }
@@ -43,17 +65,15 @@ export function serialize(data: AppData): string {
 /** Wirft, wenn der Text kein gültiger Stand dieser App ist. */
 export function deserialize(text: string): AppData {
   const v: unknown = JSON.parse(text)
-  if (
-    !isObj(v) || v.version !== VERSION || !isCombat(v.combat) || !listOf(v.history, isCombat) ||
-    !listOf(v.party, (p) => isTemplate(p) && isStr(p.id)) ||
-    !listOf(v.encounters, (e) => isObj(e) && isStr(e.id) && isStr(e.name) && listOf(e.creatures, isTemplate)) ||
-    // fehlt bei Ständen aus älteren Versionen
-    (v.monsters !== undefined && !listOf(v.monsters, isMonster))
-  ) {
-    throw new Error('Not a combat tracker file')
+  // eigene Monster fehlen bei frühen Ständen der Version 1
+  if (isObj(v) && (v.monsters === undefined || listOf(v.monsters, isMonster))) {
+    const { adventures, monsters = [] } = v as Partial<AppData>
+    if (v.version === VERSION && listOf(adventures, isAdventure)) return { adventures: adventures!, monsters }
+    if (v.version === 1 && hasCombatData(v) && listOf(v.party, isMember)) {
+      return { adventures: migrateV1(v as unknown as DataV1), monsters }
+    }
   }
-  const { combat, history, party, encounters, monsters = [] } = v as unknown as AppData
-  return { combat, history, party, encounters, monsters }
+  throw new Error('Not a combat tracker file')
 }
 
 export function load(storage: Pick<Storage, 'getItem' | 'setItem'>): { data: AppData; warning?: string } {

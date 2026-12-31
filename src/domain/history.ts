@@ -1,15 +1,15 @@
-import type { AppData, Combat } from './types'
+import type { Adventure, Combat } from './types'
 
 export const HISTORY_LIMIT = 30
 
 /** Wendet eine Änderung am Kampf an und merkt sich den alten Stand. */
-export function applyCombat(data: AppData, change: (combat: Combat) => Combat): AppData {
-  const combat = change(data.combat)
-  if (JSON.stringify(combat) === JSON.stringify(data.combat)) return data
-  return { ...data, combat, history: [...data.history, data.combat].slice(-HISTORY_LIMIT) }
+export function applyCombat(adventure: Adventure, change: (combat: Combat) => Combat): Adventure {
+  const combat = change(adventure.combat)
+  if (JSON.stringify(combat) === JSON.stringify(adventure.combat)) return adventure
+  return { ...adventure, combat, history: [...adventure.history, adventure.combat].slice(-HISTORY_LIMIT) }
 }
 
-export function undo(data: AppData): AppData {
-  const previous = data.history.at(-1)
-  return previous ? { ...data, combat: previous, history: data.history.slice(0, -1) } : data
+export function undo(adventure: Adventure): Adventure {
+  const previous = adventure.history.at(-1)
+  return previous ? { ...adventure, combat: previous, history: adventure.history.slice(0, -1) } : adventure
 }

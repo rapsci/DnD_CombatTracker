@@ -28,6 +28,8 @@ body { margin: 0; min-height: 100dvh; background: radial-gradient(120% 480px at 
 p { margin: 0; }
 small, .hint { font-size: 0.875rem; color: var(--muted); }
 a { color: var(--gold); }
+h1 { margin: 0; font: 500 2.3rem/1.1 var(--display); }
+h3 { margin: 0; font: 700 1.15rem/1.2 var(--serif); }
 
 /* Kapitelüberschrift mit auslaufender Linie und Raute */
 h2 { display: flex; align-items: center; gap: 10px; margin: 0; font: 500 1.7rem/1 var(--display); }
@@ -52,6 +54,18 @@ button.remove { color: #f8a497; }
 
 .app { max-width: 1140px; margin: 0 auto; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 header { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; align-items: center; min-height: 64px; padding: 8px 12px; background: var(--bg); box-shadow: 0 1px var(--line), 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -1px); }
+.menu { display: grid; gap: 16px; max-width: 640px; margin: 0 auto; padding: 24px 12px calc(24px + env(safe-area-inset-bottom)); }
+.menu > *, .adventures > * { min-width: 0; }
+.adventures { display: grid; gap: 8px; }
+.adventures .panel { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
+/* Die ganze Zeile öffnet das Adventure */
+.open-adventure { flex: 1; display: flex; gap: 12px; align-items: center; min-width: 0; min-height: 56px; padding: 0; background: none; text-align: left; font-weight: 400; }
+.open-adventure .icon { flex: none; width: 32px; color: var(--gold); }
+.open-adventure .entry strong { font-size: 1.25rem; }
+/* Nicht in der festen Kopfzeile, dort fehlt am Handy der Platz */
+.crumb { display: flex; gap: 12px; align-items: center; padding: 8px 12px 0; min-width: 0; }
+.crumb button { flex: none; background: none; padding: 0 8px 0 0; color: var(--gold); }
+.crumb h1 { flex: 1; min-width: 0; font-size: 1.35rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .round { flex: 1; font: 500 1.25rem/1 var(--display); }
 .round strong { font-size: 2.3rem; font-weight: 600; color: var(--gold); vertical-align: -0.12em; }
 main, aside { padding: 16px 12px; min-width: 0; }
@@ -85,7 +99,7 @@ main, aside { padding: 16px 12px; min-width: 0; }
 [data-look='undead'] { --tint: #35504e; }
 [data-look='hero'] { --tint: #274665; }
 
-.combatants, .list, .dropdown { list-style: none; margin: 0; padding: 0; }
+.combatants, .adventures, .list, .dropdown { list-style: none; margin: 0; padding: 0; }
 .combatants { display: grid; gap: 8px; margin-bottom: 20px; }
 /* corner-shape: Statblock-Ecken, wo der Browser es kann, sonst normal gerundet */
 .card, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; corner-shape: scoop; }
@@ -155,6 +169,11 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 /* im Kartenfluss, sonst verdeckt die Navigation am Handy das Listenende */
 .dropdown.inline { position: static; max-height: 260px; box-shadow: none; }
 .dropdown .token, .list .token { --size: 36px; border-width: 2px; }
+.group-head { display: flex; gap: 8px; align-items: center; }
+.group-head h3 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.chips button { max-width: 100%; overflow-wrap: anywhere; }
+.new-group { align-items: end; border-top: 1px solid var(--line); padding-top: 12px; }
+.new-group button { flex: none; }
 .list { display: grid; gap: 10px; }
 .list li { display: flex; gap: 8px; align-items: center; }
 .entry { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
@@ -190,7 +209,7 @@ nav .icon { width: 24px; }
 /* Laptop: Kampf links, Werkzeuge rechts */
 @media (min-width: 900px) {
   .app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; align-content: start; padding-bottom: 24px; }
-  header, .warning { grid-column: 1 / -1; }
+  .crumb, header, .warning { grid-column: 1 / -1; }
   .card { scroll-margin-bottom: 16px; }
   nav { display: none; }
 }

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { newAdventure } from './adventures'
 import {
   addCombatants, canMove, damage, editCombatant, emptyCombat, heal, move, nextTurn, previousTurn, removeCombatant,
   setCondition, setRoll, setTempHp, sideOf,
 } from './combat'
 import { applyCombat, undo } from './history'
 import { mergeMonsters, saveMonster, searchMonsters } from './monsters'
-import { emptyData } from '../storage/storage'
 import type { Combat, Kind } from './types'
 
 const template = (name: string, kind: Kind = 'monster') => ({ name, kind, maxHp: 10, ac: 12, initiativeBonus: 1 })
@@ -137,7 +137,7 @@ describe('hit points', () => {
 
 describe('undo', () => {
   it('restores the previous combat and ignores changes without effect', () => {
-    const start = { ...emptyData(), combat: three() }
+    const start = { ...newAdventure('Test'), combat: three() }
     const same = applyCombat(start, (c) => damage(c, 'unknown', 3))
     expect(same).toBe(start)
     const hit = applyCombat(start, (c) => damage(c, byName(c, 'A').id, 3))

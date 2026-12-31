@@ -4,6 +4,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 
 ## Entscheidungen
 - Nur der DM benutzt die App. Keine Spieleransicht.
+- Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigener Kampf mit Undo, eigene Encounters, beliebig viele Party-Gruppen. Eigene Monster und das Backup gelten für alle Adventures.
 - Daten liegen lokal pro Gerät (localStorage). Kein Server, kein Login. Übertragen per Export/Import.
 - Regelstand: DnD 2024 (SRD 5.2).
 - App-Sprache: Englisch.

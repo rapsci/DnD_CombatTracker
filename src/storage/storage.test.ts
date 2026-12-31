@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { newAdventure, newGroup } from '../domain/adventures'
 import { addCombatants, emptyCombat, setCondition } from '../domain/combat'
+import type { Adventure, AppData } from '../domain/types'
 import { BACKUP_KEY, deserialize, emptyData, load, save, serialize, STORAGE_KEY } from './storage'
 
 const fake = (initial: Record<string, string> = {}) => {
@@ -7,38 +9,55 @@ const fake = (initial: Record<string, string> = {}) => {
   return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => void map.set(k, v) }
 }
 
+const wolf = { name: 'Wolf', kind: 'monster' as const, maxHp: 11, ac: 12, initiativeBonus: 2 }
+const aria = { name: 'Aria', kind: 'pc' as const, maxHp: 20, ac: 15, initiativeBonus: 2 }
+
+/** Stand mit einem Adventure */
+const withAdventure = (fields: Partial<Adventure>): AppData =>
+  ({ ...emptyData(), adventures: [{ ...newAdventure('Strahd'), ...fields }] })
+
 describe('storage', () => {
   it('round-trips saved data', () => {
-    const template = { name: 'Aria', kind: 'pc' as const, maxHp: 20, ac: 15, initiativeBonus: 2 }
-    const data = { ...emptyData(), combat: addCombatants(emptyCombat, template), party: [{ ...template, id: 'p1' }] }
+    const data = withAdventure({
+      combat: addCombatants(emptyCombat, aria),
+      history: [emptyCombat],
+      parties: [newGroup('Heroes', [{ ...aria, id: 'p1' }]), newGroup('Hirelings')],
+      encounters: [{ id: 'e1', name: 'Ambush', creatures: [wolf] }],
+    })
+    data.adventures.push(newAdventure('Phandelver'))
     const storage = fake()
     expect(save(storage, data)).toBe(true)
     expect(load(storage)).toEqual({ data })
   })
 
   it('rejects foreign or broken files', () => {
+    const text = serialize(withAdventure({}))
     expect(() => deserialize('{"version":1}')).toThrow()
-    expect(() => deserialize(serialize(emptyData()).replace('"version":1', '"version":2'))).toThrow()
+    expect(() => deserialize('{"version":2}')).toThrow()
+    expect(() => deserialize(text.replace('"version":2', '"version":3'))).toThrow()
+    expect(() => deserialize(text.replace('"parties"', '"party"'))).toThrow()
+    expect(() => deserialize(text.replace('"members":[]', '"members":[{"name":"Aria"}]'))).toThrow()
   })
 
   it('loads data with and without a side and rejects unknown sides', () => {
-    const template = { name: 'Wolf', kind: 'monster' as const, maxHp: 11, ac: 12, initiativeBonus: 2 }
-    const data = { ...emptyData(), combat: addCombatants(addCombatants(emptyCombat, template), { ...template, side: 'ally' }) }
+    const data = withAdventure({ combat: addCombatants(addCombatants(emptyCombat, wolf), { ...wolf, side: 'ally' }) })
     const text = serialize(data)
     expect(deserialize(text)).toEqual(data)
     expect(() => deserialize(text.replace('"side":"ally"', '"side":"neutral"'))).toThrow()
   })
 
   it('keeps creature type and class, loads data without them and rejects unknown values', () => {
-    const wolf = { name: 'Wolf', kind: 'monster' as const, maxHp: 11, ac: 12, initiativeBonus: 2 }
-    const aria = { name: 'Aria', kind: 'pc' as const, maxHp: 20, ac: 15, initiativeBonus: 2 }
-    const old = { ...emptyData(), combat: addCombatants(emptyCombat, wolf), party: [{ ...aria, id: 'p1' }] }
+    const old = withAdventure({
+      combat: addCombatants(emptyCombat, wolf),
+      parties: [newGroup('Party', [{ ...aria, id: 'p1' }])],
+    })
     expect(deserialize(serialize(old))).toEqual(old)
 
     const data = {
-      ...emptyData(),
-      combat: addCombatants(emptyCombat, { ...wolf, type: 'beast' }),
-      party: [{ ...aria, id: 'p1', class: 'bard' as const }],
+      ...withAdventure({
+        combat: addCombatants(emptyCombat, { ...wolf, type: 'beast' }),
+        parties: [newGroup('Party', [{ ...aria, id: 'p1', class: 'bard' }])],
+      }),
       monsters: [{ name: 'Eye Tyrant', hp: 100, ac: 15, init: 3, type: 'aberration' as const }],
     }
     const text = serialize(data)
@@ -48,20 +67,18 @@ describe('storage', () => {
     }
   })
 
-  it('keeps own monsters, loads data from before they existed and rejects broken ones', () => {
+  it('keeps own monsters and rejects broken ones', () => {
     const data = { ...emptyData(), monsters: [{ name: 'Eye Tyrant', hp: 100, ac: 15, init: 3 }] }
     const text = serialize(data)
     expect(deserialize(text)).toEqual(data)
-    const { monsters: _, ...old } = JSON.parse(text)
-    expect(deserialize(JSON.stringify(old))).toEqual(emptyData())
     expect(() => deserialize(text.replace('"hp":100', '"hp":"100"'))).toThrow()
   })
 
   it('keeps conditions with known names and own texts and rejects empty names', () => {
-    let combat = addCombatants(emptyCombat, { name: 'Aria', kind: 'pc', maxHp: 20, ac: 15, initiativeBonus: 2 })
+    let combat = addCombatants(emptyCombat, aria)
     const id = combat.combatants[0].id
     combat = setCondition(setCondition(combat, id, 'Poisoned', { rounds: 2 }), id, 'On fire')
-    const data = { ...emptyData(), combat }
+    const data = withAdventure({ combat })
     const text = serialize(data)
     expect(deserialize(text)).toEqual(data)
     expect(() => deserialize(text.replace('"On fire"', '" "'))).toThrow()
@@ -71,5 +88,39 @@ describe('storage', () => {
     const storage = fake({ [STORAGE_KEY]: 'garbage' })
     expect(load(storage).warning).toBeTruthy()
     expect(storage.map.get(BACKUP_KEY)).toBe('garbage')
+  })
+})
+
+describe('data from version 1', () => {
+  const v1 = (fields: object) =>
+    JSON.stringify({ version: 1, combat: emptyCombat, history: [], party: [], encounters: [], ...fields })
+
+  it('becomes one adventure with one group', () => {
+    const combat = { ...addCombatants(emptyCombat, wolf), round: 2 }
+    const party = [{ ...aria, id: 'p1', class: 'bard' }]
+    const encounters = [{ id: 'e1', name: 'Ambush', creatures: [wolf] }]
+    const monsters = [{ name: 'Eye Tyrant', hp: 100, ac: 15, init: 3 }]
+    const storage = fake({ [STORAGE_KEY]: v1({ combat, history: [emptyCombat], party, encounters, monsters }) })
+    const { data, warning } = load(storage)
+    expect(warning).toBeUndefined()
+    expect(data).toEqual({
+      adventures: [{
+        id: expect.any(String), name: 'My adventure', combat, history: [emptyCombat], encounters,
+        parties: [{ id: expect.any(String), name: 'Party', members: party }],
+      }],
+      monsters,
+    })
+    expect(deserialize(serialize(data))).toEqual(data)
+  })
+
+  it('stays empty without content, also from before own monsters existed', () => {
+    expect(deserialize(v1({}))).toEqual(emptyData())
+    const monsters = [{ name: 'Eye Tyrant', hp: 100, ac: 15, init: 3 }]
+    expect(deserialize(v1({ monsters }))).toEqual({ adventures: [], monsters })
+  })
+
+  it('is rejected when broken', () => {
+    expect(() => deserialize(v1({ party: [aria] }))).toThrow()
+    expect(() => deserialize(v1({ combat: null }))).toThrow()
   })
 })

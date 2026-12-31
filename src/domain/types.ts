@@ -82,12 +82,25 @@ export interface SavedEncounter {
   creatures: Template[]
 }
 
-export interface AppData {
+export interface PartyGroup {
+  id: string
+  name: string
+  members: PartyMember[]
+}
+
+/** In sich geschlossen: Kampf, Gruppen und Encounters gehören nur zu diesem Adventure */
+export interface Adventure {
+  id: string
+  name: string
   combat: Combat
   /** frühere Kampfstände für Undo, neuester zuletzt */
   history: Combat[]
-  party: PartyMember[]
+  parties: PartyGroup[]
   encounters: SavedEncounter[]
-  /** selbst angelegte Monster, ergänzen die mitgelieferte Liste */
+}
+
+export interface AppData {
+  adventures: Adventure[]
+  /** selbst angelegte Monster, ergänzen die mitgelieferte Liste und gelten in allen Adventures */
   monsters: Monster[]
 }
