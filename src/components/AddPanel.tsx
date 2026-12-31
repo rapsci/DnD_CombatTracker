@@ -31,6 +31,22 @@ export function AddPanel({ onAdd }: Props) {
     setOpen(false)
   }
 
+  const clear = () => {
+    setName('')
+    setHp('')
+    setAc('')
+    setBonus('')
+    setCount('1')
+  }
+
+  // Werte eines Monsters sollen nicht versehentlich bei einem Spieler landen und umgekehrt
+  const switchKind = (next: Kind) => {
+    if (next === kind) return
+    setKind(next)
+    clear()
+    setMessage('')
+  }
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const maxHp = Math.trunc(Number(hp))
@@ -44,11 +60,7 @@ export function AddPanel({ onAdd }: Props) {
       n,
     )
     setMessage(`Added ${n > 1 ? `${n} × ` : ''}${name.trim()}.`)
-    setName('')
-    setHp('')
-    setAc('')
-    setBonus('')
-    setCount('1')
+    clear()
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -67,7 +79,7 @@ export function AddPanel({ onAdd }: Props) {
       <form className="form" onSubmit={submit}>
         <div className="row">
           {(['monster', 'pc'] as const).map((k) => (
-            <button type="button" key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
+            <button type="button" key={k} aria-pressed={kind === k} onClick={() => switchKind(k)}>
               {k === 'pc' ? 'Player' : 'Monster'}
             </button>
           ))}
