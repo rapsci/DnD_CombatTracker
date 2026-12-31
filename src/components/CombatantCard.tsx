@@ -94,7 +94,7 @@ export function CombatantCard({ c, state, change }: Props) {
             >
               {k.name}
               {k.level !== undefined && ` ${k.level}`}
-              {k.rounds !== undefined && ` (${k.rounds} rd)`} ✕
+              {k.rounds === undefined ? ' ∞' : ` (${k.rounds} rd)`} ✕
             </button>
           ))}
         </div>
@@ -203,7 +203,7 @@ function ConditionPicker({ c, change }: { c: Combatant; change: Change }) {
   return (
     <div className="panel-inline">
       <div className="row">
-        <NumberField label="Rounds" value={rounds} onChange={setRounds} />
+        <NumberField label="Rounds" value={rounds} onChange={setRounds} placeholder="∞" />
         <label className="field wide">
           <span>Condition or effect</span>
           <input
@@ -249,7 +249,7 @@ function ConditionPicker({ c, change }: { c: Combatant; change: Change }) {
           ))}
         </ul>
       )}
-      <small className="hint">Empty rounds = until removed. Counts down at the end of this creature's turn.</small>
+      <small className="hint">No entry = infinite rounds. Counts down at the end of this creature's turn.</small>
     </div>
   )
 }
