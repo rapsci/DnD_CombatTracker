@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import * as combat from '../domain/combat'
 import { CONDITION_NAMES, type Combat, type Combatant, type ConditionName } from '../domain/types'
 import { NumberField } from './NumberField'
@@ -14,10 +14,10 @@ interface Props {
 
 export function CombatantCard({ c, state, change }: Props) {
   const [amount, setAmount] = useState('')
-  const [initiative, setInitiative] = useState(c.initiative?.toString() ?? '')
+  // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
+  const [draft, setDraft] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
   const [panel, setPanel] = useState<'conditions' | 'edit' | null>(null)
-  // Undo oder Import ändern den Wert von außen
-  useEffect(() => setInitiative(c.initiative?.toString() ?? ''), [c.initiative])
 
   const active = state.activeId === c.id
   const down = c.hp === 0
@@ -28,25 +28,42 @@ export function CombatantCard({ c, state, change }: Props) {
     if (value > 0) change((s) => fn(s, c.id, value))
     setAmount('')
   }
-  const commitInitiative = () => {
-    const n = initiative.trim() === '' ? null : Math.trunc(Number(initiative))
-    change((s) => combat.setInitiative(s, c.id, n))
+  const commitRoll = () => {
+    if (draft !== null) {
+      const roll = draft.trim() === '' ? null : Math.trunc(Number(draft))
+      change((s) => combat.setRoll(s, c.id, roll))
+    }
+    setDraft(null)
+    setEditing(false)
   }
 
   return (
     <li className={`card ${role.toLowerCase()} ${active ? 'active' : ''} ${down ? 'down' : ''}`} aria-current={active || undefined}>
       <div className="card-head">
-        <input
-          className="initiative"
-          type="number"
-          aria-label={`Initiative of ${c.name}`}
-          title={`Initiative bonus ${signed(c.initiativeBonus)}`}
-          placeholder={signed(c.initiativeBonus)}
-          value={initiative}
-          onChange={(e) => setInitiative(e.target.value)}
-          onBlur={commitInitiative}
-          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-        />
+        <div className="init">
+          <input
+            className="initiative"
+            type="number"
+            aria-label={`Initiative roll of ${c.name}`}
+            title={`Enter the roll, the bonus ${signed(c.initiativeBonus)} is added`}
+            placeholder={signed(c.initiativeBonus)}
+            value={draft ?? (editing ? c.roll : c.initiative) ?? ''}
+            onFocus={(e) => {
+              setEditing(true)
+              // alten Wurf markieren, damit Tippen ihn ersetzt
+              const input = e.currentTarget
+              setTimeout(() => document.activeElement === input && input.select())
+            }}
+            onChange={(e) => setDraft(e.target.value)}
+            onBlur={commitRoll}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+          {c.roll !== undefined && (
+            <small>
+              ({c.roll} {c.initiativeBonus < 0 ? '−' : '+'} {Math.abs(c.initiativeBonus)})
+            </small>
+          )}
+        </div>
         <div className="who">
           <strong>{c.name}</strong>
           <small>

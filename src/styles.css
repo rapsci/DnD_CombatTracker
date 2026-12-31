@@ -46,7 +46,8 @@ main, aside { padding: 12px; min-width: 0; }
 .card.active { outline: 2px solid var(--accent); background: #2a2620; }
 .card.down .who strong, .card.down .hp { opacity: 0.55; }
 .card-head { display: flex; gap: 10px; align-items: center; }
-.initiative { width: 64px; flex: none; text-align: center; font-weight: 700; font-size: 1.2rem; }
+.init { display: grid; justify-items: center; gap: 2px; flex: none; }
+.initiative { width: 64px; text-align: center; font-weight: 700; font-size: 1.2rem; }
 .who { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
 .hp { text-align: right; }
 .hp strong { font-size: 1.4rem; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addCombatants, canMove, damage, editCombatant, emptyCombat, heal, move, nextTurn, previousTurn, removeCombatant,
-  setCondition, setInitiative, setTempHp, sideOf,
+  setCondition, setRoll, setTempHp, sideOf,
 } from './combat'
 import { applyCombat, undo } from './history'
 import { searchMonsters } from './monsters'
@@ -17,7 +17,7 @@ const active = (c: Combat) => c.combatants.find((x) => x.id === c.activeId)?.nam
 function three(): Combat {
   let c = emptyCombat
   for (const n of ['C', 'A', 'B']) c = addCombatants(c, template(n))
-  for (const [n, i] of [['A', 20], ['B', 15], ['C', 10]] as const) c = setInitiative(c, byName(c, n).id, i)
+  for (const [n, i] of [['A', 20], ['B', 15], ['C', 10]] as const) c = setRoll(c, byName(c, n).id, i)
   return c
 }
 
@@ -33,9 +33,24 @@ describe('adding and ordering', () => {
     let c = three()
     expect(names(c)).toEqual(['A', 'B', 'C'])
     expect(canMove(c, byName(c, 'B').id, -1)).toBe(false)
-    c = setInitiative(c, byName(c, 'B').id, 20)
+    c = setRoll(c, byName(c, 'B').id, 20)
     c = move(c, byName(c, 'B').id, -1)
     expect(names(c)).toEqual(['B', 'A', 'C'])
+  })
+})
+
+describe('initiative', () => {
+  it('adds the bonus to the roll, also after the bonus changes', () => {
+    let c = addCombatants(three(), template('D'))
+    const id = byName(c, 'D').id
+    c = setRoll(c, id, 12)
+    expect([byName(c, 'D').roll, byName(c, 'D').initiative]).toEqual([12, 13])
+    expect(names(c)).toEqual(['A', 'B', 'D', 'C'])
+    c = editCombatant(c, id, { ...byName(c, 'D'), initiativeBonus: 10 })
+    expect(byName(c, 'D').initiative).toBe(22)
+    expect(names(c)).toEqual(['D', 'A', 'B', 'C'])
+    c = setRoll(c, id, null)
+    expect([byName(c, 'D').roll, byName(c, 'D').initiative]).toEqual([undefined, null])
   })
 })
 

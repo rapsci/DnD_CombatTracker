@@ -29,7 +29,10 @@ export interface Template {
 
 export interface Combatant extends Template {
   id: string
+  /** Initiative gesamt, danach wird sortiert */
   initiative: number | null
+  /** gewürfelter Wert ohne Bonus; fehlt bei Ständen aus älteren Versionen */
+  roll?: number
   hp: number
   tempHp: number
   conditions: Condition[]

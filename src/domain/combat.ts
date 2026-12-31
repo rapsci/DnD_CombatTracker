@@ -61,11 +61,23 @@ export function addCombatants(combat: Combat, template: Template, count = 1): Co
   return { ...combat, combatants }
 }
 
-export function setInitiative(combat: Combat, id: string, initiative: number | null): Combat {
+/** Ersetzt einen Combatant und sortiert ihn nur dann neu ein, wenn sich seine Initiative ändert. */
+function place(combat: Combat, next: Combatant): Combat {
+  const current = combat.combatants.find((c) => c.id === next.id)!
+  if (current.initiative === next.initiative) return update(combat, next.id, () => next)
+  const rest = combat.combatants.filter((c) => c.id !== next.id)
+  return { ...combat, combatants: insertByInitiative(rest, next) }
+}
+
+/** Trägt den Würfelwert ein; die Initiative ist Wurf plus Bonus. null löscht beides. */
+export function setRoll(combat: Combat, id: string, roll: number | null): Combat {
   const target = combat.combatants.find((c) => c.id === id)
-  if (!target || target.initiative === initiative) return combat
-  const rest = combat.combatants.filter((c) => c.id !== id)
-  return { ...combat, combatants: insertByInitiative(rest, { ...target, initiative }) }
+  if (!target) return combat
+  const { roll: _, ...rest } = target
+  return place(
+    combat,
+    roll === null ? { ...rest, initiative: null } : { ...rest, roll, initiative: roll + rest.initiativeBonus },
+  )
 }
 
 /** Verschieben ist nur bei Gleichstand erlaubt. */
@@ -179,8 +191,13 @@ export const setTempHp = (combat: Combat, id: string, tempHp: number): Combat =>
 export const setDeathSaves = (combat: Combat, id: string, key: 'successes' | 'failures', value: number): Combat =>
   update(combat, id, (c) => ({ ...c, deathSaves: { ...c.deathSaves, [key]: Math.max(0, Math.min(3, value)) } }))
 
-export const editCombatant = (combat: Combat, id: string, changes: Omit<Template, 'kind'>): Combat =>
-  update(combat, id, (c) => ({ ...c, ...changes, hp: Math.min(c.hp, changes.maxHp) }))
+export function editCombatant(combat: Combat, id: string, changes: Omit<Template, 'kind'>): Combat {
+  const target = combat.combatants.find((c) => c.id === id)
+  if (!target) return combat
+  const next = { ...target, ...changes, hp: Math.min(target.hp, changes.maxHp) }
+  if (next.roll !== undefined) next.initiative = next.roll + next.initiativeBonus
+  return place(combat, next)
+}
 
 /** Setzt eine Condition oder ersetzt die vorhandene gleichen Namens. */
 export const setCondition = (
