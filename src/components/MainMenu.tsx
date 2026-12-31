@@ -3,6 +3,7 @@ import { deleteAdventure, updateAdventure } from '../domain/adventures'
 import type { Adventure, AppData } from '../domain/types'
 import { Icon } from './Icon'
 import { BackupPanel } from './LibraryPanels'
+import { Token } from './Token'
 
 interface Props {
   data: AppData
@@ -13,15 +14,33 @@ interface Props {
 
 const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-const summary = ({ parties, combat }: Adventure) =>
-  [
-    count(parties.length, 'group'),
-    count(parties.reduce((sum, g) => sum + g.members.length, 0), 'character'),
-    ...(combat.round ? [`Round ${combat.round}`] : combat.combatants.length ? ['Combat prepared'] : []),
-  ].join(' · ')
+/** So viele Tokens passen auch am Handy in eine Zeile */
+const MAX_TOKENS = 6
+
+function AdventureCard({ adventure: { name, parties, combat }, onOpen }: { adventure: Adventure; onOpen: () => void }) {
+  const members = parties.flatMap((g) => g.members)
+  const more = members.length - MAX_TOKENS
+  return (
+    <button className="open-adventure" onClick={onOpen}>
+      <strong>{name}</strong>
+      <small>{count(parties.length, 'group')} · {count(members.length, 'character')}</small>
+      {members.length > 0 && (
+        <span className="tokens">
+          {members.slice(0, MAX_TOKENS).map((m) => <Token key={m.id} c={m} />)}
+          {more > 0 && <small>+{more}</small>}
+        </span>
+      )}
+      {combat.combatants.length > 0 && (
+        <span className="tag">{combat.round ? `In combat · Round ${combat.round}` : 'Combat prepared'}</span>
+      )}
+    </button>
+  )
+}
 
 export function MainMenu({ data, setData, onOpen, onCreate }: Props) {
   const [name, setName] = useState('')
+  /** Adventure, dessen Rename und Delete gerade offen sind */
+  const [managing, setManaging] = useState<string | null>(null)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -30,54 +49,64 @@ export function MainMenu({ data, setData, onOpen, onCreate }: Props) {
 
   const rename = (a: Adventure) => {
     const next = prompt('Rename adventure', a.name)?.trim()
-    if (next) setData((d) => updateAdventure(d, a.id, (x) => ({ ...x, name: next })))
+    if (!next) return
+    setData((d) => updateAdventure(d, a.id, (x) => ({ ...x, name: next })))
+    setManaging(null)
   }
 
   return (
     <div className="menu">
-      <h1>Adventures</h1>
+      <h1>Adventures {data.adventures.length > 0 && <small>{data.adventures.length}</small>}</h1>
       {data.adventures.length === 0 ? (
         <div className="empty">
           <Icon name="book" />
-          <p>No adventures yet. Create your first one below.</p>
+          <p>No adventures yet. Create your first one.</p>
         </div>
       ) : (
         <ul className="adventures">
           {data.adventures.map((a) => (
             <li key={a.id} className="panel">
-              <button className="open-adventure" onClick={() => onOpen(a.id)}>
-                <Icon name="book" />
-                <span className="entry">
-                  <strong>{a.name}</strong>
-                  <small>{summary(a)}</small>
-                </span>
-              </button>
-              <button aria-label={`Rename ${a.name}`} onClick={() => rename(a)}>Rename</button>
+              <AdventureCard adventure={a} onOpen={() => onOpen(a.id)} />
               <button
-                className="remove"
-                aria-label={`Delete ${a.name}`}
-                onClick={() =>
-                  confirm(`Delete "${a.name}" with its party groups, encounters and combat?`) &&
-                  setData((d) => deleteAdventure(d, a.id))
-                }
+                className="manage"
+                aria-label={`Manage ${a.name}`}
+                aria-expanded={managing === a.id}
+                onClick={() => setManaging(managing === a.id ? null : a.id)}
               >
-                ✕
+                ⋯
               </button>
+              {managing === a.id && (
+                <div className="row">
+                  <button aria-label={`Rename ${a.name}`} onClick={() => rename(a)}>Rename</button>
+                  <button
+                    className="remove"
+                    aria-label={`Delete ${a.name}`}
+                    onClick={() =>
+                      confirm(`Delete "${a.name}" with its party groups, encounters and combat?`) &&
+                      setData((d) => deleteAdventure(d, a.id))
+                    }
+                  >
+                    Delete
+                  </button>
+                </div>
+              )}
             </li>
           ))}
         </ul>
       )}
-      <section className="panel">
-        <h2>New adventure</h2>
-        <form className="form" onSubmit={submit}>
-          <label className="field">
-            <span>Name</span>
-            <input value={name} placeholder="e.g. The Sunken Crypt" onChange={(e) => setName(e.target.value)} />
-          </label>
-          <button type="submit" className="primary" disabled={!name.trim()}>Create adventure</button>
-        </form>
-      </section>
-      <BackupPanel data={data} setData={setData} />
+      <div className="tools">
+        <section className="panel">
+          <h2>New adventure</h2>
+          <form className="form" onSubmit={submit}>
+            <label className="field">
+              <span>Name</span>
+              <input value={name} placeholder="e.g. The Sunken Crypt" onChange={(e) => setName(e.target.value)} />
+            </label>
+            <button type="submit" className="primary" disabled={!name.trim()}>Create adventure</button>
+          </form>
+        </section>
+        <BackupPanel data={data} setData={setData} />
+      </div>
     </div>
   )
 }

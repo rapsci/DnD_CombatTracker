@@ -54,14 +54,22 @@ button.remove { color: #f8a497; }
 
 .app { max-width: 1140px; margin: 0 auto; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
 header { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; align-items: center; min-height: 64px; padding: 8px 12px; background: var(--bg); box-shadow: 0 1px var(--line), 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -1px); }
-.menu { display: grid; gap: 16px; max-width: 640px; margin: 0 auto; padding: 24px 12px calc(24px + env(safe-area-inset-bottom)); }
-.menu > *, .adventures > * { min-width: 0; }
-.adventures { display: grid; gap: 8px; }
-.adventures .panel { display: flex; gap: 8px; align-items: center; padding: 8px 12px; }
-/* Die ganze Zeile öffnet das Adventure */
-.open-adventure { flex: 1; display: flex; gap: 12px; align-items: center; min-width: 0; min-height: 56px; padding: 0; background: none; text-align: left; font-weight: 400; }
-.open-adventure .icon { flex: none; width: 32px; color: var(--gold); }
-.open-adventure .entry strong { font-size: 1.25rem; }
+.menu { display: grid; gap: 16px; align-content: start; max-width: 1140px; margin: 0 auto; padding: 24px 12px calc(24px + env(safe-area-inset-bottom)); }
+.menu > *, .tools > *, .adventures > * { min-width: 0; }
+.menu h1 small { font: 400 1.1rem/1 'Alegreya Sans', system-ui, sans-serif; }
+.tools { display: grid; gap: 16px; align-content: start; }
+/* Eigener Scrollbereich, damit "New adventure" auch bei vielen Adventures erreichbar bleibt.
+   Der Auslauf unten zeigt am Handy, dass es weitergeht, dort ist der Scrollbalken meist unsichtbar. */
+.menu .adventures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; align-content: start; max-height: 60dvh; margin: -4px -4px -16px; padding: 4px 4px 28px; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a6d38 var(--well); }
+.adventures .panel { position: relative; gap: 0; padding: 0; }
+.adventures .row { padding: 0 14px 14px; }
+/* Die ganze Karte öffnet das Adventure, rechts bleibt Platz für den Button "Manage" */
+.open-adventure { display: grid; gap: 6px; justify-items: start; align-content: start; min-width: 0; padding: 14px 60px 14px 16px; border-radius: 10px; background: none; text-align: left; font-weight: 400; }
+.open-adventure strong { font: 700 1.35rem/1.15 var(--serif); overflow-wrap: anywhere; }
+.manage { position: absolute; top: 8px; right: 8px; width: 44px; padding: 0; background: none; font-size: 1.5rem; line-height: 1; }
+.manage[aria-expanded='true'] { background: var(--raised); }
+.tokens { display: flex; gap: 5px; align-items: center; }
+.tokens .token { --size: 32px; border-width: 2px; }
 /* Nicht in der festen Kopfzeile, dort fehlt am Handy der Platz */
 .crumb { display: flex; gap: 12px; align-items: center; padding: 8px 12px 0; min-width: 0; }
 .crumb button { flex: none; background: none; padding: 0 8px 0 0; color: var(--gold); }
@@ -206,8 +214,11 @@ nav .icon { width: 24px; }
   .hp-label { display: none; }
 }
 
-/* Laptop: Kampf links, Werkzeuge rechts */
+/* Laptop: Kampf oder Adventures links, Werkzeuge rechts */
 @media (min-width: 900px) {
+  .menu { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 24px; }
+  .menu h1 { grid-column: 1 / -1; }
+  .menu .adventures { max-height: calc(100dvh - 92px); }
   .app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; align-content: start; padding-bottom: 24px; }
   .crumb, header, .warning { grid-column: 1 / -1; }
   .card { scroll-margin-bottom: 16px; }
