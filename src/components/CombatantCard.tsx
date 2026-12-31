@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import * as combat from '../domain/combat'
 import { CONDITION_NAMES, type Combat, type Combatant, type ConditionName } from '../domain/types'
 import { NumberField } from './NumberField'
+import { SideToggle } from './SideToggle'
 
 type Change = (fn: (c: Combat) => Combat) => void
 
@@ -20,6 +21,7 @@ export function CombatantCard({ c, state, change }: Props) {
 
   const active = state.activeId === c.id
   const down = c.hp === 0
+  const role = c.kind === 'pc' ? 'Player' : combat.sideOf(c) === 'ally' ? 'Ally' : 'Enemy'
   const value = Math.floor(Number(amount))
 
   const apply = (fn: typeof combat.damage) => {
@@ -32,7 +34,7 @@ export function CombatantCard({ c, state, change }: Props) {
   }
 
   return (
-    <li className={`card ${c.kind} ${active ? 'active' : ''} ${down ? 'down' : ''}`} aria-current={active || undefined}>
+    <li className={`card ${role.toLowerCase()} ${active ? 'active' : ''} ${down ? 'down' : ''}`} aria-current={active || undefined}>
       <div className="card-head">
         <input
           className="initiative"
@@ -48,7 +50,7 @@ export function CombatantCard({ c, state, change }: Props) {
         <div className="who">
           <strong>{c.name}</strong>
           <small>
-            AC {c.ac} · Init {signed(c.initiativeBonus)}
+            <span className="badge">{role}</span> AC {c.ac} · Init {signed(c.initiativeBonus)}
             {down && <b className="bad"> · Down</b>}
           </small>
         </div>
@@ -186,6 +188,7 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
   const [maxHp, setMaxHp] = useState(String(c.maxHp))
   const [ac, setAc] = useState(String(c.ac))
   const [bonus, setBonus] = useState(String(c.initiativeBonus))
+  const [side, setSide] = useState(combat.sideOf(c))
 
   return (
     <form
@@ -198,6 +201,7 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
             maxHp: Math.max(1, Math.trunc(Number(maxHp)) || c.maxHp),
             ac: Math.trunc(Number(ac)) || 0,
             initiativeBonus: Math.trunc(Number(bonus)) || 0,
+            ...(c.kind === 'monster' ? { side } : {}),
           }),
         )
         onDone()
@@ -207,6 +211,7 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
         <span>Name</span>
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
+      {c.kind === 'monster' && <SideToggle value={side} onChange={setSide} />}
       <div className="row">
         <NumberField label="Max HP" value={maxHp} onChange={setMaxHp} />
         <NumberField label="AC" value={ac} onChange={setAc} />

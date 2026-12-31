@@ -14,6 +14,7 @@ export interface Condition {
 }
 
 export type Kind = 'pc' | 'monster'
+export type Side = 'ally' | 'enemy'
 
 /** Vorlage, aus der ein Combatant entsteht (Party-Mitglied, Encounter-Eintrag, Monster) */
 export interface Template {
@@ -22,6 +23,8 @@ export interface Template {
   maxHp: number
   ac: number
   initiativeBonus: number
+  /** nur Monster: fehlt = enemy. Spielercharaktere sind immer Verbündete, siehe sideOf */
+  side?: Side
 }
 
 export interface Combatant extends Template {

@@ -21,6 +21,14 @@ describe('storage', () => {
     expect(() => deserialize(serialize(emptyData()).replace('"version":1', '"version":2'))).toThrow()
   })
 
+  it('loads data with and without a side and rejects unknown sides', () => {
+    const template = { name: 'Wolf', kind: 'monster' as const, maxHp: 11, ac: 12, initiativeBonus: 2 }
+    const data = { ...emptyData(), combat: addCombatants(addCombatants(emptyCombat, template), { ...template, side: 'ally' }) }
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"side":"ally"', '"side":"neutral"'))).toThrow()
+  })
+
   it('keeps unreadable data aside', () => {
     const storage = fake({ [STORAGE_KEY]: 'garbage' })
     expect(load(storage).warning).toBeTruthy()

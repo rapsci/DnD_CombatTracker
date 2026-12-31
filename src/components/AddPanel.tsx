@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import monsters from '../data/monsters.json'
 import { searchMonsters, type Monster } from '../domain/monsters'
-import type { Kind, Template } from '../domain/types'
+import type { Kind, Side, Template } from '../domain/types'
 import { NumberField } from './NumberField'
+import { SideToggle } from './SideToggle'
 
 interface Props {
   onAdd: (template: Template, count: number) => void
@@ -15,6 +16,7 @@ export function AddPanel({ onAdd }: Props) {
   const [bonus, setBonus] = useState('')
   const [count, setCount] = useState('1')
   const [kind, setKind] = useState<Kind>('monster')
+  const [side, setSide] = useState<Side>('enemy')
   const [open, setOpen] = useState(false)
   const [cursor, setCursor] = useState(0)
   const [message, setMessage] = useState('')
@@ -35,7 +37,10 @@ export function AddPanel({ onAdd }: Props) {
     if (!name.trim() || !(maxHp > 0)) return setMessage('Name and HP are required.')
     const n = Math.max(1, Math.min(30, Math.trunc(Number(count)) || 1))
     onAdd(
-      { name: name.trim(), kind, maxHp, ac: Math.trunc(Number(ac)) || 0, initiativeBonus: Math.trunc(Number(bonus)) || 0 },
+      {
+        name: name.trim(), kind, maxHp, ac: Math.trunc(Number(ac)) || 0, initiativeBonus: Math.trunc(Number(bonus)) || 0,
+        ...(kind === 'monster' ? { side } : {}),
+      },
       n,
     )
     setMessage(`Added ${n > 1 ? `${n} × ` : ''}${name.trim()}.`)
@@ -67,6 +72,7 @@ export function AddPanel({ onAdd }: Props) {
             </button>
           ))}
         </div>
+        {kind === 'monster' && <SideToggle value={side} onChange={setSide} />}
         <label className="field combobox">
           <span>Name</span>
           <input

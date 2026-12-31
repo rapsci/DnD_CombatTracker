@@ -15,7 +15,8 @@ const listOf = (v: unknown, check: (item: unknown) => boolean) => Array.isArray(
 
 const isTemplate = (v: unknown): v is Template & Obj =>
   isObj(v) && isStr(v.name) && (v.kind === 'pc' || v.kind === 'monster') &&
-  isNum(v.maxHp) && isNum(v.ac) && isNum(v.initiativeBonus)
+  isNum(v.maxHp) && isNum(v.ac) && isNum(v.initiativeBonus) &&
+  (v.side === undefined || v.side === 'ally' || v.side === 'enemy')
 
 const isCondition = (v: unknown) =>
   isObj(v) && (CONDITION_NAMES as readonly unknown[]).includes(v.name) &&

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addCombatants, canMove, damage, emptyCombat, heal, move, nextTurn, previousTurn, removeCombatant,
-  setCondition, setInitiative, setTempHp,
+  addCombatants, canMove, damage, editCombatant, emptyCombat, heal, move, nextTurn, previousTurn, removeCombatant,
+  setCondition, setInitiative, setTempHp, sideOf,
 } from './combat'
 import { applyCombat, undo } from './history'
 import { searchMonsters } from './monsters'
@@ -36,6 +36,22 @@ describe('adding and ordering', () => {
     c = setInitiative(c, byName(c, 'B').id, 20)
     c = move(c, byName(c, 'B').id, -1)
     expect(names(c)).toEqual(['B', 'A', 'C'])
+  })
+})
+
+describe('sides', () => {
+  it('treats players as allies and monsters as enemies unless set', () => {
+    expect(sideOf(template('Hero', 'pc'))).toBe('ally')
+    expect(sideOf(template('Goblin'))).toBe('enemy')
+    expect(sideOf({ ...template('Wolf'), side: 'ally' })).toBe('ally')
+  })
+
+  it('keeps the side when adding and allows changing it', () => {
+    let c = addCombatants(emptyCombat, { ...template('Wolf'), side: 'ally' })
+    const wolf = byName(c, 'Wolf')
+    expect(wolf.side).toBe('ally')
+    c = editCombatant(c, wolf.id, { ...wolf, side: 'enemy' })
+    expect(byName(c, 'Wolf').side).toBe('enemy')
   })
 })
 

@@ -11,8 +11,8 @@ interface Props {
   change: (fn: (c: Combat) => Combat) => void
 }
 
-const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus }: Template): Template =>
-  ({ name, kind, maxHp, ac, initiativeBonus })
+const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus, side }: Template): Template =>
+  ({ name, kind, maxHp, ac, initiativeBonus, ...(side ? { side } : {}) })
 
 export function PartyPanel({ data, setData, change }: Props) {
   const [name, setName] = useState('')

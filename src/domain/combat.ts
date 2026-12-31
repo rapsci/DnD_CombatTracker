@@ -1,9 +1,12 @@
 import { newId } from './id'
-import type { Combat, Combatant, ConditionName, Template } from './types'
+import type { Combat, Combatant, ConditionName, Side, Template } from './types'
 
 export const emptyCombat: Combat = { combatants: [], activeId: null, round: 0 }
 
-const score = (c: Combatant) => c.initiative ?? -Infinity
+export const sideOf = (c: Pick<Template, 'kind' | 'side'>): Side =>
+  c.kind === 'pc' ? 'ally' : (c.side ?? 'enemy')
+
+const score =(c: Combatant) => c.initiative ?? -Infinity
 
 /** Fügt nach allen ein, die mindestens dieselbe Initiative haben. */
 function insertByInitiative(list: Combatant[], c: Combatant): Combatant[] {
@@ -46,6 +49,7 @@ export function addCombatants(combat: Combat, template: Template, count = 1): Co
       maxHp: template.maxHp,
       ac: template.ac,
       initiativeBonus: template.initiativeBonus,
+      ...(template.side ? { side: template.side } : {}),
       id: newId(),
       initiative: null,
       hp: template.maxHp,
