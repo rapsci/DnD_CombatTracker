@@ -11,3 +11,9 @@ This work includes material from the System Reference Document 5.2 ("SRD 5.2") b
 available at https://www.dndbeyond.com/srd. The SRD 5.2 is licensed under the Creative Commons Attribution 4.0
 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.
 Data retrieved via [Open5e](https://open5e.com).
+
+Icons made by Lorc and Delapouite, available at https://game-icons.net, licensed under the Creative Commons
+Attribution 3.0 License, available at https://creativecommons.org/licenses/by/3.0/. Backgrounds were removed.
+
+Fonts: Grenze Gotisch, Alegreya and Alegreya Sans, licensed under the SIL Open Font License 1.1
+(https://openfontlicense.org).

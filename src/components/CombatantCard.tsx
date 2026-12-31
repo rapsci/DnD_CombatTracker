@@ -1,9 +1,12 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import * as combat from '../domain/combat'
 import { conditionName, isBuff, searchConditions } from '../domain/conditions'
-import type { Combat, Combatant } from '../domain/types'
+import { creatureTypeOf, describe, healthState, roleOf } from '../domain/identity'
+import { CLASS_NAMES, CREATURE_TYPES, type ClassName, type Combat, type Combatant, type CreatureType } from '../domain/types'
 import { NumberField } from './NumberField'
+import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
+import { Token } from './Token'
 
 type Change = (fn: (c: Combat) => Combat) => void
 
@@ -19,11 +22,28 @@ export function CombatantCard({ c, state, change }: Props) {
   const [draft, setDraft] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [panel, setPanel] = useState<'conditions' | 'edit' | null>(null)
+  const [open, setOpen] = useState(false)
+  const card = useRef<HTMLLIElement>(null)
+  const bodyId = useId()
 
   const active = state.activeId === c.id
-  const down = c.hp === 0
-  const role = c.kind === 'pc' ? 'Player' : combat.sideOf(c) === 'ally' ? 'Ally' : 'Enemy'
+  const expanded = active || open
+  const health = healthState(c)
+  const down = health === 'down'
   const value = Math.floor(Number(amount))
+
+  // Mit jedem Zug beginnt die Liste wieder aufgeräumt
+  useEffect(() => {
+    setOpen(false)
+    setPanel(null)
+    setAmount('')
+  }, [state.activeId, state.round])
+
+  const wasActive = useRef(active)
+  useEffect(() => {
+    if (active && !wasActive.current) card.current?.scrollIntoView({ block: 'nearest' })
+    wasActive.current = active
+  }, [active])
 
   const apply = (fn: typeof combat.damage) => {
     if (value > 0) change((s) => fn(s, c.id, value))
@@ -39,7 +59,11 @@ export function CombatantCard({ c, state, change }: Props) {
   }
 
   return (
-    <li className={`card ${role.toLowerCase()} ${active ? 'active' : ''} ${down ? 'down' : ''}`} aria-current={active || undefined}>
+    <li
+      ref={card}
+      className={`card ${roleOf(c)} ${health} ${active ? 'active' : ''} ${expanded ? 'open' : ''}`}
+      aria-current={active || undefined}
+    >
       <div className="card-head">
         <div className="init">
           <input
@@ -65,102 +89,139 @@ export function CombatantCard({ c, state, change }: Props) {
             </small>
           )}
         </div>
-        <div className="who">
-          <strong>{c.name}</strong>
-          <small>
-            <span className="badge">{role}</span> AC {c.ac} · Init {signed(c.initiativeBonus)}
-            {down && <b className="bad"> · Down</b>}
-          </small>
-        </div>
-        <div className="hp">
-          <strong>{c.hp}</strong>
-          <small> / {c.maxHp} HP</small>
-          {c.tempHp > 0 && <small className="temp"> +{c.tempHp} temp</small>}
-        </div>
+        {active ? (
+          <div className="summary"><Summary c={c} expanded /></div>
+        ) : (
+          <button className="summary" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
+            <Summary c={c} expanded={open} />
+          </button>
+        )}
       </div>
 
       <div className="hpbar">
         <div style={{ width: `${c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 0}%` }} />
       </div>
 
-      {c.conditions.length > 0 && (
-        <div className="chips">
-          {c.conditions.map((k) => (
-            <button
-              key={k.name}
-              className={isBuff(k.name) ? 'chip buff' : 'chip'}
-              title="Remove"
-              onClick={() => change((s) => combat.removeCondition(s, c.id, k.name))}
-            >
-              {k.name}
-              {k.level !== undefined && ` ${k.level}`}
-              {k.rounds === undefined ? ' ∞' : ` (${k.rounds} rd)`} ✕
-            </button>
-          ))}
-        </div>
-      )}
-
-      {c.kind === 'pc' && down && (
-        <div className="saves">
-          {(['successes', 'failures'] as const).map((key) => (
-            <div key={key}>
-              <span>{key === 'successes' ? 'Successes' : 'Failures'}</span>
-              {[1, 2, 3].map((n) => (
-                <input
-                  key={n}
-                  type="checkbox"
-                  aria-label={`${key} ${n}`}
-                  checked={c.deathSaves[key] >= n}
-                  onChange={(e) => change((s) => combat.setDeathSaves(s, c.id, key, e.target.checked ? n : n - 1))}
-                />
+      {expanded && (
+        <div className="card-body" id={bodyId}>
+          {c.conditions.length > 0 && (
+            <div className="chips">
+              {c.conditions.map((k) => (
+                <button
+                  key={k.name}
+                  className={isBuff(k.name) ? 'chip buff' : 'chip'}
+                  title="Remove"
+                  onClick={() => change((s) => combat.removeCondition(s, c.id, k.name))}
+                >
+                  {k.name}
+                  {k.level !== undefined && ` ${k.level}`}
+                  {k.rounds === undefined ? ' ∞' : ` (${k.rounds} rd)`} ✕
+                </button>
               ))}
             </div>
-          ))}
+          )}
+
+          {c.kind === 'pc' && down && (
+            <div className="saves">
+              {(['successes', 'failures'] as const).map((key) => (
+                <div key={key}>
+                  <span>{key === 'successes' ? 'Successes' : 'Failures'}</span>
+                  {[1, 2, 3].map((n) => (
+                    <input
+                      key={n}
+                      type="checkbox"
+                      aria-label={`${key} ${n}`}
+                      checked={c.deathSaves[key] >= n}
+                      onChange={(e) => change((s) => combat.setDeathSaves(s, c.id, key, e.target.checked ? n : n - 1))}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="actions">
+            <input
+              className="amount"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              placeholder="HP"
+              aria-label={`Amount for ${c.name}`}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && apply(combat.damage)}
+            />
+            <button className="damage" onClick={() => apply(combat.damage)}>Damage</button>
+            <button className="heal" onClick={() => apply(combat.heal)}>Heal</button>
+            <button
+              title="Set temporary HP to this amount"
+              onClick={() => {
+                if (amount !== '') change((s) => combat.setTempHp(s, c.id, value))
+                setAmount('')
+              }}
+            >
+              Temp
+            </button>
+          </div>
+
+          <div className="actions secondary">
+            <button aria-expanded={panel === 'conditions'} onClick={() => setPanel(panel === 'conditions' ? null : 'conditions')}>
+              + Condition
+            </button>
+            <button aria-expanded={panel === 'edit'} onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit</button>
+            {combat.canMove(state, c.id, -1) && (
+              <button aria-label="Move up (tie)" onClick={() => change((s) => combat.move(s, c.id, -1))}>↑</button>
+            )}
+            {combat.canMove(state, c.id, 1) && (
+              <button aria-label="Move down (tie)" onClick={() => change((s) => combat.move(s, c.id, 1))}>↓</button>
+            )}
+            <button className="remove" onClick={() => change((s) => combat.removeCombatant(s, c.id))}>Remove</button>
+          </div>
+
+          {panel === 'conditions' && <ConditionPicker c={c} change={change} />}
+          {panel === 'edit' && <EditForm c={c} change={change} onDone={() => setPanel(null)} />}
         </div>
       )}
-
-      <div className="actions">
-        <input
-          className="amount"
-          type="number"
-          inputMode="numeric"
-          min="0"
-          placeholder="HP"
-          aria-label={`Amount for ${c.name}`}
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && apply(combat.damage)}
-        />
-        <button className="damage" onClick={() => apply(combat.damage)}>Damage</button>
-        <button className="heal" onClick={() => apply(combat.heal)}>Heal</button>
-        <button
-          title="Set temporary HP to this amount"
-          onClick={() => {
-            if (amount !== '') change((s) => combat.setTempHp(s, c.id, value))
-            setAmount('')
-          }}
-        >
-          Temp
-        </button>
-      </div>
-
-      <div className="actions secondary">
-        <button aria-expanded={panel === 'conditions'} onClick={() => setPanel(panel === 'conditions' ? null : 'conditions')}>
-          + Condition
-        </button>
-        <button aria-expanded={panel === 'edit'} onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit</button>
-        {combat.canMove(state, c.id, -1) && (
-          <button aria-label="Move up (tie)" onClick={() => change((s) => combat.move(s, c.id, -1))}>↑</button>
-        )}
-        {combat.canMove(state, c.id, 1) && (
-          <button aria-label="Move down (tie)" onClick={() => change((s) => combat.move(s, c.id, 1))}>↓</button>
-        )}
-        <button className="remove" onClick={() => change((s) => combat.removeCombatant(s, c.id))}>Remove</button>
-      </div>
-
-      {panel === 'conditions' && <ConditionPicker c={c} change={change} />}
-      {panel === 'edit' && <EditForm c={c} change={change} onDone={() => setPanel(null)} />}
     </li>
+  )
+}
+
+/** Alles, was man auch bei zugeklappter Karte sehen muss. Nur spans, weil es in einem Button steht. */
+function Summary({ c, expanded }: { c: Combatant; expanded: boolean }) {
+  const health = healthState(c)
+  const { successes, failures } = c.deathSaves
+  return (
+    <>
+      <Token c={c} down={health === 'down'} />
+      <span className="who">
+        <strong>{c.name}</strong>
+        <small>
+          <span className="role">{describe(c)}</span>
+          {health !== 'healthy' && <b className="bad"> · {health === 'down' ? 'Down' : 'Bloodied'}</b>}
+        </small>
+        {!expanded && c.kind === 'pc' && health === 'down' && (
+          <small>Death saves: {successes} passed, {failures} failed</small>
+        )}
+        {!expanded && c.conditions.length > 0 && (
+          <span className="tags">
+            {c.conditions.map((k) => (
+              <span key={k.name} className={isBuff(k.name) ? 'tag buff' : 'tag'}>
+                {k.name}{k.level !== undefined && ` ${k.level}`}{k.rounds !== undefined && ` (${k.rounds})`}
+              </span>
+            ))}
+          </span>
+        )}
+      </span>
+      <span className="ac">
+        <small>AC</small>
+        <strong>{c.ac}</strong>
+      </span>
+      <span className="hp">
+        <span><strong>{c.hp}</strong><small>/{c.maxHp}</small></span>
+        {c.tempHp > 0 ? <small className="temp">+{c.tempHp} temp</small> : <small className="hp-label">HP</small>}
+      </span>
+    </>
   )
 }
 
@@ -260,6 +321,8 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
   const [ac, setAc] = useState(String(c.ac))
   const [bonus, setBonus] = useState(String(c.initiativeBonus))
   const [side, setSide] = useState(combat.sideOf(c))
+  const [type, setType] = useState<CreatureType | ''>(creatureTypeOf(c) ?? '')
+  const [className, setClassName] = useState<ClassName | ''>(c.class ?? '')
 
   return (
     <form
@@ -272,7 +335,7 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
             maxHp: Math.max(1, Math.trunc(Number(maxHp)) || c.maxHp),
             ac: Math.trunc(Number(ac)) || 0,
             initiativeBonus: Math.trunc(Number(bonus)) || 0,
-            ...(c.kind === 'monster' ? { side } : {}),
+            ...(c.kind === 'monster' ? { side, type: type || undefined } : { class: className || undefined }),
           }),
         )
         onDone()
@@ -283,6 +346,11 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       {c.kind === 'monster' && <SideToggle value={side} onChange={setSide} />}
+      {c.kind === 'monster' ? (
+        <SelectField label="Creature type" value={type} onChange={setType} options={CREATURE_TYPES} none="Not set" />
+      ) : (
+        <SelectField label="Class" value={className} onChange={setClassName} options={CLASS_NAMES} none="Not set" />
+      )}
       <div className="row">
         <NumberField label="AC" value={ac} onChange={setAc} />
         <NumberField label="Max HP" value={maxHp} onChange={setMaxHp} />

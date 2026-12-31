@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AddPanel } from './components/AddPanel'
 import { CombatantCard } from './components/CombatantCard'
+import { Icon } from './components/Icon'
 import { BackupPanel, EncounterPanel, MonsterPanel, PartyPanel } from './components/LibraryPanels'
 import { addCombatants, emptyCombat, nextTurn, previousTurn, takesTurns } from './domain/combat'
 import { applyCombat, undo } from './domain/history'
@@ -9,10 +10,10 @@ import type { Combat } from './domain/types'
 import { load, save } from './storage/storage'
 
 const TABS = [
-  ['combat', 'Combat'],
-  ['add', 'Add'],
-  ['party', 'Party'],
-  ['more', 'More'],
+  ['combat', 'Combat', 'fighter'],
+  ['add', 'Add', 'monster'],
+  ['party', 'Party', 'hero'],
+  ['more', 'More', 'book'],
 ] as const
 
 export function App() {
@@ -30,7 +31,9 @@ export function App() {
   return (
     <div className="app" data-tab={tab}>
       <header>
-        <div className="round">{combat.round ? `Round ${combat.round}` : 'Not started'}</div>
+        <div className="round">
+          {combat.round ? <>Round <strong>{combat.round}</strong></> : 'Not started'}
+        </div>
         <button disabled={!history.length} onClick={() => setData(undo)}>Undo</button>
         <button disabled={!combat.round} onClick={() => change(previousTurn)}>Previous</button>
         <button className="primary" disabled={!canStart} onClick={() => change(nextTurn)}>
@@ -43,7 +46,10 @@ export function App() {
 
       <main>
         {combat.combatants.length === 0 ? (
-          <p className="empty">No combatants yet. Add monsters or your party.</p>
+          <div className="empty">
+            <Icon name="dragon" />
+            <p>No combatants yet. Add monsters or your party.</p>
+          </div>
         ) : (
           <>
             <ul className="combatants">
@@ -75,8 +81,9 @@ export function App() {
       </aside>
 
       <nav>
-        {TABS.map(([id, label]) => (
+        {TABS.map(([id, label, icon]) => (
           <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            <Icon name={icon} />
             {label}
           </button>
         ))}

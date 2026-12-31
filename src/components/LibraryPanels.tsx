@@ -1,9 +1,12 @@
 import { useRef, useState } from 'react'
 import { addCombatants } from '../domain/combat'
 import { newId } from '../domain/id'
-import type { AppData, Combat, PartyMember, SavedEncounter, Template } from '../domain/types'
+import { creatureTypeOf, titleCase } from '../domain/identity'
+import { CLASS_NAMES, type AppData, type ClassName, type Combat, type PartyMember, type SavedEncounter, type Template } from '../domain/types'
 import { deserialize, serialize } from '../storage/storage'
 import { NumberField } from './NumberField'
+import { SelectField } from './SelectField'
+import { Token } from './Token'
 
 interface Props {
   data: AppData
@@ -11,18 +14,31 @@ interface Props {
   change: (fn: (c: Combat) => Combat) => void
 }
 
-const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus, side }: Template): Template =>
-  ({ name, kind, maxHp, ac, initiativeBonus, ...(side ? { side } : {}) })
+const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus, side, type, class: className }: Template): Template => ({
+  name, kind, maxHp, ac, initiativeBonus,
+  ...(side ? { side } : {}), ...(type ? { type } : {}), ...(className ? { class: className } : {}),
+})
 
 export function PartyPanel({ data, setData, change }: Props) {
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
   const [ac, setAc] = useState('')
   const [bonus, setBonus] = useState('')
+  const [className, setClassName] = useState<ClassName | ''>('')
+  const nameInput = useRef<HTMLInputElement>(null)
 
   const missing = (p: PartyMember) => !data.combat.combatants.some((c) => c.kind === 'pc' && c.name === p.name)
   const add = (members: PartyMember[]) =>
     change((s) => members.filter(missing).reduce((acc, p) => addCombatants(acc, toTemplate(p)), s))
+
+  const edit = (p: PartyMember) => {
+    setName(p.name)
+    setHp(String(p.maxHp))
+    setAc(String(p.ac))
+    setBonus(String(p.initiativeBonus))
+    setClassName(p.class ?? '')
+    nameInput.current?.focus()
+  }
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -31,6 +47,7 @@ export function PartyPanel({ data, setData, change }: Props) {
     const member: PartyMember = {
       id: newId(), name: name.trim(), kind: 'pc', maxHp,
       ac: Math.trunc(Number(ac)) || 0, initiativeBonus: Math.trunc(Number(bonus)) || 0,
+      ...(className ? { class: className } : {}),
     }
     // gleicher Name ersetzt den alten Eintrag, so aktualisiert man z. B. nach einem Level-up
     setData((d) => ({ ...d, party: [...d.party.filter((p) => p.name !== member.name), member] }))
@@ -38,6 +55,7 @@ export function PartyPanel({ data, setData, change }: Props) {
     setHp('')
     setAc('')
     setBonus('')
+    setClassName('')
   }
 
   return (
@@ -48,9 +66,12 @@ export function PartyPanel({ data, setData, change }: Props) {
           <ul className="list">
             {data.party.map((p) => (
               <li key={p.id}>
-                <span>
-                  {p.name} <small>AC {p.ac} · HP {p.maxHp}</small>
+                <Token c={p} />
+                <span className="entry">
+                  <strong>{p.name}</strong>
+                  <small>{p.class && `${titleCase(p.class)} · `}AC {p.ac} · HP {p.maxHp}</small>
                 </span>
+                <button aria-label={`Edit ${p.name}`} onClick={() => edit(p)}>Edit</button>
                 <button disabled={!missing(p)} onClick={() => add([p])}>Add</button>
                 <button
                   className="remove"
@@ -73,8 +94,9 @@ export function PartyPanel({ data, setData, change }: Props) {
       <form className="form" onSubmit={submit}>
         <label className="field">
           <span>New character (same name updates)</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} />
+          <input ref={nameInput} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
+        <SelectField label="Class" value={className} onChange={setClassName} options={CLASS_NAMES} none="Not set" />
         <div className="row">
           <NumberField label="AC" value={ac} onChange={setAc} />
           <NumberField label="HP" value={hp} onChange={setHp} />
@@ -116,8 +138,9 @@ export function EncounterPanel({ data, setData, change }: Props) {
         <ul className="list">
           {data.encounters.map((x) => (
             <li key={x.id}>
-              <span>
-                {x.name} <small>{x.creatures.length} monsters</small>
+              <span className="entry">
+                <strong>{x.name}</strong>
+                <small>{x.creatures.length} {x.creatures.length === 1 ? 'monster' : 'monsters'}</small>
               </span>
               <button onClick={() => loadEncounter(x)}>Load</button>
               <button
@@ -153,8 +176,10 @@ export function MonsterPanel({ data, setData }: Omit<Props, 'change'>) {
         <ul className="list">
           {data.monsters.map((m) => (
             <li key={m.name}>
-              <span>
-                {m.name} <small>AC {m.ac} · HP {m.hp}</small>
+              <Token c={{ ...m, kind: 'monster' }} />
+              <span className="entry">
+                <strong>{m.name}</strong>
+                <small>{creatureTypeOf(m) && `${titleCase(creatureTypeOf(m)!)} · `}AC {m.ac} · HP {m.hp}</small>
               </span>
               <button
                 className="remove"
@@ -223,7 +248,9 @@ export function BackupPanel({ data, setData }: Omit<Props, 'change'>) {
       <small className="hint">
         Includes monster data from the SRD 5.2 by Wizards of the Coast LLC,{' '}
         <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, via{' '}
-        <a href="https://open5e.com" target="_blank" rel="noreferrer">Open5e</a>.
+        <a href="https://open5e.com" target="_blank" rel="noreferrer">Open5e</a>. Icons made by Lorc and Delapouite,{' '}
+        <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>, via{' '}
+        <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a>.
       </small>
     </section>
   )

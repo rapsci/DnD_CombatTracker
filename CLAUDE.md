@@ -8,10 +8,13 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Regelstand: DnD 2024 (SRD 5.2).
 - App-Sprache: Englisch.
 - Gewürfelt wird am Tisch, die App würfelt nicht.
-- Monsterdaten: nur Name, AC, HP, Initiative-Bonus. In der Oberfläche steht AC immer vor HP.
+- Monsterdaten: nur Name, AC, HP, Initiative-Bonus und Kreaturentyp (bestimmt das Icon). In der Oberfläche steht AC immer vor HP.
 - Mitgeliefert wird nur das SRD 5.2. Nicht frei lizenzierte Monster (z. B. Beholder) nie ins öffentliche Repository aufnehmen, der DM speichert sie als eigene Monster lokal.
 - Conditions: Textfeld mit Vorschlägen. Neben den offiziellen Conditions sind Buffs (nur SRD-Namen in der Liste) und freier Text erlaubt.
 - Verlauf: nur Undo, kein Kampfprotokoll.
+- Stil „Dunkles Grimoire“: Lederbraun, Knochenweiß, Blutrot für Aktionen, Gold für „am Zug“ und „gewählt“. Zierrat sparsam und nur per CSS. Schriften werden mitgeliefert, kein Google-Aufruf.
+- Combatants erkennt man am runden Token: Icon = Kreaturentyp oder Klasse, Ringfarbe = Seite, Nummer bei gleichen Monstern. Typ und Seite stehen immer auch als Text da.
+- Kampfliste: Wer dran ist, ist groß und offen, alle anderen sind kompakt und klappen beim Antippen auf. Das Initiative-Feld bleibt immer sichtbar.
 
 ## Nicht in Version 1
 Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.
@@ -21,7 +24,9 @@ Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.
 - `src/storage/` – localStorage, Export/Import (Format hat eine Versionsnummer)
 - `src/components/` – React-Oberfläche
 - `src/data/monsters.json` – generiert, nicht von Hand ändern
-- `scripts/fetch-monsters.mjs` – erzeugt die Monsterdaten aus Open5e
+- `src/data/icons.json` – generiert, nicht von Hand ändern
+- `scripts/fetch-monsters.mjs` – erzeugt die Monsterdaten aus Open5e (`npm run fetch-monsters`)
+- `scripts/fetch-icons.mjs` – holt die Icons von game-icons.net (`npm run fetch-icons`). Neue Urheber im README und im Backup-Panel nennen (CC BY 3.0)
 
 ## Befehle
 - Doppelklick: `start.bat` startet lokal am PC (nur auf diesem Rechner erreichbar). Am Handy die Online-Version nutzen; nie den Dev-Server ins WLAN stellen.
