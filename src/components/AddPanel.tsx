@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import monsters from '../data/monsters.json'
-import { searchMonsters, type Monster } from '../domain/monsters'
+import { mergeMonsters, searchMonsters, type Monster } from '../domain/monsters'
 import type { Kind, Side, Template } from '../domain/types'
 import { NumberField } from './NumberField'
 import { SideToggle } from './SideToggle'
 
 interface Props {
+  ownMonsters: Monster[]
   onAdd: (template: Template, count: number) => void
+  onSaveMonster: (monster: Monster) => void
 }
 
-export function AddPanel({ onAdd }: Props) {
+export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
   const [ac, setAc] = useState('')
@@ -21,7 +23,7 @@ export function AddPanel({ onAdd }: Props) {
   const [cursor, setCursor] = useState(0)
   const [message, setMessage] = useState('')
 
-  const hits = open && kind === 'monster' ? searchMonsters(monsters, name) : []
+  const hits = open && kind === 'monster' ? searchMonsters(mergeMonsters(monsters, ownMonsters), name) : []
 
   const pick = (m: Monster) => {
     setName(m.name)
@@ -47,19 +49,37 @@ export function AddPanel({ onAdd }: Props) {
     setMessage('')
   }
 
+  /** null, wenn Pflichtangaben fehlen */
+  const readForm = (): Monster | null => {
+    const maxHp = Math.trunc(Number(hp))
+    if (!name.trim() || !(maxHp > 0)) {
+      setMessage('Name and HP are required.')
+      return null
+    }
+    return { name: name.trim(), hp: maxHp, ac: Math.trunc(Number(ac)) || 0, init: Math.trunc(Number(bonus)) || 0 }
+  }
+
+  // Formular bleibt gefüllt, damit man das Monster direkt hinzufügen kann
+  const saveOwn = () => {
+    const m = readForm()
+    if (!m) return
+    onSaveMonster(m)
+    setMessage(`Saved ${m.name} to your monsters.`)
+  }
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    const maxHp = Math.trunc(Number(hp))
-    if (!name.trim() || !(maxHp > 0)) return setMessage('Name and HP are required.')
+    const m = readForm()
+    if (!m) return
     const n = Math.max(1, Math.min(30, Math.trunc(Number(count)) || 1))
     onAdd(
       {
-        name: name.trim(), kind, maxHp, ac: Math.trunc(Number(ac)) || 0, initiativeBonus: Math.trunc(Number(bonus)) || 0,
+        name: m.name, kind, maxHp: m.hp, ac: m.ac, initiativeBonus: m.init,
         ...(kind === 'monster' ? { side } : {}),
       },
       n,
     )
-    setMessage(`Added ${n > 1 ? `${n} × ` : ''}${name.trim()}.`)
+    setMessage(`Added ${n > 1 ? `${n} × ` : ''}${m.name}.`)
     clear()
   }
 
@@ -118,19 +138,22 @@ export function AddPanel({ onAdd }: Props) {
                   }}
                 >
                   <span>{m.name}</span>
-                  <small>HP {m.hp} · AC {m.ac}</small>
+                  <small>{ownMonsters.includes(m) && 'Own · '}AC {m.ac} · HP {m.hp}</small>
                 </li>
               ))}
             </ul>
           )}
         </label>
         <div className="row">
-          <NumberField label="HP" value={hp} onChange={setHp} />
           <NumberField label="AC" value={ac} onChange={setAc} />
+          <NumberField label="HP" value={hp} onChange={setHp} />
           <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
           <NumberField label="Count" value={count} onChange={setCount} />
         </div>
-        <button type="submit" className="primary">Add to combat</button>
+        <div className="row">
+          <button type="submit" className="primary">Add to combat</button>
+          {kind === 'monster' && <button type="button" onClick={saveOwn}>Save monster</button>}
+        </div>
         {message && <small role="status">{message}</small>}
       </form>
     </section>

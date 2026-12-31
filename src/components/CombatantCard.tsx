@@ -230,8 +230,8 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
       </label>
       {c.kind === 'monster' && <SideToggle value={side} onChange={setSide} />}
       <div className="row">
-        <NumberField label="Max HP" value={maxHp} onChange={setMaxHp} />
         <NumberField label="AC" value={ac} onChange={setAc} />
+        <NumberField label="Max HP" value={maxHp} onChange={setMaxHp} />
         <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
       </div>
       <button type="submit">Save</button>

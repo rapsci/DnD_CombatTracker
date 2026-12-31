@@ -1,3 +1,5 @@
+import type { Monster } from './monsters'
+
 export const CONDITION_NAMES = [
   'Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible',
   'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious', 'Concentration',
@@ -63,4 +65,6 @@ export interface AppData {
   history: Combat[]
   party: PartyMember[]
   encounters: SavedEncounter[]
+  /** selbst angelegte Monster, ergänzen die mitgelieferte Liste */
+  monsters: Monster[]
 }

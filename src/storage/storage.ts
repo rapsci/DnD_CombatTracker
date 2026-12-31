@@ -5,7 +5,7 @@ export const STORAGE_KEY = 'dnd-combat-tracker'
 export const BACKUP_KEY = 'dnd-combat-tracker-unreadable'
 export const VERSION = 1
 
-export const emptyData = (): AppData => ({ combat: emptyCombat, history: [], party: [], encounters: [] })
+export const emptyData = (): AppData => ({ combat: emptyCombat, history: [], party: [], encounters: [], monsters: [] })
 
 type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -17,6 +17,8 @@ const isTemplate = (v: unknown): v is Template & Obj =>
   isObj(v) && isStr(v.name) && (v.kind === 'pc' || v.kind === 'monster') &&
   isNum(v.maxHp) && isNum(v.ac) && isNum(v.initiativeBonus) &&
   (v.side === undefined || v.side === 'ally' || v.side === 'enemy')
+
+const isMonster = (v: unknown) => isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init)
 
 const isCondition = (v: unknown) =>
   isObj(v) && (CONDITION_NAMES as readonly unknown[]).includes(v.name) &&
@@ -41,12 +43,14 @@ export function deserialize(text: string): AppData {
   if (
     !isObj(v) || v.version !== VERSION || !isCombat(v.combat) || !listOf(v.history, isCombat) ||
     !listOf(v.party, (p) => isTemplate(p) && isStr(p.id)) ||
-    !listOf(v.encounters, (e) => isObj(e) && isStr(e.id) && isStr(e.name) && listOf(e.creatures, isTemplate))
+    !listOf(v.encounters, (e) => isObj(e) && isStr(e.id) && isStr(e.name) && listOf(e.creatures, isTemplate)) ||
+    // fehlt bei Ständen aus älteren Versionen
+    (v.monsters !== undefined && !listOf(v.monsters, isMonster))
   ) {
     throw new Error('Not a combat tracker file')
   }
-  const { combat, history, party, encounters } = v as unknown as AppData
-  return { combat, history, party, encounters }
+  const { combat, history, party, encounters, monsters = [] } = v as unknown as AppData
+  return { combat, history, party, encounters, monsters }
 }
 
 export function load(storage: Pick<Storage, 'getItem' | 'setItem'>): { data: AppData; warning?: string } {

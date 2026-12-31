@@ -8,7 +8,8 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Regelstand: DnD 2024 (SRD 5.2).
 - App-Sprache: Englisch.
 - Gewürfelt wird am Tisch, die App würfelt nicht.
-- Monsterdaten: nur Name, HP, AC, Initiative-Bonus.
+- Monsterdaten: nur Name, AC, HP, Initiative-Bonus. In der Oberfläche steht AC immer vor HP.
+- Mitgeliefert wird nur das SRD 5.2. Nicht frei lizenzierte Monster (z. B. Beholder) nie ins öffentliche Repository aufnehmen, der DM speichert sie als eigene Monster lokal.
 - Verlauf: nur Undo, kein Kampfprotokoll.
 
 ## Nicht in Version 1

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { AddPanel } from './components/AddPanel'
 import { CombatantCard } from './components/CombatantCard'
-import { BackupPanel, EncounterPanel, PartyPanel } from './components/LibraryPanels'
+import { BackupPanel, EncounterPanel, MonsterPanel, PartyPanel } from './components/LibraryPanels'
 import { addCombatants, emptyCombat, nextTurn, previousTurn, takesTurns } from './domain/combat'
 import { applyCombat, undo } from './domain/history'
+import { saveMonster } from './domain/monsters'
 import type { Combat } from './domain/types'
 import { load, save } from './storage/storage'
 
@@ -57,13 +58,18 @@ export function App() {
 
       <aside>
         <div className="group add">
-          <AddPanel onAdd={(template, count) => change((s) => addCombatants(s, template, count))} />
+          <AddPanel
+            ownMonsters={data.monsters}
+            onAdd={(template, count) => change((s) => addCombatants(s, template, count))}
+            onSaveMonster={(m) => setData((d) => ({ ...d, monsters: saveMonster(d.monsters, m) }))}
+          />
         </div>
         <div className="group party">
           <PartyPanel data={data} setData={setData} change={change} />
         </div>
         <div className="group more">
           <EncounterPanel data={data} setData={setData} change={change} />
+          <MonsterPanel data={data} setData={setData} />
           <BackupPanel data={data} setData={setData} />
         </div>
       </aside>

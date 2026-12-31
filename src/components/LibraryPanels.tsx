@@ -49,7 +49,7 @@ export function PartyPanel({ data, setData, change }: Props) {
             {data.party.map((p) => (
               <li key={p.id}>
                 <span>
-                  {p.name} <small>HP {p.maxHp} · AC {p.ac}</small>
+                  {p.name} <small>AC {p.ac} · HP {p.maxHp}</small>
                 </span>
                 <button disabled={!missing(p)} onClick={() => add([p])}>Add</button>
                 <button
@@ -76,8 +76,8 @@ export function PartyPanel({ data, setData, change }: Props) {
           <input value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <div className="row">
-          <NumberField label="HP" value={hp} onChange={setHp} />
           <NumberField label="AC" value={ac} onChange={setAc} />
+          <NumberField label="HP" value={hp} onChange={setHp} />
           <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
         </div>
         <button type="submit">Save character</button>
@@ -145,6 +145,38 @@ export function EncounterPanel({ data, setData, change }: Props) {
   )
 }
 
+export function MonsterPanel({ data, setData }: Omit<Props, 'change'>) {
+  return (
+    <section className="panel">
+      <h2>My monsters</h2>
+      {data.monsters.length > 0 && (
+        <ul className="list">
+          {data.monsters.map((m) => (
+            <li key={m.name}>
+              <span>
+                {m.name} <small>AC {m.ac} · HP {m.hp}</small>
+              </span>
+              <button
+                className="remove"
+                aria-label={`Delete ${m.name}`}
+                onClick={() =>
+                  confirm(`Delete ${m.name} from your monsters?`) &&
+                  setData((d) => ({ ...d, monsters: d.monsters.filter((x) => x.name !== m.name) }))
+                }
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <small className="hint">
+        Fill in "Add combatant" and press "Save monster". It then shows up in the search. Same name updates.
+      </small>
+    </section>
+  )
+}
+
 export function BackupPanel({ data, setData }: Omit<Props, 'change'>) {
   const file = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
@@ -161,7 +193,7 @@ export function BackupPanel({ data, setData }: Omit<Props, 'change'>) {
   const importFile = async (f: File) => {
     try {
       const imported = deserialize(await f.text())
-      if (!confirm('Replace party, encounters and current combat with this file?')) return
+      if (!confirm('Replace party, encounters, your monsters and current combat with this file?')) return
       setData(() => imported)
       setMessage('Imported.')
     } catch {

@@ -4,7 +4,7 @@ import {
   setCondition, setRoll, setTempHp, sideOf,
 } from './combat'
 import { applyCombat, undo } from './history'
-import { searchMonsters } from './monsters'
+import { mergeMonsters, saveMonster, searchMonsters } from './monsters'
 import { emptyData } from '../storage/storage'
 import type { Combat, Kind } from './types'
 
@@ -151,5 +151,21 @@ describe('monster search', () => {
     expect(searchMonsters(list, 'kob').map((m) => m.name)).toEqual(['Kobold Warrior'])
     expect(searchMonsters(list, 'ap').map((m) => m.name)).toEqual(['Ape', 'Giant Ape'])
     expect(searchMonsters(list, 'k')).toEqual([])
+  })
+
+  it('saves own monsters and replaces the same name', () => {
+    const zed = { name: 'Zed', hp: 5, ac: 10, init: 0 }
+    const eye = { name: 'Eye Tyrant', hp: 100, ac: 15, init: 3 }
+    const own = saveMonster(saveMonster([], zed), eye)
+    expect(own).toEqual([eye, zed])
+    const updated = { ...eye, name: 'eye tyrant', hp: 120 }
+    expect(saveMonster(own, updated)).toEqual([updated, zed])
+  })
+
+  it('finds own monsters and prefers them over bundled ones', () => {
+    const ape = { name: 'Ape', hp: 19, ac: 12, init: 2 }
+    const ownApe = { ...ape, hp: 50 }
+    const apex = { name: 'Apex Horror', hp: 90, ac: 17, init: 4 }
+    expect(searchMonsters(mergeMonsters([ape], [ownApe, apex]), 'ape')).toEqual([ownApe, apex])
   })
 })

@@ -29,6 +29,15 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"side":"ally"', '"side":"neutral"'))).toThrow()
   })
 
+  it('keeps own monsters, loads data from before they existed and rejects broken ones', () => {
+    const data = { ...emptyData(), monsters: [{ name: 'Eye Tyrant', hp: 100, ac: 15, init: 3 }] }
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    const { monsters: _, ...old } = JSON.parse(text)
+    expect(deserialize(JSON.stringify(old))).toEqual(emptyData())
+    expect(() => deserialize(text.replace('"hp":100', '"hp":"100"'))).toThrow()
+  })
+
   it('keeps unreadable data aside', () => {
     const storage = fake({ [STORAGE_KEY]: 'garbage' })
     expect(load(storage).warning).toBeTruthy()
