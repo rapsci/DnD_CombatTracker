@@ -22,7 +22,7 @@ Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.
 - `scripts/fetch-monsters.mjs` – erzeugt die Monsterdaten aus Open5e
 
 ## Befehle
-- Doppelklick: `start.bat` (PC) oder `start-handy.bat` (baut die App und gibt nur `dist/` im WLAN frei; nie den Dev-Server ins WLAN stellen)
+- Doppelklick: `start.bat` startet lokal am PC (nur auf diesem Rechner erreichbar). Am Handy die Online-Version nutzen; nie den Dev-Server ins WLAN stellen.
 - `npm run dev` – lokal starten
 - `npm test` – Tests
 - `npm run build` – Typprüfung und Build

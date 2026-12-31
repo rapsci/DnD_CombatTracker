@@ -3,7 +3,7 @@
     npm install
     npm run dev
 
-Test on your phone (same Wi-Fi): run `start-handy.bat` and open the "Network" address.
+Online version (PC and phone): https://rapsci.github.io/DnD_CombatTracker/
 
 ## Attribution
 
