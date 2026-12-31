@@ -72,7 +72,6 @@ aside, .group { display: grid; gap: 12px; align-content: start; }
 .form { display: grid; gap: 8px; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; min-width: 0; }
-.row > .wide { flex: 3; }
 .field { display: grid; gap: 4px; }
 .field > span { font-size: 0.8rem; color: var(--muted); }
 .combobox { position: relative; }

@@ -203,8 +203,8 @@ function ConditionPicker({ c, change }: { c: Combatant; change: Change }) {
   return (
     <div className="panel-inline">
       <div className="row">
-        <NumberField label="Rounds" value={rounds} onChange={setRounds} placeholder="∞" />
-        <label className="field wide">
+        <NumberField label="Rounds" value={rounds} onChange={setRounds} placeholder="No entry = ∞" />
+        <label className="field">
           <span>Condition or effect</span>
           <input
             value={text}
@@ -249,7 +249,7 @@ function ConditionPicker({ c, change }: { c: Combatant; change: Change }) {
           ))}
         </ul>
       )}
-      <small className="hint">No entry = infinite rounds. Counts down at the end of this creature's turn.</small>
+      <small className="hint">Counts down at the end of this creature's turn.</small>
     </div>
   )
 }
