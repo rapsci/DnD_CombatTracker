@@ -29,6 +29,25 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"side":"ally"', '"side":"neutral"'))).toThrow()
   })
 
+  it('keeps creature type and class, loads data without them and rejects unknown values', () => {
+    const wolf = { name: 'Wolf', kind: 'monster' as const, maxHp: 11, ac: 12, initiativeBonus: 2 }
+    const aria = { name: 'Aria', kind: 'pc' as const, maxHp: 20, ac: 15, initiativeBonus: 2 }
+    const old = { ...emptyData(), combat: addCombatants(emptyCombat, wolf), party: [{ ...aria, id: 'p1' }] }
+    expect(deserialize(serialize(old))).toEqual(old)
+
+    const data = {
+      ...emptyData(),
+      combat: addCombatants(emptyCombat, { ...wolf, type: 'beast' }),
+      party: [{ ...aria, id: 'p1', class: 'bard' as const }],
+      monsters: [{ name: 'Eye Tyrant', hp: 100, ac: 15, init: 3, type: 'aberration' as const }],
+    }
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    for (const value of ['beast', 'bard', 'aberration']) {
+      expect(() => deserialize(text.replace(`"${value}"`, '"robot"'))).toThrow()
+    }
+  })
+
   it('keeps own monsters, loads data from before they existed and rejects broken ones', () => {
     const data = { ...emptyData(), monsters: [{ name: 'Eye Tyrant', hp: 100, ac: 15, init: 3 }] }
     const text = serialize(data)

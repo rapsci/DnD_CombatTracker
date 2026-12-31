@@ -12,6 +12,19 @@ export const BUFF_NAMES = [
   'Resistance', 'Sanctuary', 'Shield', 'Shield of Faith', 'Stoneskin',
 ] as const
 
+/** Kreaturentypen aus dem SRD 5.2, zugleich Schlüssel in monsters.json und icons.json */
+export const CREATURE_TYPES = [
+  'aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid',
+  'monstrosity', 'ooze', 'plant', 'undead',
+] as const
+export type CreatureType = (typeof CREATURE_TYPES)[number]
+
+export const CLASS_NAMES = [
+  'barbarian', 'bard', 'cleric', 'druid', 'fighter', 'monk', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warlock',
+  'wizard',
+] as const
+export type ClassName = (typeof CLASS_NAMES)[number]
+
 export interface Condition {
   /** aus CONDITION_NAMES, BUFF_NAMES oder eigener Text */
   name: string
@@ -33,6 +46,10 @@ export interface Template {
   initiativeBonus: number
   /** nur Monster: fehlt = enemy. Spielercharaktere sind immer Verbündete, siehe sideOf */
   side?: Side
+  /** nur Monster; fehlt bei älteren Ständen, siehe creatureTypeOf */
+  type?: CreatureType
+  /** nur Spielercharaktere */
+  class?: ClassName
 }
 
 export interface Combatant extends Template {

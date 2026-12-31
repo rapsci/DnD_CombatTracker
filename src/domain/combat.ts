@@ -50,6 +50,8 @@ export function addCombatants(combat: Combat, template: Template, count = 1): Co
       ac: template.ac,
       initiativeBonus: template.initiativeBonus,
       ...(template.side ? { side: template.side } : {}),
+      ...(template.type ? { type: template.type } : {}),
+      ...(template.class ? { class: template.class } : {}),
       id: newId(),
       initiative: null,
       hp: template.maxHp,

@@ -1,5 +1,5 @@
 import { emptyCombat } from '../domain/combat'
-import type { AppData, Combat, Template } from '../domain/types'
+import { CLASS_NAMES, CREATURE_TYPES, type AppData, type Combat, type Template } from '../domain/types'
 
 export const STORAGE_KEY = 'dnd-combat-tracker'
 export const BACKUP_KEY = 'dnd-combat-tracker-unreadable'
@@ -13,12 +13,15 @@ const isStr = (v: unknown) => typeof v === 'string'
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const listOf = (v: unknown, check: (item: unknown) => boolean) => Array.isArray(v) && v.every(check)
 
+const isOptional = (v: unknown, allowed: readonly unknown[]) => v === undefined || allowed.includes(v)
+
 const isTemplate = (v: unknown): v is Template & Obj =>
   isObj(v) && isStr(v.name) && (v.kind === 'pc' || v.kind === 'monster') &&
   isNum(v.maxHp) && isNum(v.ac) && isNum(v.initiativeBonus) &&
-  (v.side === undefined || v.side === 'ally' || v.side === 'enemy')
+  isOptional(v.side, ['ally', 'enemy']) && isOptional(v.type, CREATURE_TYPES) && isOptional(v.class, CLASS_NAMES)
 
-const isMonster = (v: unknown) => isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init)
+const isMonster = (v: unknown) =>
+  isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init) && isOptional(v.type, CREATURE_TYPES)
 
 const isCondition = (v: unknown) =>
   isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&

@@ -1,11 +1,18 @@
+import srd from '../data/monsters.json'
 import { searchByName } from './search'
+import type { CreatureType } from './types'
 
 export interface Monster {
   name: string
   hp: number
   ac: number
   init: number
+  /** fehlt bei eigenen Monstern aus älteren Versionen */
+  type?: CreatureType
 }
+
+/** Mitgelieferte Monster aus dem SRD 5.2 */
+export const SRD_MONSTERS = srd as Monster[]
 
 const sameName = (a: Monster, b: Monster) => a.name.toLowerCase() === b.name.toLowerCase()
 
