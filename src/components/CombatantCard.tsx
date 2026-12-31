@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import * as combat from '../domain/combat'
-import { CONDITION_NAMES, type Combat, type Combatant, type ConditionName } from '../domain/types'
+import { conditionName, isBuff, searchConditions } from '../domain/conditions'
+import type { Combat, Combatant } from '../domain/types'
 import { NumberField } from './NumberField'
 import { SideToggle } from './SideToggle'
 
@@ -87,7 +88,7 @@ export function CombatantCard({ c, state, change }: Props) {
           {c.conditions.map((k) => (
             <button
               key={k.name}
-              className="chip"
+              className={isBuff(k.name) ? 'chip buff' : 'chip'}
               title="Remove"
               onClick={() => change((s) => combat.removeCondition(s, c.id, k.name))}
             >
@@ -167,35 +168,88 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`)
 
 function ConditionPicker({ c, change }: { c: Combatant; change: Change }) {
   const [rounds, setRounds] = useState('')
-  const exhaustion = c.conditions.find((k) => k.name === 'Exhaustion')?.level ?? 0
+  const [text, setText] = useState('')
+  const [open, setOpen] = useState(false)
+  // -1 = nichts gewählt, damit Enter im leeren Feld nichts setzt
+  const [cursor, setCursor] = useState(-1)
+  const listId = useId()
 
-  const toggle = (name: ConditionName) => {
-    const has = c.conditions.some((k) => k.name === name)
-    // Exhaustion wird pro Antippen eine Stufe höher, nach 6 wieder entfernt
-    if (name === 'Exhaustion' ? exhaustion >= 6 : has) {
-      change((s) => combat.removeCondition(s, c.id, name))
-    } else {
-      change((s) => combat.setCondition(s, c.id, name, { rounds: Math.floor(Number(rounds)), level: exhaustion + 1 }))
-    }
+  const active = c.conditions.map((k) => k.name)
+  const hits = searchConditions(text, active)
+  const own = conditionName(text, active)
+  const options = open ? (own && !hits.includes(own) ? [...hits, own] : hits) : []
+
+  const apply = (name: string) => {
+    // Exhaustion wird bei jeder Wahl eine Stufe höher
+    const level = (c.conditions.find((k) => k.name === name)?.level ?? 0) + 1
+    change((s) => combat.setCondition(s, c.id, name, { rounds: Math.floor(Number(rounds)), level }))
+    setText('')
+    setRounds('')
+    setCursor(-1)
+    setOpen(false)
+  }
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' && !open) setOpen(true)
+    else if (!options.length) return
+    else if (e.key === 'ArrowDown') setCursor((cursor + 1) % options.length)
+    else if (e.key === 'ArrowUp') setCursor(cursor <= 0 ? options.length - 1 : cursor - 1)
+    else if (e.key === 'Enter' && options[cursor]) apply(options[cursor])
+    else if (e.key === 'Escape') setOpen(false)
+    else return
+    e.preventDefault()
   }
 
   return (
     <div className="panel-inline">
-      <NumberField label="Rounds (empty = until removed)" value={rounds} onChange={setRounds} />
-      <small className="hint">Counts down at the end of this creature's turn.</small>
-      <div className="chips">
-        {CONDITION_NAMES.map((name) => (
-          <button
-            key={name}
-            className="chip"
-            aria-pressed={c.conditions.some((k) => k.name === name)}
-            onClick={() => toggle(name)}
-          >
-            {name}
-            {name === 'Exhaustion' && exhaustion > 0 && ` ${exhaustion}`}
-          </button>
-        ))}
+      <div className="row">
+        <NumberField label="Rounds" value={rounds} onChange={setRounds} />
+        <label className="field wide">
+          <span>Condition or effect</span>
+          <input
+            value={text}
+            placeholder="Type to search"
+            maxLength={40}
+            autoComplete="off"
+            role="combobox"
+            aria-expanded={options.length > 0}
+            aria-controls={listId}
+            aria-activedescendant={options[cursor] ? `${listId}-${cursor}` : undefined}
+            onFocus={() => setOpen(true)}
+            onClick={() => setOpen(true)}
+            onChange={(e) => {
+              setText(e.target.value)
+              setOpen(true)
+              setCursor(e.target.value.trim() ? 0 : -1)
+            }}
+            onBlur={() => {
+              setOpen(false)
+              setCursor(text.trim() ? 0 : -1)
+            }}
+            onKeyDown={onKeyDown}
+          />
+        </label>
       </div>
+      {options.length > 0 && (
+        <ul className="dropdown inline" id={listId} role="listbox">
+          {options.map((name, i) => (
+            <li
+              key={name}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === cursor}
+              ref={i === cursor ? (li) => li?.scrollIntoView({ block: 'nearest' }) : undefined}
+              // verhindert, dass onBlur die Liste vor dem Klick schließt
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => apply(name)}
+            >
+              <span>{hits.includes(name) ? name : `Add "${name}"`}</span>
+              {active.includes(name) && <small>active</small>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <small className="hint">Empty rounds = until removed. Counts down at the end of this creature's turn.</small>
     </div>
   )
 }

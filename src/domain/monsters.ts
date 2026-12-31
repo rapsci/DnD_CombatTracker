@@ -1,3 +1,5 @@
+import { searchByName } from './search'
+
 export interface Monster {
   name: string
   hp: number
@@ -17,20 +19,7 @@ export function mergeMonsters(base: Monster[], own: Monster[]): Monster[] {
   return [...own, ...base.filter((m) => !own.some((o) => sameName(o, m)))]
 }
 
-/** Treffer am Namensanfang zuerst, dann am Wortanfang, dann irgendwo. */
+/** Sucht erst ab zwei Zeichen, weil die Liste lang ist. */
 export function searchMonsters(monsters: Monster[], query: string, limit = 8): Monster[] {
-  const q = query.trim().toLowerCase()
-  if (q.length < 2) return []
-  const rank = (name: string) => {
-    const n = name.toLowerCase()
-    if (n.startsWith(q)) return 0
-    if (n.includes(' ' + q)) return 1
-    return n.includes(q) ? 2 : 3
-  }
-  return monsters
-    .map((m) => ({ m, r: rank(m.name) }))
-    .filter((x) => x.r < 3)
-    .sort((a, b) => a.r - b.r || a.m.name.localeCompare(b.m.name, 'en'))
-    .slice(0, limit)
-    .map((x) => x.m)
+  return query.trim().length < 2 ? [] : searchByName(monsters, query).slice(0, limit)
 }

@@ -1,5 +1,5 @@
 import { newId } from './id'
-import type { Combat, Combatant, ConditionName, Side, Template } from './types'
+import type { Combat, Combatant, Side, Template } from './types'
 
 export const emptyCombat: Combat = { combatants: [], activeId: null, round: 0 }
 
@@ -203,7 +203,7 @@ export function editCombatant(combat: Combat, id: string, changes: Omit<Template
 export const setCondition = (
   combat: Combat,
   id: string,
-  name: ConditionName,
+  name: string,
   options: { rounds?: number; level?: number } = {},
 ): Combat =>
   update(combat, id, (c) => {
@@ -219,5 +219,5 @@ export const setCondition = (
     }
   })
 
-export const removeCondition = (combat: Combat, id: string, name: ConditionName): Combat =>
+export const removeCondition = (combat: Combat, id: string, name: string): Combat =>
   update(combat, id, (c) => ({ ...c, conditions: c.conditions.filter((k) => k.name !== name) }))

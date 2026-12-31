@@ -1,5 +1,5 @@
 import { emptyCombat } from '../domain/combat'
-import { CONDITION_NAMES, type AppData, type Combat, type Template } from '../domain/types'
+import type { AppData, Combat, Template } from '../domain/types'
 
 export const STORAGE_KEY = 'dnd-combat-tracker'
 export const BACKUP_KEY = 'dnd-combat-tracker-unreadable'
@@ -21,7 +21,7 @@ const isTemplate = (v: unknown): v is Template & Obj =>
 const isMonster = (v: unknown) => isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init)
 
 const isCondition = (v: unknown) =>
-  isObj(v) && (CONDITION_NAMES as readonly unknown[]).includes(v.name) &&
+  isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&
   (v.rounds === undefined || isNum(v.rounds)) && (v.level === undefined || isNum(v.level))
 
 const isCombatant = (v: unknown) =>

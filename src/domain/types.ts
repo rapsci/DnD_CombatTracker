@@ -5,10 +5,16 @@ export const CONDITION_NAMES = [
   'Paralyzed', 'Petrified', 'Poisoned', 'Prone', 'Restrained', 'Stunned', 'Unconscious', 'Concentration',
 ] as const
 
-export type ConditionName = (typeof CONDITION_NAMES)[number]
+/** Positive Effekte sind nach den Regeln keine Conditions. Nur Namen aus dem SRD 5.2. */
+export const BUFF_NAMES = [
+  'Aid', 'Bardic Inspiration', 'Barkskin', 'Bless', 'Blur', 'Death Ward', 'Enlarged', 'Flying', 'Freedom of Movement',
+  'Guidance', 'Haste', 'Heroism', 'Longstrider', 'Mage Armor', 'Mirror Image', 'Protection from Evil and Good', 'Rage',
+  'Resistance', 'Sanctuary', 'Shield', 'Shield of Faith', 'Stoneskin',
+] as const
 
 export interface Condition {
-  name: ConditionName
+  /** aus CONDITION_NAMES, BUFF_NAMES oder eigener Text */
+  name: string
   /** verbleibende Züge des Ziels; fehlt = unbegrenzt */
   rounds?: number
   /** nur Exhaustion: 1–6 */

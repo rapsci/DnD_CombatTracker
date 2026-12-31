@@ -109,7 +109,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
           <span>Name</span>
           <input
             value={name}
-            placeholder={kind === 'monster' ? 'Type to search, e.g. "kob"' : 'Character name'}
+            placeholder={kind === 'monster' ? 'Type to search' : 'Character name'}
             autoComplete="off"
             role="combobox"
             aria-expanded={hits.length > 0}

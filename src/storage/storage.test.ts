@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addCombatants, emptyCombat } from '../domain/combat'
+import { addCombatants, emptyCombat, setCondition } from '../domain/combat'
 import { BACKUP_KEY, deserialize, emptyData, load, save, serialize, STORAGE_KEY } from './storage'
 
 const fake = (initial: Record<string, string> = {}) => {
@@ -36,6 +36,16 @@ describe('storage', () => {
     const { monsters: _, ...old } = JSON.parse(text)
     expect(deserialize(JSON.stringify(old))).toEqual(emptyData())
     expect(() => deserialize(text.replace('"hp":100', '"hp":"100"'))).toThrow()
+  })
+
+  it('keeps conditions with known names and own texts and rejects empty names', () => {
+    let combat = addCombatants(emptyCombat, { name: 'Aria', kind: 'pc', maxHp: 20, ac: 15, initiativeBonus: 2 })
+    const id = combat.combatants[0].id
+    combat = setCondition(setCondition(combat, id, 'Poisoned', { rounds: 2 }), id, 'On fire')
+    const data = { ...emptyData(), combat }
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"On fire"', '" "'))).toThrow()
   })
 
   it('keeps unreadable data aside', () => {

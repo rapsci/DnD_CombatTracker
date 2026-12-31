@@ -61,6 +61,7 @@ main, aside { padding: 12px; min-width: 0; }
 .actions.secondary .remove { margin-left: auto; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { min-height: 36px; border-radius: 18px; font-size: 0.9rem; }
+.chip.buff { border-color: var(--good); color: var(--good); }
 .saves { display: grid; gap: 4px; }
 .saves div { display: flex; align-items: center; gap: 8px; }
 .saves span { width: 90px; }
@@ -71,12 +72,15 @@ aside, .group { display: grid; gap: 12px; align-content: start; }
 .form { display: grid; gap: 8px; }
 .row { display: flex; gap: 8px; }
 .row > * { flex: 1; min-width: 0; }
+.row > .wide { flex: 3; }
 .field { display: grid; gap: 4px; }
 .field > span { font-size: 0.8rem; color: var(--muted); }
 .combobox { position: relative; }
 .dropdown { position: absolute; top: 100%; left: 0; right: 0; z-index: 2; background: var(--surface); border: 1px solid var(--accent); border-radius: 8px; max-height: 320px; overflow-y: auto; }
 .dropdown li { display: flex; justify-content: space-between; gap: 8px; padding: 12px; cursor: pointer; }
 .dropdown li[aria-selected='true'], .dropdown li:hover { background: #3a3424; }
+/* im Kartenfluss, sonst verdeckt die Navigation am Handy das Listenende */
+.dropdown.inline { position: static; max-height: 260px; }
 .list { display: grid; gap: 6px; }
 .list li { display: flex; gap: 6px; align-items: center; }
 .list li span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
