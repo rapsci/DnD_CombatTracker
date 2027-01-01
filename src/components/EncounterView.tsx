@@ -4,14 +4,14 @@ import { updateAdventure } from '../domain/adventures'
 import {
   addCombatants, baseName, emptyCombat, missingInitiative, nextTurn, previousTurn, standing, takesTurns, upNext,
 } from '../domain/combat'
+import { endEncounter } from '../domain/encounters'
 import { applyCombat, describeChange, redo, undo } from '../domain/history'
 import { saveMonster } from '../domain/monsters'
-import type { Adventure, AppData, Combat, Side } from '../domain/types'
+import type { Adventure, AppData, Combat, Encounter, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
 import { CombatantCard, initiativeId } from './CombatantCard'
-import { EncounterPanel } from './EncounterPanel'
 import { Icon } from './Icon'
-import { MonsterPanel, PartyPanel } from './LibraryPanels'
+import { PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
 import { Token } from './Token'
 import { useShortcuts } from './useShortcuts'
@@ -22,14 +22,14 @@ import { useWide } from './useWide'
 const NOTICE_TIME = 8000
 
 const TABS = [
-  ['combat', 'Combat', 'fighter'],
+  ['main', 'Combat', 'fighter'],
   ['add', 'Add', 'monster'],
   ['party', 'Party', 'hero'],
-  ['library', 'Library', 'book'],
 ] as const
 
 interface Props {
   adventure: Adventure
+  encounter: Encounter
   data: AppData
   setData: (fn: (d: AppData) => AppData) => void
   onClose: () => void
@@ -37,15 +37,15 @@ interface Props {
   children: React.ReactNode
 }
 
-export function AdventureView({ adventure, data, setData, onClose, children }: Props) {
+export function EncounterView({ adventure, encounter, data, setData, onClose, children }: Props) {
   const wide = useWide()
-  const [selected, setTab] = useState<(typeof TABS)[number][0]>('combat')
+  const [selected, setTab] = useState<(typeof TABS)[number][0]>('main')
   // Auf breiten Schirmen ist der Kampf immer zu sehen, die Reiter wechseln nur die Werkzeuge daneben
-  const tab = wide && selected === 'combat' ? 'add' : selected
+  const tab = wide && selected === 'main' ? 'add' : selected
 
   const setAdventure = (fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))
-  const change = (fn: (c: Combat) => Combat) => setAdventure((a) => applyCombat(a, fn))
-  const { combat, history } = adventure
+  const change = (fn: (c: Combat) => Combat) => setAdventure((a) => applyCombat(a, encounter.id, fn))
+  const { combat, history } = encounter
   useWakeLock(combat.round > 0)
   const canStart = combat.combatants.some(takesTurns)
   const missing = combat.round ? [] : missingInitiative(combat)
@@ -75,17 +75,17 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
     const timer = setTimeout(() => setNotice(0), NOTICE_TIME)
     return () => clearTimeout(timer)
   }, [notice])
-  const step = (fn: (a: Adventure) => Adventure) => {
-    setAdventure(fn)
+  const step = (fn: typeof undo) => {
+    setAdventure((a) => fn(a, encounter.id))
     setNotice((n) => n + 1)
   }
   const last = history.at(-1)
-  const undone = adventure.redo?.at(-1)
+  const undone = encounter.redo?.at(-1)
 
   const startOrNext = () => {
     if (!missing.length) return change(nextTurn)
     // Statt zu starten zum ersten fehlenden Wurf springen; am Handy ist die Liste evtl. gerade ausgeblendet
-    flushSync(() => setTab('combat'))
+    flushSync(() => setTab('main'))
     document.getElementById(initiativeId(missing[0].id))?.focus()
   }
 
@@ -97,10 +97,10 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
     'ctrl+shift+z': () => step(redo),
   })
 
+  // ohne Rückfrage, weil "Resume" in der Übersicht alles zurückholt
   const end = () => {
-    if (!confirm('End the combat and remove everyone from the list? Characters keep their HP.')) return
-    change(() => emptyCombat)
-    setShares(null)
+    setAdventure((a) => endEncounter(a, encounter.id))
+    onClose()
   }
   const endButton = combat.round > 0 && <button className="remove" onClick={end}>End combat</button>
 
@@ -108,8 +108,8 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
     <div className="app" data-tab={tab}>
       <header>
         <div className="where">
-          <button onClick={onClose}><span aria-hidden="true">‹</span> Adventures</button>
-          <h1 title={adventure.name}>{adventure.name}</h1>
+          <button onClick={onClose}><span aria-hidden="true">‹</span> Encounters</button>
+          <h1 title={encounter.name}>{encounter.name}</h1>
           {!wide && endButton}
         </div>
         <div className="turn">
@@ -202,7 +202,7 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
 
       <div className="side">
         <nav>
-          {TABS.filter(([id]) => !wide || id !== 'combat').map(([id, label, icon]) => (
+          {TABS.filter(([id]) => !wide || id !== 'main').map(([id, label, icon]) => (
             <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
               <Icon name={icon} />
               {label}
@@ -218,13 +218,7 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
             />
           </div>
           <div className="group party">
-            <PartyPanel adventure={adventure} setAdventure={setAdventure} change={change} />
-          </div>
-          <div className="group library">
-            <EncounterPanel
-              adventure={adventure} setAdventure={setAdventure} change={change} data={data} setData={setData}
-            />
-            <MonsterPanel data={data} setData={setData} />
+            <PartyPanel adventure={adventure} setAdventure={setAdventure} fight={{ encounter, change }} />
           </div>
         </aside>
       </div>

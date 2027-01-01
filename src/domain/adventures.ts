@@ -1,13 +1,13 @@
-import { emptyCombat, exhaustionOf } from './combat'
+import { exhaustionOf } from './combat'
 import { newId } from './id'
 import { saveMonster } from './monsters'
-import type { Adventure, AppData, PartyGroup, PartyMember } from './types'
+import type { Adventure, AppData, Combat, Combatant, Encounter, PartyGroup, PartyMember } from './types'
 
 export const newGroup = (name: string, members: PartyMember[] = []): PartyGroup => ({ id: newId(), name, members })
 
 /** Startet mit einer leeren Gruppe, damit man sofort Charaktere anlegen kann. */
 export const newAdventure = (name: string): Adventure => ({
-  id: newId(), name, combat: emptyCombat, history: [], parties: [newGroup('Party')], encounters: [],
+  id: newId(), name, parties: [newGroup('Party')], encounters: [],
 })
 
 export const addAdventure = (data: AppData, adventure: Adventure): AppData => ({
@@ -63,28 +63,52 @@ function withState(member: PartyMember, hp: number, tempHp: number, exhaustion: 
   }
 }
 
+/** Neue Max HP und AC gelten auch in pausierten Kämpfen, außer sie wurden dort von Hand geändert. Undo ginge dahinter zurück. */
+function updateFighter(encounter: Encounter, old: PartyMember, next: PartyMember): Encounter {
+  const outdated = (c: Combatant) =>
+    c.memberId === old.id && (['maxHp', 'ac'] as const).some((key) => c[key] === old[key] && old[key] !== next[key])
+  if (encounter.finished || !encounter.combat.combatants.some(outdated)) return encounter
+  const { redo: _, ...rest } = encounter
+  const combatants = encounter.combat.combatants.map((c) => {
+    if (!outdated(c)) return c
+    const maxHp = c.maxHp === old.maxHp ? next.maxHp : c.maxHp
+    return { ...c, maxHp, hp: Math.min(c.hp, maxHp), ac: c.ac === old.ac ? next.ac : c.ac }
+  })
+  return { ...rest, combat: { ...encounter.combat, combatants }, history: [] }
+}
+
 /**
  * Gleicher Name in derselben Gruppe aktualisiert den Eintrag, z. B. nach einem Level-up. Die ID bleibt, damit die HP
- * aus einem laufenden Kampf weiter ankommen.
+ * aus einem laufenden Kampf weiter ankommen. openId ist der gerade offene Encounter, dort gelten die Werte der Karten.
  */
-export const saveMember = (adventure: Adventure, groupId: string, member: PartyMember): Adventure =>
-  updateGroup(adventure, groupId, (g) => {
-    const old = g.members.find((p) => p.name === member.name)
-    const next = withState(
-      { ...member, id: old?.id ?? member.id },
-      member.hp ?? member.maxHp,
-      old?.tempHp ?? 0,
-      member.exhaustion ?? old?.exhaustion ?? 0,
-    )
-    return { ...g, members: old ? g.members.map((p) => (p === old ? next : p)) : [...g.members, next] }
-  })
+export function saveMember(adventure: Adventure, groupId: string, member: PartyMember, openId?: string): Adventure {
+  const old = adventure.parties.find((g) => g.id === groupId)?.members.find((p) => p.name === member.name)
+  const next = withState(
+    { ...member, id: old?.id ?? member.id },
+    member.hp ?? member.maxHp,
+    old?.tempHp ?? 0,
+    member.exhaustion ?? old?.exhaustion ?? 0,
+  )
+  return {
+    ...updateGroup(adventure, groupId, (g) => ({
+      ...g, members: old ? g.members.map((p) => (p === old ? next : p)) : [...g.members, next],
+    })),
+    encounters: old
+      ? adventure.encounters.map((e) => (e.id === openId ? e : updateFighter(e, old, next)))
+      : adventure.encounters,
+  }
+}
+
+/** Der Charakter mit dem Stand, den er im Kampf hat */
+export const withFightState = (m: PartyMember, c: Combatant): PartyMember =>
+  withState(m, c.hp >= c.maxHp ? m.maxHp : c.hp, c.tempHp, exhaustionOf(c))
 
 /** Überträgt HP, Temp HP und Exhaustion aus dem Kampf zu den Charakteren. */
-export function syncParty(adventure: Adventure): Adventure {
-  const fighting = new Map(adventure.combat.combatants.map((c) => [c.memberId, c]))
+export function syncParty(adventure: Adventure, combat: Combat): Adventure {
+  const fighting = new Map(combat.combatants.map((c) => [c.memberId, c]))
   const sync = (m: PartyMember) => {
     const c = fighting.get(m.id)
-    return c ? withState(m, c.hp >= c.maxHp ? m.maxHp : c.hp, c.tempHp, exhaustionOf(c)) : m
+    return c ? withFightState(m, c) : m
   }
   return { ...adventure, parties: adventure.parties.map((g) => ({ ...g, members: g.members.map(sync) })) }
 }

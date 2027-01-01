@@ -1,20 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AdventureView } from './components/AdventureView'
+import { AdventureOverview } from './components/AdventureOverview'
 import { Backdrop } from './components/Backdrop'
+import { EncounterView } from './components/EncounterView'
 import { MainMenu } from './components/MainMenu'
 import { useAppUpdate } from './components/useAppUpdate'
-import { addAdventure, newAdventure } from './domain/adventures'
-import type { AppData } from './domain/types'
+import { addAdventure, newAdventure, updateAdventure } from './domain/adventures'
+import { openEncounter } from './domain/encounters'
+import type { Adventure, AppData } from './domain/types'
 import { load, readForeign, save, storedText } from './storage/storage'
 
-/** Offenes Adventure im Browserverlauf, damit "Zurück" am Handy ins Menü führt statt aus der App. */
-const adventureInHistory = (): string | null => window.history.state?.adventure ?? null
+/** Was offen ist; null = Main Menu, ohne encounter die Übersicht des Adventures */
+type Place = { adventure: string; encounter?: string } | null
+
+/** Liegt im Browserverlauf, damit "Zurück" am Handy eine Ebene höher führt statt aus der App. */
+const placeInHistory = (): Place => (window.history.state?.adventure ? window.history.state : null)
 
 export function App() {
   const [initial] = useState(() => load(localStorage))
   const [data, setData] = useState(initial.data)
   const [saved, setSaved] = useState(true)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [place, setPlace] = useState<Place>(null)
   const update = useAppUpdate()
 
   /** Text im Speicher, den dieses Fenster kennt. Weicht er ab, hat ein anderes Fenster geschrieben. */
@@ -47,11 +52,18 @@ export function App() {
     }
   }, [])
 
+  /** Auch "Vorwärts" im Browser öffnet einen Encounter, dann gilt ebenso der aktuelle Stand der Party. */
+  const show = (next: Place) => {
+    const { adventure, encounter } = next ?? {}
+    if (adventure && encounter) setData((d) => updateAdventure(d, adventure, (a) => openEncounter(a, encounter)))
+    setPlace(next)
+  }
+
   useEffect(() => {
     // Die App startet immer im Menü, auch nach dem Neuladen in einem Adventure
     window.history.replaceState(null, '')
     window.history.scrollRestoration = 'manual'
-    const onPopState = () => setOpenId(adventureInHistory())
+    const onPopState = () => show(placeInHistory())
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
@@ -59,19 +71,19 @@ export function App() {
   useLayoutEffect(() => {
     // Klammern nötig: neue Browser geben hier ein Promise zurück, React hielte es für die Aufräumfunktion
     window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [openId])
+  }, [place?.adventure, place?.encounter])
 
-  const open = (id: string) => {
+  const open = (next: NonNullable<Place>) => {
     // Bittet den Browser, die Daten bei Platzmangel nicht von sich aus zu löschen
     void navigator.storage?.persist?.().catch(() => {})
-    window.history.pushState({ adventure: id }, '')
-    setOpenId(id)
+    window.history.pushState(next, '')
+    show(next)
   }
 
   const create = (name: string) => {
     const adventure = newAdventure(name)
     setData((d) => addAdventure(d, adventure))
-    open(adventure.id)
+    open({ adventure: adventure.id })
   }
 
   const warnings = (
@@ -81,28 +93,43 @@ export function App() {
     </>
   )
 
-  // Ein gelöschtes Adventure kann noch im Browserverlauf stehen, dann bleibt das Menü
-  const adventure = data.adventures.find((a) => a.id === openId)
+  // Gelöschtes oder Beendetes kann noch im Browserverlauf stehen, dann bleibt die Ebene darüber
+  const adventure = data.adventures.find((a) => a.id === place?.adventure)
+  const encounter = adventure?.encounters.find((e) => e.id === place?.encounter && !e.finished)
   useEffect(() => {
     // Sonst spränge es ungefragt auf, sobald ein Import es wiederherstellt
-    if (openId && !adventure) setOpenId(null)
-  }, [openId, adventure])
+    if (place && !adventure) setPlace(null)
+    else if (place?.encounter && !encounter) setPlace({ adventure: place.adventure })
+  }, [place, adventure, encounter])
 
   return (
     <>
       <Backdrop />
-      {adventure ? (
-        <AdventureView
-          key={adventure.id}
+      {adventure && encounter ? (
+        <EncounterView
+          key={encounter.id}
           adventure={adventure}
+          encounter={encounter}
           data={data}
           setData={setData}
           onClose={() => window.history.back()}
         >
           {warnings}
-        </AdventureView>
+        </EncounterView>
+      ) : adventure ? (
+        <AdventureOverview
+          key={adventure.id}
+          adventure={adventure}
+          setAdventure={(fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))}
+          data={data}
+          setData={setData}
+          onOpen={(id) => open({ adventure: adventure.id, encounter: id })}
+          onClose={() => window.history.back()}
+        >
+          {warnings}
+        </AdventureOverview>
       ) : (
-        <MainMenu data={data} setData={setData} onOpen={open} onCreate={create}>
+        <MainMenu data={data} setData={setData} onOpen={(id) => open({ adventure: id })} onCreate={create}>
           {warnings}
           {/* nur hier, im Kampf soll nichts dazwischenkommen */}
           {update && (

@@ -114,10 +114,18 @@ export interface PartyMember extends Template {
   exhaustion?: number
 }
 
-export interface SavedEncounter {
+/** Ein Kampf von der Vorbereitung bis zum Ende */
+export interface Encounter {
   id: string
   name: string
-  creatures: Template[]
+  combat: Combat
+  /** frühere Kampfstände für Undo, neuester zuletzt; nur der zuletzt geöffnete Encounter behält sie, das spart Speicher */
+  history: Combat[]
+  /** mit Undo zurückgenommene Stände, zuletzt zurückgenommener zuletzt; fehlt = keine */
+  redo?: Combat[]
+  finished?: true
+  /** XP gibt es auch für die Gegner, die am Ende noch standen */
+  xpForAll?: true
 }
 
 export interface PartyGroup {
@@ -126,17 +134,13 @@ export interface PartyGroup {
   members: PartyMember[]
 }
 
-/** In sich geschlossen: Kampf, Gruppen und Encounters gehören nur zu diesem Adventure */
+/** In sich geschlossen: Gruppen und Encounters gehören nur zu diesem Adventure */
 export interface Adventure {
   id: string
   name: string
-  combat: Combat
-  /** frühere Kampfstände für Undo, neuester zuletzt */
-  history: Combat[]
-  /** mit Undo zurückgenommene Stände, zuletzt zurückgenommener zuletzt; fehlt = keine */
-  redo?: Combat[]
   parties: PartyGroup[]
-  encounters: SavedEncounter[]
+  /** ältester zuerst, beendete rücken ans Ende */
+  encounters: Encounter[]
 }
 
 export interface AppData {

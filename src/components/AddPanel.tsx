@@ -14,14 +14,9 @@ interface Props {
   ownMonsters: Monster[]
   onAdd: (template: Template, count: number) => void
   onSaveMonster: (monster: Monster) => void
-  title?: string
-  submitLabel?: string
-  monstersOnly?: boolean
 }
 
-export function AddPanel({
-  ownMonsters, onAdd, onSaveMonster, title = 'Add combatant', submitLabel = 'Add to combat', monstersOnly = false,
-}: Props) {
+export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
   const listId = useId()
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
@@ -147,17 +142,15 @@ export function AddPanel({
 
   return (
     <section className="panel">
-      <h2>{title}</h2>
+      <h2>Add combatant</h2>
       <form className="form" onSubmit={submit}>
-        {!monstersOnly && (
-          <div className="row">
-            {(['monster', 'pc'] as const).map((k) => (
-              <button type="button" key={k} aria-pressed={kind === k} onClick={() => switchKind(k)}>
-                {k === 'pc' ? 'Player' : 'Monster'}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="row">
+          {(['monster', 'pc'] as const).map((k) => (
+            <button type="button" key={k} aria-pressed={kind === k} onClick={() => switchKind(k)}>
+              {k === 'pc' ? 'Player' : 'Monster'}
+            </button>
+          ))}
+        </div>
         {kind === 'monster' && <SideToggle value={side} onChange={setSide} />}
         <label className="field combobox">
           <span>Name</span>
@@ -217,7 +210,7 @@ export function AddPanel({
         </div>
         {kind === 'monster' && <ChallengeFields cr={cr} onCr={setCr} xp={xp} onXp={setXp} />}
         <div className="row">
-          <button type="submit" className="primary">{submitLabel}</button>
+          <button type="submit" className="primary">Add to combat</button>
         </div>
         {kind === 'monster' && (
           <div className="row">

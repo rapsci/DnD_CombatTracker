@@ -1,5 +1,7 @@
-import { addCombatants, baseName, emptyCombat, toTemplate } from './combat'
-import type { Adventure, Combat, SavedEncounter, Template } from './types'
+import { withFightState } from './adventures'
+import { addCombatants, baseName, emptyCombat, setStatus, toTemplate } from './combat'
+import { newId } from './id'
+import type { Adventure, Combat, Encounter, PartyGroup, Template } from './types'
 
 /** Einzeln hinzufügen: Gespeicherte Namen ("Goblin 2") bleiben erhalten, solange sie frei sind. */
 export const addCreatures = (combat: Combat, creatures: Template[]): Combat =>
@@ -8,49 +10,80 @@ export const addCreatures = (combat: Combat, creatures: Template[]): Combat =>
     return addCombatants(acc, taken ? { ...t, name: baseName(t.name) } : t)
   }, combat)
 
-/** Nummeriert wie im Kampf, ohne den laufenden Kampf zu berühren. */
-export const addToCreatures = (creatures: Template[], template: Template, count = 1): Template[] =>
-  addCombatants(addCreatures(emptyCombat, creatures), template, count).combatants.map(toTemplate)
+export const newEncounter = (name: string, creatures: Template[] = []): Encounter =>
+  ({ id: newId(), name, combat: addCreatures(emptyCombat, creatures), history: [] })
 
-export interface CreatureGroup {
-  /** Vorlage mit dem Namen ohne Nummer */
-  template: Template
-  count: number
+/** "Encounter 3" für den dritten, oder die nächste freie Nummer */
+export function defaultName({ encounters }: Adventure): string {
+  let n = encounters.length + 1
+  while (encounters.some((e) => e.name === `Encounter ${n}`)) n += 1
+  return `Encounter ${n}`
 }
 
-const ungrouped = (t: Template): Template => ({ ...toTemplate(t), name: baseName(t.name) })
-const keyOf = (t: Template) => JSON.stringify(ungrouped(t))
+export const addEncounter = (adventure: Adventure, encounter: Encounter): Adventure =>
+  ({ ...adventure, encounters: [...adventure.encounters, encounter] })
 
-/** Fasst gleiche Monster zusammen. Wer andere Werte oder eine eigene Notiz hat, steht für sich. */
-export function groupCreatures(creatures: Template[]): CreatureGroup[] {
-  const groups = new Map<string, CreatureGroup>()
-  for (const t of creatures) {
-    const group = groups.get(keyOf(t))
-    if (group) group.count += 1
-    else groups.set(keyOf(t), { template: ungrouped(t), count: 1 })
-  }
-  return [...groups.values()]
+export const updateEncounter = (adventure: Adventure, id: string, fn: (e: Encounter) => Encounter): Adventure =>
+  ({ ...adventure, encounters: adventure.encounters.map((e) => (e.id === id ? fn(e) : e)) })
+
+export const deleteEncounter = (adventure: Adventure, id: string): Adventure =>
+  ({ ...adventure, encounters: adventure.encounters.filter((e) => e.id !== id) })
+
+export type EncounterStatus = 'running' | 'prepared' | 'finished'
+
+export const statusOf = (e: Encounter): EncounterStatus =>
+  e.finished ? 'finished' : e.combat.round > 0 ? 'running' : 'prepared'
+
+function forget(e: Encounter): Encounter {
+  if (!e.history.length && !e.redo) return e
+  const { redo: _, ...rest } = e
+  return { ...rest, history: [] }
 }
 
-/** Entfernt das letzte Monster der Gruppe. */
-export function removeOne(creatures: Template[], group: CreatureGroup): Template[] {
-  const at = creatures.map(keyOf).lastIndexOf(keyOf(group.template))
-  return creatures.filter((_, i) => i !== at)
+/** Charaktere bringen ihren Stand mit, wenn er sich seit diesem Kampf geändert hat, z. B. durch einen Long rest. */
+function adoptParty(combat: Combat, parties: PartyGroup[]): Combat {
+  const members = new Map(parties.flatMap((g) => g.members).map((m) => [m.id, m]))
+  return combat.combatants.reduce((acc, c) => {
+    const m = c.memberId === undefined ? undefined : members.get(c.memberId)
+    if (!m) return acc
+    const known = withFightState(m, c)
+    if (known.hp === m.hp && known.tempHp === m.tempHp && known.exhaustion === m.exhaustion) return acc
+    return setStatus(acc, c.id, { hp: m.hp ?? c.maxHp, tempHp: m.tempHp ?? 0, exhaustion: m.exhaustion ?? 0 })
+  }, combat)
 }
 
-/** Gleicher Name ersetzt den alten Encounter. */
-export const saveEncounter = (adventure: Adventure, encounter: SavedEncounter): Adventure => ({
-  ...adventure,
-  encounters: [...adventure.encounters.filter((x) => x.name !== encounter.name), encounter],
-})
+/**
+ * Nur der geöffnete Encounter behält sein Undo. Hat sich die Party seitdem geändert, verliert er es auch, sonst brächte
+ * Undo ihren alten Stand zurück. Beendete lassen sich nur mit resumeEncounter öffnen.
+ */
+export function openEncounter(adventure: Adventure, id: string): Adventure {
+  if (!adventure.encounters.some((e) => e.id === id && !e.finished)) return adventure
+  const encounters = adventure.encounters.map((e) => {
+    if (e.id !== id) return forget(e)
+    const combat = adoptParty(e.combat, adventure.parties)
+    return combat === e.combat ? e : forget({ ...e, combat })
+  })
+  return encounters.every((e, i) => e === adventure.encounters[i]) ? adventure : { ...adventure, encounters }
+}
 
-export const updateEncounter = (
-  adventure: Adventure,
-  id: string,
-  fn: (e: SavedEncounter) => SavedEncounter,
-): Adventure => ({ ...adventure, encounters: adventure.encounters.map((x) => (x.id === id ? fn(x) : x)) })
+export function endEncounter(adventure: Adventure, id: string): Adventure {
+  const ended = adventure.encounters.find((e) => e.id === id)
+  return ended ? addEncounter(deleteEncounter(adventure, id), { ...ended, finished: true }) : adventure
+}
 
-export const deleteEncounter = (adventure: Adventure, id: string): Adventure => ({
-  ...adventure,
-  encounters: adventure.encounters.filter((x) => x.id !== id),
-})
+export const resumeEncounter = (adventure: Adventure, id: string): Adventure =>
+  openEncounter(updateEncounter(adventure, id, ({ finished: _, xpForAll: __, ...e }) => e), id)
+
+/** Dieselben Monster noch einmal, mit vollen HP und ohne die Charaktere */
+export const duplicateEncounter = (adventure: Adventure, { name, combat }: Encounter): Adventure =>
+  addEncounter(
+    adventure,
+    newEncounter(`${name} (copy)`, combat.combatants.filter((c) => c.kind === 'monster').map(toTemplate)),
+  )
+
+/** Zählt gleiche Monster, z. B. [["Goblin", 4], ["Wolf", 1]] */
+export function countByName(list: Pick<Template, 'name'>[]): [name: string, count: number][] {
+  const counts = new Map<string, number>()
+  for (const { name } of list) counts.set(baseName(name), (counts.get(baseName(name)) ?? 0) + 1)
+  return [...counts]
+}

@@ -4,7 +4,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 
 ## Entscheidungen
 - Nur der DM benutzt die App. Keine Spieleransicht.
-- Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigener Kampf mit Undo, eigene Encounters, beliebig viele Party-Gruppen. Eigene Monster und das Backup gelten für alle Adventures.
+- Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigene Encounters, beliebig viele Party-Gruppen. Es öffnet sich mit der Übersicht seiner Encounters (In progress, Prepared, Finished), von dort geht es in den Kampf. Eigene Monster und das Backup gelten für alle Adventures.
 - Daten liegen lokal pro Gerät (localStorage). Kein Server, kein Login. Übertragen per Export/Import.
 - Regelstand: DnD 2024 (SRD 5.2).
 - App-Sprache: Englisch.
@@ -13,25 +13,26 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - CR steht bei allen Nicht-Spielern auf der Karte und in den Suchvorschlägen. XP leitet die App aus der CR ab (Tabelle aus dem SRD 5.2.1 in `challenge.ts`), ein eigener XP-Wert geht vor (z. B. im Lair). Das XP-Feld von Open5e nicht übernehmen, es ist bei CR 0 oft falsch.
 - Mitgeliefert wird nur das SRD 5.2. Nicht frei lizenzierte Monster (z. B. Beholder) nie ins öffentliche Repository aufnehmen, der DM speichert sie als eigene Monster lokal.
 - Conditions: Textfeld mit Vorschlägen. Neben den offiziellen Conditions sind Buffs (nur SRD-Namen in der Liste) und freier Text erlaubt.
-- Verlauf: Undo und Redo, kein Kampfprotokoll. Nach Undo sagt ein Hinweis kurz, was zurückgenommen wurde, und bietet Redo an. Den Text leitet `describeChange` aus zwei Ständen ab, gespeichert wird er nicht.
+- Verlauf: Undo und Redo, kein Kampfprotokoll. Nur der zuletzt geöffnete Encounter behält sein Undo (30 Stände sind rund 30-mal so groß wie der Kampf selbst), alle anderen nur den letzten Stand. Nach Undo sagt ein Hinweis kurz, was zurückgenommen wurde, und bietet Redo an. Den Text leitet `describeChange` aus zwei Ständen ab, gespeichert wird er nicht.
 - Stil „Dunkles Grimoire“: Lederbraun, Knochenweiß, Blutrot für Aktionen, Gold für „am Zug“ und „gewählt“. Zierrat sparsam und nur per CSS, dazu ein sehr dunkles, abstraktes Skelett an der unteren Kante (`Backdrop`: Drachenschädel, Wirbelstacheln, Rippen), das mit dem Boden zu einer Masse verschmilzt. Keine erzählte Szene, keine verteilten Icons, keine Menschenschädel. Buttons und Felder ohne Outline, sie heben sich über die Füllfarbe ab. Schriften werden mitgeliefert, kein Google-Aufruf.
 - Combatants erkennt man am runden Token: Icon = Kreaturentyp oder Klasse, Ringfarbe und Streifen am linken Kartenrand = Seite, Nummer bei gleichen Monstern. Typ und Seite stehen immer auch als Text da.
 - Kampfliste: Wer dran ist, ist groß und offen, alle anderen sind kompakt und klappen beim Antippen auf. Das Initiative-Feld bleibt immer sichtbar.
 - Mehrere Ziele: Die feste Leiste „Affect several targets“ am unteren Rand ist ab zwei Combatants immer sichtbar. Antippen schaltet die Kampfliste in den Zielmodus (pro Karte Full oder Half, „All enemies“ und „All allies“ wählen eine ganze Seite), die Leiste wendet dann Damage, Heal oder Condition auf alle an. Ein Undo nimmt alles zurück.
 - Concentration: Jeder Treffer erzeugt einen offenen CON save mit DC auf der Karte (Kept/Lost). Bei 0 HP, Incapacitated, Paralyzed, Petrified, Stunned und Unconscious endet sie von selbst. Effekte können an der Concentration eines Wirkers hängen (`heldBy`), dann enden sie mit ihr auf allen Zielen. Concentration neu setzen heißt neuer Zauber.
-- Party-HP: HP, Temp HP und Exhaustion der Charaktere bleiben nach dem Kampf erhalten (`syncParty`, gilt auch für Undo und Redo). Zwischen den Kämpfen ändert man HP und Exhaustion im Party-Reiter, „Long rest“ füllt die ganze Gruppe auf und senkt Exhaustion um 1.
+- Party-HP: HP, Temp HP und Exhaustion der Charaktere bleiben nach dem Kampf erhalten (`syncParty`, gilt auch für Undo und Redo). Beim Öffnen eines Encounters bringen sie ihren aktuellen Stand mit (`openEncounter`), neue Max HP und AC gelten auch in pausierten Kämpfen. Zwischen den Kämpfen ändert man HP und Exhaustion im Party-Reiter der Übersicht, „Long rest“ füllt die ganze Gruppe auf und senkt Exhaustion um 1.
 - Death Saves: bei 0 HP Dying, Stable oder Dead. Tote werden übersprungen, „Crit“ zählt zwei Fehlschläge, Restschaden ab Max HP tötet sofort.
 - Dauer von Effekten: zählt ohne Angabe am Ende des Zuges des Ziels, wahlweise am Anfang oder Ende des Zuges eines anderen (`by`, `at`). Die App zeigt vorher, in welcher Runde der Effekt endet.
-- Kampf starten und beenden: „Start“ geht erst, wenn alle eine Initiative haben, sonst springt der Klick ins erste leere Feld. Verstärkung im laufenden Kampf blockiert nicht. „End combat“ (mit Rückfrage, per Undo umkehrbar) steht bei den Zug-Buttons, am Handy in der Zeile darüber. Vor dem Start leert „Clear list“ die Liste.
+- Kampf starten und beenden: „Start“ geht erst, wenn alle eine Initiative haben, sonst springt der Klick ins erste leere Feld. Verstärkung im laufenden Kampf blockiert nicht. „End combat“ legt den Encounter als Finished in der Übersicht ab, ohne Rückfrage, weil „Resume“ dort alles zurückholt. Es steht bei den Zug-Buttons, am Handy in der Zeile darüber. Vor dem Start leert „Clear list“ die Liste.
 - Initiative: Beim Tippen bietet die Karte an, den Wurf für alle gleichen Monster derselben Seite zu übernehmen. Enter gilt nur für das eine.
-- Notizen und Zähler (z. B. Legendary Resistance) hängen am Combatant und werden im Encounter mitgespeichert, nicht bei eigenen Monstern.
-- Encounters baut und ändert man im Library-Reiter ohne laufenden Kampf (jede Änderung ist sofort gespeichert) oder speichert sie aus dem Kampf.
+- Notizen und Zähler (z. B. Legendary Resistance) hängen am Combatant und gehen beim Duplizieren eines Encounters mit, nicht bei eigenen Monstern.
+- Ein Encounter ist ein Kampf von der Vorbereitung bis zum Ende. Vorbereiten heißt: öffnen, Monster hinzufügen, nicht starten. „Duplicate“ übernimmt nur die Monster, mit vollen HP.
+- XP eines Encounters: besiegte Gegner, geteilt durch alle Spielercharaktere im Kampf, abgerundet. Übrige Gegner (geflohen, ergeben) zählen auf Wunsch mit (`xpForAll`).
 - Import fragt nach: „Add“ ergänzt (gleiche ID überschreibt das Adventure, die App nennt es vorher), „Replace everything“ ersetzt alles. Einzelne Adventures haben einen eigenen Export im selben Dateiformat.
 - Mehrere Fenster: Ändert ein anderes Fenster die Daten, übernimmt die App dessen Stand (`readForeign`), statt ihn zu überschreiben. Unlesbare Daten legt sie beiseite und bietet sie im Backup-Panel zum Download an.
 - Wer als Nächstes dran ist, steht als „Up next“ auf der Karte (nicht in Gold), am PC auch in der Kopfzeile.
 - Tasten am PC: N Next turn, P Previous, Ctrl+Z Undo, Ctrl+Y oder Ctrl+Shift+Z Redo. In Eingabefeldern wirken sie nicht.
 - Offline: Der Build ist als App installierbar und startet ohne Netz (Service Worker). Eine neue Version wird nur im Main Menu angeboten und erst mit „Reload“ aktiv, nie mitten im Kampf. Das Display bleibt an, solange ein Kampf läuft.
-- Kopfzeile im Adventure: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add, Party und Library. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
+- Kopfzeile im Kampf: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add und Party. Die Übersicht hat Reiter für Party und Monsters (eigene Monster). Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1
 Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.

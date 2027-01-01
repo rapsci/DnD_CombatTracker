@@ -7,16 +7,17 @@ import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
 import { creatureTypeOf, titleCase } from '../domain/identity'
 import {
-  CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type PartyGroup, type PartyMember,
+  CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type Encounter, type PartyGroup, type PartyMember,
 } from '../domain/types'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
 import { Token } from './Token'
 
-export interface AdventureProps {
+interface PartyProps {
   adventure: Adventure
   setAdventure: (fn: (a: Adventure) => Adventure) => void
-  change: (fn: (c: Combat) => Combat) => void
+  /** nur im offenen Encounter, in der Übersicht gibt es keinen */
+  fight?: { encounter: Encounter; change: (fn: (c: Combat) => Combat) => void }
 }
 
 /** Für alles, was in allen Adventures gilt */
@@ -25,7 +26,7 @@ export interface SharedProps {
   setData: (fn: (d: AppData) => AppData) => void
 }
 
-export function PartyPanel({ adventure, setAdventure, change }: AdventureProps) {
+export function PartyPanel({ adventure, setAdventure, fight }: PartyProps) {
   const [selected, setSelected] = useState('')
   const [groupName, setGroupName] = useState('')
   const { parties } = adventure
@@ -72,7 +73,7 @@ export function PartyPanel({ adventure, setAdventure, change }: AdventureProps) 
             </button>
           </div>
           {/* key leert das Formular beim Wechsel, sonst landet ein Charakter in der falschen Gruppe */}
-          <GroupMembers key={group.id} group={group} adventure={adventure} setAdventure={setAdventure} change={change} />
+          <GroupMembers key={group.id} group={group} setAdventure={setAdventure} fight={fight} />
         </>
       ) : (
         <small className="hint">Create a group to add characters.</small>
@@ -88,7 +89,7 @@ export function PartyPanel({ adventure, setAdventure, change }: AdventureProps) 
   )
 }
 
-function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps & { group: PartyGroup }) {
+function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventure'> & { group: PartyGroup }) {
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
   /** null = nicht angefasst, dann gilt der Stand des Charakters mit diesem Namen */
@@ -99,8 +100,8 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
   const [className, setClassName] = useState<ClassName | ''>('')
   const nameInput = useRef<HTMLInputElement>(null)
 
-  const missing = (p: PartyMember) => !isInCombat(adventure.combat, p)
-  const add = (members: PartyMember[]) => change((s) => members.reduce(addMember, s))
+  const missing = (p: PartyMember) => !fight || !isInCombat(fight.encounter.combat, p)
+  const add = (members: PartyMember[]) => fight?.change((s) => members.reduce(addMember, s))
 
   const existing = group.members.find((p) => p.name === name.trim())
   // Im Kampf bestimmt die Karte die HP, eine Eingabe hier ginge mit der nächsten Änderung verloren
@@ -130,7 +131,7 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
       ...(shownHp.trim() ? { hp: Math.max(0, Math.trunc(Number(shownHp))) } : {}),
       exhaustion: Math.trunc(Number(shownExhaustion)) || 0,
     }
-    setAdventure((a) => saveMember(a, group.id, member))
+    setAdventure((a) => saveMember(a, group.id, member, fight?.encounter.id))
     setName('')
     setHp('')
     setHpNow(null)
@@ -160,7 +161,7 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
                   </small>
                 </span>
                 <button aria-label={`Edit ${p.name}`} onClick={() => edit(p)}>Edit</button>
-                <button disabled={!missing(p)} onClick={() => add([p])}>Add</button>
+                {fight && <button disabled={!missing(p)} onClick={() => add([p])}>Add</button>}
                 <button
                   className="remove"
                   aria-label={`Delete ${p.name}`}
@@ -175,9 +176,11 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
             ))}
           </ul>
           <div className="row">
-            <button className="primary" disabled={!group.members.some(missing)} onClick={() => add(group.members)}>
-              Add whole group
-            </button>
+            {fight && (
+              <button className="primary" disabled={!group.members.some(missing)} onClick={() => add(group.members)}>
+                Add whole group
+              </button>
+            )}
             <button
               disabled={!group.members.every(missing) || !group.members.some(needsRest)}
               onClick={() =>
@@ -189,7 +192,7 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
             </button>
           </div>
           <small className="hint">
-            HP and exhaustion carry over from combat. {group.members.every(missing) ? '' : 'Long rest is available after the combat.'}
+            HP and exhaustion carry over from combat. {group.members.every(missing) ? '' : 'Long rest is available after the combat or while it is paused.'}
           </small>
         </>
       )}
@@ -244,8 +247,8 @@ export function MonsterPanel({ data, setData }: SharedProps) {
         </ul>
       )}
       <small className="hint">
-        Fill in "Add combatant" and press "Save monster". It then shows up in the search in all adventures. Same name
-        updates.
+        In an encounter, fill in "Add combatant" and press "Save monster". It then shows up in the search in all
+        adventures. Same name updates.
       </small>
     </section>
   )

@@ -353,6 +353,22 @@ export function heal(combat: Combat, id: string, amount: number): Combat {
 export const setTempHp = (combat: Combat, id: string, tempHp: number): Combat =>
   update(combat, id, (c) => ({ ...c, tempHp: Math.max(0, tempHp) }))
 
+/** Übernimmt den Stand eines Charakters, der sich außerhalb dieses Kampfes geändert hat. */
+export const setStatus = (combat: Combat, id: string, status: { hp: number; tempHp: number; exhaustion: number }): Combat =>
+  update(combat, id, (c) => {
+    const hp = Math.min(c.maxHp, status.hp)
+    return {
+      ...c,
+      hp,
+      tempHp: status.tempHp,
+      deathSaves: hp > 0 ? { successes: 0, failures: 0 } : c.deathSaves,
+      conditions: [
+        ...c.conditions.filter((k) => k.name !== EXHAUSTION && (hp > 0 || k.name !== CONCENTRATION)),
+        ...(status.exhaustion > 0 ? [{ name: EXHAUSTION, level: status.exhaustion }] : []),
+      ],
+    }
+  })
+
 export const setDeathSaves = (combat: Combat, id: string, key: 'successes' | 'failures', value: number): Combat =>
   update(combat, id, (c) => {
     const next = { ...c, deathSaves: { ...c.deathSaves, [key]: Math.max(0, Math.min(3, value)) } }

@@ -6,6 +6,7 @@ import {
   sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, standing, toTemplate,
   upNext,
 } from './combat'
+import { addEncounter, newEncounter } from './encounters'
 import { applyCombat, undo } from './history'
 import { hasMonster, mergeMonsters, saveMonster, searchMonsters } from './monsters'
 import type { Combat, Kind } from './types'
@@ -419,11 +420,11 @@ describe('overview', () => {
 
 describe('undo', () => {
   it('restores the previous combat and ignores changes without effect', () => {
-    const start = { ...newAdventure('Test'), combat: three() }
-    const same = applyCombat(start, (c) => damage(c, 'unknown', 3))
+    const start = addEncounter(newAdventure('Test'), { ...newEncounter('Ambush'), id: 'e', combat: three() })
+    const same = applyCombat(start, 'e', (c) => damage(c, 'unknown', 3))
     expect(same).toBe(start)
-    const hit = applyCombat(start, (c) => damage(c, byName(c, 'A').id, 3))
-    expect(undo(hit).combat).toEqual(start.combat)
+    const hit = applyCombat(start, 'e', (c) => damage(c, byName(c, 'A').id, 3))
+    expect(undo(hit, 'e').encounters[0].combat).toEqual(start.encounters[0].combat)
   })
 })
 

@@ -1,11 +1,13 @@
 import { newAdventure, newGroup } from '../domain/adventures'
+import { newEncounter } from '../domain/encounters'
 import {
-  CHALLENGE_RATINGS, CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type PartyMember, type Template,
+  CHALLENGE_RATINGS, CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type Encounter,
+  type PartyMember, type Template,
 } from '../domain/types'
 
 export const STORAGE_KEY = 'dnd-combat-tracker'
 export const BACKUP_KEY = 'dnd-combat-tracker-unreadable'
-export const VERSION = 2
+export const VERSION = 3
 
 export const emptyData = (): AppData => ({ adventures: [], monsters: [] })
 
@@ -53,21 +55,39 @@ const isMember = (v: unknown) =>
 
 const isGroup = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.members, isMember)
 
-const isEncounter = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.creatures, isTemplate)
+const hasCombat = (v: Obj) =>
+  isCombat(v.combat) && listOf(v.history, isCombat) && (v.redo === undefined || listOf(v.redo, isCombat))
 
-/** Kampf, Undo und Encounters sehen in beiden Versionen gleich aus */
-const hasCombatData = (v: Obj) => isCombat(v.combat) && listOf(v.history, isCombat) && listOf(v.encounters, isEncounter)
+const isEncounter = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.name) && hasCombat(v) &&
+  isOptional(v.finished, [true]) && isOptional(v.xpForAll, [true])
 
 const isAdventure = (v: unknown) =>
-  isObj(v) && isStr(v.id) && isStr(v.name) && hasCombatData(v) && listOf(v.parties, isGroup) &&
-  (v.redo === undefined || listOf(v.redo, isCombat))
+  isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.parties, isGroup) && listOf(v.encounters, isEncounter)
 
-type DataV1 = Pick<Adventure, 'combat' | 'history' | 'encounters'> & { party: PartyMember[] }
+/** Bis Version 2 gab es einen einzigen Kampf, Encounters waren Listen von Monstern. */
+interface OldCombat extends Pick<Encounter, 'combat' | 'history' | 'redo'> {
+  encounters: { id: string; name: string; creatures: Template[] }[]
+}
+type AdventureV2 = Pick<Adventure, 'id' | 'name' | 'parties'> & OldCombat
+type DataV1 = OldCombat & { party: PartyMember[] }
+
+const isOldEncounter = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.creatures, isTemplate)
+const hasOldCombat = (v: Obj) => hasCombat(v) && listOf(v.encounters, isOldEncounter)
+const isAdventureV2 = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.name) && hasOldCombat(v) && listOf(v.parties, isGroup)
+
+/** Die Listen werden vorbereitete Encounters, der Kampf wird einer davon. */
+function migrateV2({ id, name, parties, encounters, combat, history, redo }: AdventureV2): Adventure {
+  const prepared = encounters.map((e): Encounter => ({ ...newEncounter(e.name, e.creatures), id: e.id }))
+  const current = { ...newEncounter('Current combat'), combat, history, ...(redo ? { redo } : {}) }
+  return { id, name, parties, encounters: combat.combatants.length ? [...prepared, current] : prepared }
+}
 
 /** Version 1 kannte nur einen Kampf und eine Party. Sie werden zu einem Adventure, ein leerer Stand zu keinem. */
-function migrateV1({ combat, history, party, encounters }: DataV1): Adventure[] {
-  if (![combat.combatants, history, party, encounters].some((list) => list.length)) return []
-  return [{ ...newAdventure('My adventure'), combat, history, encounters, parties: [newGroup('Party', party)] }]
+function migrateV1({ party, ...old }: DataV1): Adventure[] {
+  if (![old.combat.combatants, party, old.encounters].some((list) => list.length)) return []
+  return [migrateV2({ ...newAdventure('My adventure'), ...old, parties: [newGroup('Party', party)] })]
 }
 
 export function serialize(data: AppData): string {
@@ -81,7 +101,10 @@ export function deserialize(text: string): AppData {
   if (isObj(v) && (v.monsters === undefined || listOf(v.monsters, isMonster))) {
     const { adventures, monsters = [] } = v as Partial<AppData>
     if (v.version === VERSION && listOf(adventures, isAdventure)) return { adventures: adventures!, monsters }
-    if (v.version === 1 && hasCombatData(v) && listOf(v.party, isMember)) {
+    if (v.version === 2 && listOf(adventures, isAdventureV2)) {
+      return { adventures: (adventures as unknown as AdventureV2[]).map(migrateV2), monsters }
+    }
+    if (v.version === 1 && hasOldCombat(v) && listOf(v.party, isMember)) {
       return { adventures: migrateV1(v as unknown as DataV1), monsters }
     }
   }

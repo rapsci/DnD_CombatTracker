@@ -4,8 +4,9 @@ import {
   addCombatants, addCounter, damage, damageMany, editCombatant, emptyCombat, heal, keepConcentration, move, nextTurn,
   previousTurn, removeCombatant, removeCondition, setCondition, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp,
 } from './combat'
+import { addEncounter, newEncounter } from './encounters'
 import { applyCombat, describeChange, redo, undo } from './history'
-import type { Combat } from './types'
+import type { Adventure, Combat } from './types'
 
 const template = (name: string) => ({ name, kind: 'monster' as const, maxHp: 10, ac: 12, initiativeBonus: 1 })
 
@@ -18,23 +19,33 @@ function fight(): Combat {
 const idOf = (c: Combat, name: string) => c.combatants.find((x) => x.name === name)!.id
 
 describe('redo', () => {
-  const start = { ...newAdventure('Test'), combat: fight() }
-  const mira = idOf(start.combat, 'Mira')
-  const hit = applyCombat(applyCombat(start, (c) => damage(c, mira, 3)), (c) => damage(c, mira, 2))
+  const start = addEncounter(newAdventure('Test'), { ...newEncounter('Ambush'), id: 'e', combat: fight() })
+  const change = (a: Adventure, fn: (c: Combat) => Combat) => applyCombat(a, 'e', fn)
+  const back = (a: Adventure) => undo(a, 'e')
+  const forth = (a: Adventure) => redo(a, 'e')
+  const combatOf = (a: Adventure) => a.encounters[0].combat
+  const mira = idOf(combatOf(start), 'Mira')
+  const hit = change(change(start, (c) => damage(c, mira, 3)), (c) => damage(c, mira, 2))
 
   it('brings back what undo took, step by step', () => {
-    const back = undo(undo(hit))
-    expect(back.combat).toEqual(start.combat)
-    expect(redo(back).combat).toEqual(hit.history[1])
-    expect(redo(redo(back))).toEqual(hit)
-    expect(redo(hit)).toBe(hit)
-    expect(undo(start)).toBe(start)
+    const undone = back(back(hit))
+    expect(combatOf(undone)).toEqual(combatOf(start))
+    expect(combatOf(forth(undone))).toEqual(hit.encounters[0].history[1])
+    expect(forth(forth(undone))).toEqual(hit)
+    expect(forth(hit)).toBe(hit)
+    expect(back(start)).toBe(start)
   })
 
   it('is gone after a new change, but not after one without effect', () => {
-    const back = undo(hit)
-    expect(applyCombat(back, (c) => damage(c, 'unknown', 1))).toBe(back)
-    expect(applyCombat(back, (c) => damage(c, mira, 1))).not.toHaveProperty('redo')
+    const undone = back(hit)
+    expect(change(undone, (c) => damage(c, 'unknown', 1))).toBe(undone)
+    expect(change(undone, (c) => damage(c, mira, 1)).encounters[0]).not.toHaveProperty('redo')
+  })
+
+  it('leaves other encounters alone', () => {
+    const two = addEncounter(start, newEncounter('Lair'))
+    expect(change(two, (c) => damage(c, mira, 1)).encounters[1]).toBe(two.encounters[1])
+    expect(applyCombat(two, 'unknown', () => emptyCombat)).toBe(two)
   })
 })
 
@@ -51,7 +62,6 @@ describe('description of a change', () => {
     ['Remove Goblin 2', c, removeCombatant(c, g2)],
     ['Remove Mira', running, removeCombatant(running, mira)],
     ['Clear list', c, emptyCombat],
-    ['End combat', running, emptyCombat],
     ['Start combat', c, running],
     ['Next turn', running, nextTurn(running)],
     ['Previous turn', nextTurn(running), previousTurn(nextTurn(running))],

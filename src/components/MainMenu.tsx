@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { deleteAdventure, updateAdventure } from '../domain/adventures'
+import { statusOf } from '../domain/encounters'
 import type { Adventure, AppData } from '../domain/types'
 import { BackupPanel } from './BackupPanel'
 import { download } from './download'
 import { Icon } from './Icon'
+import { count } from './text'
 import { Token } from './Token'
 
 interface Props {
@@ -15,27 +17,24 @@ interface Props {
   children: React.ReactNode
 }
 
-const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
-
 /** So viele Tokens passen auch am Handy in eine Zeile */
 const MAX_TOKENS = 6
 
-function AdventureCard({ adventure: { name, parties, combat }, onOpen }: { adventure: Adventure; onOpen: () => void }) {
+function AdventureCard({ adventure: { name, parties, encounters }, onOpen }: { adventure: Adventure; onOpen: () => void }) {
   const members = parties.flatMap((g) => g.members)
   const more = members.length - MAX_TOKENS
+  const running = encounters.filter((e) => statusOf(e) === 'running').at(-1)
   return (
     <button className="open-adventure" onClick={onOpen}>
       <strong>{name}</strong>
-      <small>{count(parties.length, 'group')} · {count(members.length, 'character')}</small>
+      <small>{count(encounters.length, 'encounter')} · {count(members.length, 'character')}</small>
       {members.length > 0 && (
         <span className="tokens">
           {members.slice(0, MAX_TOKENS).map((m) => <Token key={m.id} c={m} />)}
           {more > 0 && <small>+{more}</small>}
         </span>
       )}
-      {combat.combatants.length > 0 && (
-        <span className="tag">{combat.round ? `In combat · Round ${combat.round}` : 'Combat prepared'}</span>
-      )}
+      {running && <span className="tag">In combat · {running.name} · Round {running.combat.round}</span>}
     </button>
   )
 }
@@ -96,7 +95,7 @@ export function MainMenu({ data, setData, onOpen, onCreate, children }: Props) {
                       className="remove"
                       aria-label={`Delete ${a.name}`}
                       onClick={() =>
-                        confirm(`Delete "${a.name}" with its party groups, encounters and combat?`) &&
+                        confirm(`Delete "${a.name}" with its party groups and encounters?`) &&
                         setData((d) => deleteAdventure(d, a.id))
                       }
                     >

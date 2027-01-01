@@ -85,6 +85,20 @@ header { --bar: #241a13; position: sticky; top: -52px; z-index: 3; display: grid
 .manage[aria-expanded='true'] { background: var(--raised); }
 .tokens { display: flex; gap: 5px; align-items: center; }
 .tokens .token { --size: 32px; border-width: 2px; }
+/* Übersicht der Encounters: nur eine Zeile oben, sie bleibt stehen */
+.overview header { top: 0; }
+.overview .where { height: 60px; padding: 0; }
+.overview main { display: grid; gap: 14px; align-content: start; }
+.overview main section, .overview .adventures { display: grid; gap: 10px; }
+.overview main section { margin-top: 8px; }
+.new-encounter { align-items: end; }
+.new-encounter button { flex: none; }
+.details { display: grid; gap: 10px; padding: 0 16px 14px; }
+.details .row { padding: 0; }
+.details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+.xp { color: var(--text); }
 .round { font: 500 1.25rem/1 var(--display); white-space: nowrap; }
 .round strong { font-size: 1.7rem; font-weight: 600; line-height: 0.8; color: var(--gold); vertical-align: -0.06em; }
 main, aside { padding: 16px 12px; min-width: 0; }
@@ -241,8 +255,6 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .list { display: grid; gap: 10px; }
 .list li { display: flex; gap: 8px; align-items: center; }
 .entry { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
-.steppers button { width: 44px; }
-.count { min-width: 1.6em; text-align: center; }
 .together { white-space: nowrap; }
 .entry strong { font: 700 1.05rem/1.2 var(--serif); }
 
@@ -254,12 +266,12 @@ nav .icon { width: 24px; }
 /* Immer nur die Werkzeuge des gewählten Reiters */
 [data-tab='add'] .group:not(.add),
 [data-tab='party'] .group:not(.party),
-[data-tab='library'] .group:not(.library) { display: none; }
+[data-tab='monsters'] .group:not(.monsters) { display: none; }
 
-/* Handy: Kampf oder Werkzeuge, nicht beides */
+/* Handy: Kampf (oder Übersicht) oder Werkzeuge, nicht beides */
 @media (max-width: 899px) {
-  [data-tab='combat'] aside,
-  .app:not([data-tab='combat']) main { display: none; }
+  [data-tab='main'] aside,
+  .app:not([data-tab='main']) main { display: none; }
   /* Auf der Navigation stehend; die flachen Innenseiten der beiden Hälften überlappen sich */
   .backdrop { bottom: calc(62px + env(safe-area-inset-bottom)); height: 40dvh; }
   .backdrop svg { width: 80%; }

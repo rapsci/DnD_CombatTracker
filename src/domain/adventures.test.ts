@@ -4,31 +4,37 @@ import {
   mergeData, saveMember, updateAdventure,
 } from './adventures'
 import { addCombatants, addMember, damage, emptyCombat, heal, removeCondition, setCondition, setTempHp } from './combat'
+import { addEncounter, newEncounter } from './encounters'
 import { applyCombat, undo } from './history'
-import type { AppData, PartyMember } from './types'
+import type { Adventure, AppData, Combat, PartyMember } from './types'
 
 const member = (id: string, name: string, maxHp = 20): PartyMember =>
   ({ id, name, kind: 'pc', maxHp, ac: 15, initiativeBonus: 2 })
 
+/** Jedes Adventure hat hier genau einen Encounter */
+const withEncounter = (name: string) => addEncounter(newAdventure(name), { ...newEncounter('Ambush'), id: 'e' })
+const fight = (a: Adventure, fn: (c: Combat) => Combat) => applyCombat(a, 'e', fn)
+const back = (a: Adventure) => undo(a, 'e')
+const combatOf = (a: Adventure) => a.encounters[0].combat
+
 describe('adventures', () => {
-  const strahd = newAdventure('Strahd')
-  const phandelver = newAdventure('Phandelver')
+  const strahd = withEncounter('Strahd')
+  const phandelver = withEncounter('Phandelver')
   const data: AppData = [strahd, phandelver].reduce(addAdventure, { adventures: [], monsters: [] })
 
-  it('starts with one empty group and no combat', () => {
-    expect(strahd.parties).toMatchObject([{ name: 'Party', members: [] }])
-    expect(strahd.combat.combatants).toEqual([])
+  it('starts with one empty group and no encounters', () => {
+    expect(newAdventure('New')).toMatchObject({ parties: [{ name: 'Party', members: [] }], encounters: [] })
     expect(strahd.id).not.toBe(phandelver.id)
   })
 
   it('keeps combat and undo of other adventures untouched', () => {
-    const fight = (d: AppData, id: string) =>
-      updateAdventure(d, id, (a) => applyCombat(a, (c) => addCombatants(c, member('x', 'Aria'))))
-    const both = fight(fight(data, strahd.id), phandelver.id)
-    const undone = updateAdventure(both, strahd.id, undo)
-    expect(undone.adventures[0]).toEqual({ ...strahd, redo: [both.adventures[0].combat] })
+    const join = (d: AppData, id: string) =>
+      updateAdventure(d, id, (a) => fight(a, (c) => addCombatants(c, member('x', 'Aria'))))
+    const both = join(join(data, strahd.id), phandelver.id)
+    const undone = updateAdventure(both, strahd.id, back)
+    expect(undone.adventures[0].encounters).toEqual([{ ...strahd.encounters[0], redo: [combatOf(both.adventures[0])] }])
     expect(undone.adventures[1]).toBe(both.adventures[1])
-    expect(undone.adventures[1].combat.combatants).toHaveLength(1)
+    expect(combatOf(undone.adventures[1]).combatants).toHaveLength(1)
   })
 
   it('merges an import: same id replaces, others stay or join', () => {
@@ -80,48 +86,48 @@ describe('party groups', () => {
 
 describe('HP between combats', () => {
   const aria = member('1', 'Aria')
-  const empty = newAdventure('Strahd')
+  const empty = withEncounter('Strahd')
   const start = { ...empty, parties: [newGroup('Party', [aria, member('2', 'Borin')])] }
-  const fighting = applyCombat(start, (c) => start.parties[0].members.reduce(addMember, c))
-  const id = fighting.combat.combatants.find((c) => c.name === 'Aria')!.id
+  const fighting = fight(start, (c) => start.parties[0].members.reduce(addMember, c))
+  const id = combatOf(fighting).combatants.find((c) => c.name === 'Aria')!.id
   const hpOf = (a: typeof start) => [a.parties[0].members[0].hp, a.parties[0].members[0].tempHp]
 
   it('follow the combat, also through undo and clearing', () => {
-    let a = applyCombat(fighting, (c) => damage(setTempHp(c, id, 3), id, 10))
+    let a = fight(fighting, (c) => damage(setTempHp(c, id, 3), id, 10))
     expect(hpOf(a)).toEqual([13, undefined])
-    a = applyCombat(a, (c) => setTempHp(c, id, 5))
+    a = fight(a, (c) => setTempHp(c, id, 5))
     expect(hpOf(a)).toEqual([13, 5])
-    expect(hpOf(undo(undo(a)))).toEqual([undefined, undefined])
-    a = applyCombat(a, () => emptyCombat)
+    expect(hpOf(back(back(a)))).toEqual([undefined, undefined])
+    a = fight(a, () => emptyCombat)
     expect(hpOf(a)).toEqual([13, 5])
-    const again = addMember(a.combat, a.parties[0].members[0]).combatants[0]
+    const again = addMember(combatOf(a), a.parties[0].members[0]).combatants[0]
     expect([again.hp, again.tempHp, again.maxHp]).toEqual([13, 5, 20])
   })
 
   it('become full again through healing or a long rest', () => {
-    const hurt = applyCombat(fighting, (c) => damage(c, id, 10))
-    expect(hpOf(applyCombat(hurt, (c) => heal(c, id, 99)))).toEqual([undefined, undefined])
-    const cleared = applyCombat(hurt, () => emptyCombat)
+    const hurt = fight(fighting, (c) => damage(c, id, 10))
+    expect(hpOf(fight(hurt, (c) => heal(c, id, 99)))).toEqual([undefined, undefined])
+    const cleared = fight(hurt, () => emptyCombat)
     expect(longRest(cleared, cleared.parties[0].id).parties).toEqual(start.parties)
   })
 
   it('still arrive after the character was updated during the combat', () => {
-    let a = saveMember(fighting, fighting.parties[0].id, member('9', 'Aria', 30))
-    a = applyCombat(a, (c) => setTempHp(c, id, 1))
+    let a = saveMember(fighting, fighting.parties[0].id, member('9', 'Aria', 30), 'e')
+    a = fight(a, (c) => setTempHp(c, id, 1))
     expect(hpOf(a)).toEqual([undefined, 1])
-    a = applyCombat(a, (c) => damage(c, id, 6))
+    a = fight(a, (c) => damage(c, id, 6))
     expect(hpOf(a)).toEqual([15, undefined])
   })
 
   it('keep exhaustion, which a long rest lowers by one', () => {
     const levelOf = (a: typeof start) => a.parties[0].members[0].exhaustion
-    const tire = (a: typeof start) => applyCombat(a, (c) => setCondition(c, id, 'Exhaustion'))
+    const tire = (a: typeof start) => fight(a, (c) => setCondition(c, id, 'Exhaustion'))
     const tired = tire(tire(fighting))
-    expect([levelOf(tired), levelOf(undo(tired))]).toEqual([2, 1])
-    expect(levelOf(applyCombat(tired, (c) => removeCondition(c, id, 'Exhaustion')))).toBe(undefined)
+    expect([levelOf(tired), levelOf(back(tired))]).toEqual([2, 1])
+    expect(levelOf(fight(tired, (c) => removeCondition(c, id, 'Exhaustion')))).toBe(undefined)
 
-    const cleared = applyCombat(tired, () => emptyCombat)
-    const again = addMember(cleared.combat, cleared.parties[0].members[0]).combatants[0]
+    const cleared = fight(tired, () => emptyCombat)
+    const again = addMember(combatOf(cleared), cleared.parties[0].members[0]).combatants[0]
     expect(again.conditions).toEqual([{ name: 'Exhaustion', level: 2 }])
     const group = cleared.parties[0].id
     const rested = longRest(cleared, group)
@@ -137,7 +143,7 @@ describe('HP between combats', () => {
   })
 
   it('adds nobody twice', () => {
-    expect(addMember(fighting.combat, aria)).toBe(fighting.combat)
+    expect(addMember(combatOf(fighting), aria)).toBe(combatOf(fighting))
     const old = addCombatants(emptyCombat, aria)
     expect(addMember(old, aria)).toBe(old)
   })

@@ -1,38 +1,46 @@
 import { syncParty } from './adventures'
 import { nextTurn } from './combat'
-import type { Adventure, Combat, Combatant, Condition } from './types'
+import { updateEncounter } from './encounters'
+import type { Adventure, Combat, Combatant, Condition, Encounter } from './types'
 
 export const HISTORY_LIMIT = 30
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Leere Liste = nichts zu wiederholen, dann fällt das Feld weg. */
-function withRedo(adventure: Adventure, redo: Combat[]): Adventure {
-  const { redo: _, ...rest } = adventure
+function withRedo(encounter: Encounter, redo: Combat[]): Encounter {
+  const { redo: _, ...rest } = encounter
   return redo.length ? { ...rest, redo } : rest
 }
 
+/** Ändert einen Encounter und überträgt den Stand der Charaktere in die Party. */
+function step(adventure: Adventure, id: string, fn: (e: Encounter) => Encounter): Adventure {
+  const before = adventure.encounters.find((e) => e.id === id)
+  const after = before && fn(before)
+  return !after || after === before ? adventure : syncParty(updateEncounter(adventure, id, () => after), after.combat)
+}
+
 /** Wendet eine Änderung am Kampf an und merkt sich den alten Stand. Zurückgenommenes ist danach nicht mehr wiederholbar. */
-export function applyCombat(adventure: Adventure, change: (combat: Combat) => Combat): Adventure {
-  const combat = change(adventure.combat)
-  if (same(combat, adventure.combat)) return adventure
-  const history = [...adventure.history, adventure.combat].slice(-HISTORY_LIMIT)
-  return syncParty(withRedo({ ...adventure, combat, history }, []))
-}
+export const applyCombat = (adventure: Adventure, id: string, change: (combat: Combat) => Combat): Adventure =>
+  step(adventure, id, (e) => {
+    const combat = change(e.combat)
+    if (same(combat, e.combat)) return e
+    return withRedo({ ...e, combat, history: [...e.history, e.combat].slice(-HISTORY_LIMIT) }, [])
+  })
 
-export function undo(adventure: Adventure): Adventure {
-  const { combat, history, redo = [] } = adventure
-  const previous = history.at(-1)
-  if (!previous) return adventure
-  return syncParty(withRedo({ ...adventure, combat: previous, history: history.slice(0, -1) }, [...redo, combat]))
-}
+export const undo = (adventure: Adventure, id: string): Adventure =>
+  step(adventure, id, (e) => {
+    const previous = e.history.at(-1)
+    if (!previous) return e
+    return withRedo({ ...e, combat: previous, history: e.history.slice(0, -1) }, [...(e.redo ?? []), e.combat])
+  })
 
-export function redo(adventure: Adventure): Adventure {
-  const { combat, history, redo = [] } = adventure
-  const next = redo.at(-1)
-  if (!next) return adventure
-  return syncParty(withRedo({ ...adventure, combat: next, history: [...history, combat] }, redo.slice(0, -1)))
-}
+export const redo = (adventure: Adventure, id: string): Adventure =>
+  step(adventure, id, (e) => {
+    const next = e.redo?.at(-1)
+    if (!next) return e
+    return withRedo({ ...e, combat: next, history: [...e.history, e.combat] }, e.redo!.slice(0, -1))
+  })
 
 type Pair = [before: Combatant, after: Combatant]
 
@@ -75,7 +83,7 @@ export function describeChange(before: Combat, after: Combat): string {
   const without = (list: Combatant[], other: Combatant[]) => list.filter((c) => !other.some((o) => o.id === c.id))
   const added = without(after.combatants, before.combatants)
   const removed = without(before.combatants, after.combatants)
-  if (removed.length > 1 && !after.combatants.length) return before.round ? 'End combat' : 'Clear list'
+  if (removed.length > 1 && !after.combatants.length) return 'Clear list'
   if (added.length) return `Add ${added.length === 1 ? added[0].name : `${added.length} combatants`}`
   if (removed.length) return `Remove ${removed.length === 1 ? removed[0].name : `${removed.length} combatants`}`
 
