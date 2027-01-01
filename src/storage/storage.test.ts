@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newAdventure, newGroup } from '../domain/adventures'
-import { addCombatants, damage, emptyCombat, setCondition } from '../domain/combat'
+import { addCombatants, addMember, damage, emptyCombat, setCondition } from '../domain/combat'
 import type { Adventure, AppData } from '../domain/types'
 import { BACKUP_KEY, deserialize, emptyData, load, save, serialize, STORAGE_KEY } from './storage'
 
@@ -93,6 +93,15 @@ describe('storage', () => {
     expect(text).toContain('"concentrationDcs":[10]')
     expect(deserialize(text)).toEqual(data)
     expect(() => deserialize(text.replace('"concentrationDcs":[10]', '"concentrationDcs":["10"]'))).toThrow()
+  })
+
+  it('keeps the HP of characters and rejects broken ones', () => {
+    const hurt = { ...aria, id: 'p1', hp: 7, tempHp: 2 }
+    const data = withAdventure({ combat: addMember(emptyCombat, hurt), parties: [newGroup('Party', [hurt])] })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"memberId":"p1"', '"memberId":1'))).toThrow()
+    expect(() => deserialize(text.replaceAll('"tempHp":2', '"tempHp":"2"'))).toThrow()
   })
 
   it('keeps unreadable data aside', () => {

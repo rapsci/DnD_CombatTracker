@@ -42,9 +42,36 @@ export const deleteGroup = (adventure: Adventure, id: string): Adventure => ({
   parties: adventure.parties.filter((g) => g.id !== id),
 })
 
-/** Gleicher Name in derselben Gruppe ersetzt den alten Eintrag, so aktualisiert man z. B. nach einem Level-up. */
+/** Volle HP und 0 Temp HP werden weggelassen, so bleibt "voll" auch nach einem Level-up voll. */
+function withHp(member: PartyMember, hp: number, tempHp: number): PartyMember {
+  const { hp: _, tempHp: __, ...rest } = member
+  return { ...rest, ...(hp < member.maxHp ? { hp: Math.max(0, hp) } : {}), ...(tempHp > 0 ? { tempHp } : {}) }
+}
+
+/**
+ * Gleicher Name in derselben Gruppe aktualisiert den Eintrag, z. B. nach einem Level-up. Die ID bleibt, damit die HP
+ * aus einem laufenden Kampf weiter ankommen.
+ */
 export const saveMember = (adventure: Adventure, groupId: string, member: PartyMember): Adventure =>
-  updateGroup(adventure, groupId, (g) => ({ ...g, members: [...g.members.filter((p) => p.name !== member.name), member] }))
+  updateGroup(adventure, groupId, (g) => {
+    const old = g.members.find((p) => p.name === member.name)
+    const next = withHp({ ...member, id: old?.id ?? member.id }, member.hp ?? member.maxHp, old?.tempHp ?? 0)
+    return { ...g, members: old ? g.members.map((p) => (p === old ? next : p)) : [...g.members, next] }
+  })
+
+/** Überträgt HP und Temp HP aus dem Kampf zu den Charakteren. */
+export function syncParty(adventure: Adventure): Adventure {
+  const fighting = new Map(adventure.combat.combatants.map((c) => [c.memberId, c]))
+  const sync = (m: PartyMember) => {
+    const c = fighting.get(m.id)
+    return c ? withHp(m, c.hp >= c.maxHp ? m.maxHp : c.hp, c.tempHp) : m
+  }
+  return { ...adventure, parties: adventure.parties.map((g) => ({ ...g, members: g.members.map(sync) })) }
+}
+
+/** Volle HP, keine Temp HP. */
+export const longRest = (adventure: Adventure, groupId: string): Adventure =>
+  updateGroup(adventure, groupId, (g) => ({ ...g, members: g.members.map((m) => withHp(m, m.maxHp, 0)) }))
 
 export const deleteMember = (adventure: Adventure, groupId: string, memberId: string): Adventure =>
   updateGroup(adventure, groupId, (g) => ({ ...g, members: g.members.filter((p) => p.id !== memberId) }))

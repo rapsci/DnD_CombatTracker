@@ -18,6 +18,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Kampfliste: Wer dran ist, ist groß und offen, alle anderen sind kompakt und klappen beim Antippen auf. Das Initiative-Feld bleibt immer sichtbar.
 - Mehrere Ziele: „Select targets“ schaltet die Kampfliste in den Zielmodus (pro Karte Full oder Half), eine Leiste unten wendet Damage, Heal oder Condition auf alle an. Ein Undo nimmt alles zurück.
 - Concentration: Jeder Treffer erzeugt einen offenen CON save mit DC auf der Karte (Kept/Lost), bei 0 HP endet sie von selbst.
+- Party-HP: HP und Temp HP der Charaktere bleiben nach dem Kampf erhalten (`syncParty`, gilt auch für Undo). Zwischen den Kämpfen ändert man sie im Party-Reiter („HP now“), „Long rest“ füllt die ganze Gruppe auf.
 - Kopfzeile im Adventure: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add, Party und Library. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1

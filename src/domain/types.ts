@@ -54,6 +54,8 @@ export interface Template {
 
 export interface Combatant extends Template {
   id: string
+  /** PartyMember, aus dem er entstand; dorthin wandern seine HP, siehe syncParty */
+  memberId?: string
   /** Initiative gesamt, danach wird sortiert */
   initiative: number | null
   /** gewürfelter Wert ohne Bonus; fehlt bei Ständen aus älteren Versionen */
@@ -76,6 +78,9 @@ export interface Combat {
 
 export interface PartyMember extends Template {
   id: string
+  /** Stand nach dem letzten Kampf; fehlt = volle HP */
+  hp?: number
+  tempHp?: number
 }
 
 export interface SavedEncounter {

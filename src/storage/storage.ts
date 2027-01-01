@@ -17,6 +17,8 @@ const listOf = (v: unknown, check: (item: unknown) => boolean) => Array.isArray(
 
 const isOptional = (v: unknown, allowed: readonly unknown[]) => v === undefined || allowed.includes(v)
 
+const isOptionalNum = (v: unknown) => v === undefined || isNum(v)
+
 const isTemplate = (v: unknown): v is Template & Obj =>
   isObj(v) && isStr(v.name) && (v.kind === 'pc' || v.kind === 'monster') &&
   isNum(v.maxHp) && isNum(v.ac) && isNum(v.initiativeBonus) &&
@@ -27,11 +29,11 @@ const isMonster = (v: unknown) =>
 
 const isCondition = (v: unknown) =>
   isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&
-  (v.rounds === undefined || isNum(v.rounds)) && (v.level === undefined || isNum(v.level))
+  isOptionalNum(v.rounds) && isOptionalNum(v.level)
 
 const isCombatant = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && (v.initiative === null || isNum(v.initiative)) &&
-  (v.roll === undefined || isNum(v.roll)) &&
+  isOptionalNum(v.roll) && (v.memberId === undefined || isStr(v.memberId)) &&
   isNum(v.hp) && isNum(v.tempHp) && listOf(v.conditions, isCondition) &&
   isObj(v.deathSaves) && isNum(v.deathSaves.successes) && isNum(v.deathSaves.failures) &&
   (v.concentrationDcs === undefined || listOf(v.concentrationDcs, isNum))
@@ -39,7 +41,7 @@ const isCombatant = (v: unknown) =>
 const isCombat = (v: unknown): v is Combat =>
   isObj(v) && listOf(v.combatants, isCombatant) && (v.activeId === null || isStr(v.activeId)) && isNum(v.round)
 
-const isMember = (v: unknown) => isTemplate(v) && isStr(v.id)
+const isMember = (v: unknown) => isTemplate(v) && isStr(v.id) && isOptionalNum(v.hp) && isOptionalNum(v.tempHp)
 
 const isGroup = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.members, isMember)
 

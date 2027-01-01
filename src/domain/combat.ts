@@ -1,10 +1,16 @@
 import { newId } from './id'
-import type { Combat, Combatant, Side, Template } from './types'
+import type { Combat, Combatant, PartyMember, Side, Template } from './types'
 
 export const emptyCombat: Combat = { combatants: [], activeId: null, round: 0 }
 
 export const sideOf = (c: Pick<Template, 'kind' | 'side'>): Side =>
   c.kind === 'pc' ? 'ally' : (c.side ?? 'enemy')
+
+/** Nur die Vorlage, ohne den Stand aus Kampf oder Party */
+export const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus, side, type, class: className }: Template): Template => ({
+  name, kind, maxHp, ac, initiativeBonus,
+  ...(side ? { side } : {}), ...(type ? { type } : {}), ...(className ? { class: className } : {}),
+})
 
 const score = (c: Combatant) => c.initiative ?? -Infinity
 
@@ -42,7 +48,13 @@ function numberOf(name: string, base: string): number | null {
   return /^\d+$/.test(rest) ? Number(rest) : null
 }
 
-export function addCombatants(combat: Combat, template: Template, count = 1): Combat {
+/** start: abweichender Anfangsstand, z. B. HP aus dem letzten Kampf */
+export function addCombatants(
+  combat: Combat,
+  template: Template,
+  count = 1,
+  start: Pick<Partial<Combatant>, 'hp' | 'tempHp' | 'memberId'> = {},
+): Combat {
   const base = template.name.trim()
   const used = combat.combatants.map((c) => numberOf(c.name, base)).filter((n): n is number => n !== null)
   const numbered = count > 1 || used.length > 0
@@ -59,24 +71,31 @@ export function addCombatants(combat: Combat, template: Template, count = 1): Co
   for (let i = 0; i < count; i++) {
     next += 1
     combatants = insertByInitiative(combatants, {
+      ...toTemplate(template),
       name: numbered ? `${base} ${next}` : base,
-      kind: template.kind,
-      maxHp: template.maxHp,
-      ac: template.ac,
-      initiativeBonus: template.initiativeBonus,
-      ...(template.side ? { side: template.side } : {}),
-      ...(template.type ? { type: template.type } : {}),
-      ...(template.class ? { class: template.class } : {}),
       id: newId(),
       initiative: null,
       hp: template.maxHp,
       tempHp: 0,
       conditions: [],
       deathSaves: { successes: 0, failures: 0 },
+      ...start,
     })
   }
   return { ...combat, combatants }
 }
+
+/** Der Name zählt mit, weil ältere Stände keine memberId haben. */
+export const isInCombat = (combat: Combat, member: PartyMember): boolean =>
+  combat.combatants.some((c) => c.memberId === member.id || (c.kind === 'pc' && c.name === member.name))
+
+/** Wer schon im Kampf ist, kommt nicht doppelt dazu. */
+export const addMember = (combat: Combat, member: PartyMember): Combat =>
+  isInCombat(combat, member)
+    ? combat
+    : addCombatants(combat, member, 1, {
+        memberId: member.id, hp: member.hp ?? member.maxHp, tempHp: member.tempHp ?? 0,
+      })
 
 /** Ersetzt einen Combatant und sortiert ihn nur dann neu ein, wenn sich seine Initiative ändert. */
 function place(combat: Combat, next: Combatant): Combat {

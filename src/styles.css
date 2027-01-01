@@ -42,7 +42,7 @@ button, input, select { font: inherit; font-size: 1rem; color: inherit; min-heig
 input, select { background: var(--well); padding: 0 10px; min-width: 0; width: 100%; }
 input::placeholder { color: #94866f; opacity: 1; }
 button { background: var(--raised); padding: 0 12px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
-button:disabled { opacity: 0.45; cursor: default; }
+button:disabled, input:disabled { opacity: 0.45; cursor: default; }
 button.primary { background: var(--blood); color: #fff3e2; }
 button[aria-pressed='true'] { background: #6b4f22; color: #ffdf9e; }
 button.damage { background: #6e2a24; }
@@ -170,6 +170,7 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .card-row { display: flex; gap: 8px; align-items: center; padding: 0 12px 10px; }
 .card-row button { flex: 1; }
 .concentration span { flex: 1; min-width: 0; }
+.concentration strong { display: inline-block; }
 .concentration button { flex: none; min-width: 64px; }
 .list-head { display: flex; justify-content: flex-end; align-items: center; min-height: 44px; margin-bottom: 10px; }
 .list-head p { flex: 1; color: var(--muted); }
@@ -214,6 +215,7 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .list { display: grid; gap: 10px; }
 .list li { display: flex; gap: 8px; align-items: center; }
 .entry { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.together { white-space: nowrap; }
 .entry strong { font: 700 1.05rem/1.2 var(--serif); }
 
 nav { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; display: flex; padding: 0 8px env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }

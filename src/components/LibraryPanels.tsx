@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
-import { addGroup, deleteGroup, deleteMember, newGroup, renameGroup, saveMember } from '../domain/adventures'
-import { addCombatants } from '../domain/combat'
+import {
+  addGroup, deleteGroup, deleteMember, longRest, newGroup, renameGroup, saveMember,
+} from '../domain/adventures'
+import { addCombatants, addMember, isInCombat, toTemplate } from '../domain/combat'
 import { newId } from '../domain/id'
 import { creatureTypeOf, titleCase } from '../domain/identity'
 import {
   CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type PartyGroup, type PartyMember,
-  type SavedEncounter, type Template,
+  type SavedEncounter,
 } from '../domain/types'
 import { deserialize, serialize } from '../storage/storage'
 import { NumberField } from './NumberField'
@@ -23,11 +25,6 @@ interface SharedProps {
   data: AppData
   setData: (fn: (d: AppData) => AppData) => void
 }
-
-const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus, side, type, class: className }: Template): Template => ({
-  name, kind, maxHp, ac, initiativeBonus,
-  ...(side ? { side } : {}), ...(type ? { type } : {}), ...(className ? { class: className } : {}),
-})
 
 export function PartyPanel({ adventure, setAdventure, change }: AdventureProps) {
   const [selected, setSelected] = useState('')
@@ -95,18 +92,25 @@ export function PartyPanel({ adventure, setAdventure, change }: AdventureProps) 
 function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps & { group: PartyGroup }) {
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
+  /** null = nicht angefasst, dann gilt der Stand des Charakters mit diesem Namen */
+  const [hpNow, setHpNow] = useState<string | null>(null)
   const [ac, setAc] = useState('')
   const [bonus, setBonus] = useState('')
   const [className, setClassName] = useState<ClassName | ''>('')
   const nameInput = useRef<HTMLInputElement>(null)
 
-  const missing = (p: PartyMember) => !adventure.combat.combatants.some((c) => c.kind === 'pc' && c.name === p.name)
-  const add = (members: PartyMember[]) =>
-    change((s) => members.filter(missing).reduce((acc, p) => addCombatants(acc, toTemplate(p)), s))
+  const missing = (p: PartyMember) => !isInCombat(adventure.combat, p)
+  const add = (members: PartyMember[]) => change((s) => members.reduce(addMember, s))
+
+  const existing = group.members.find((p) => p.name === name.trim())
+  // Im Kampf bestimmt die Karte die HP, eine Eingabe hier ginge mit der nächsten Änderung verloren
+  const fighting = !!existing && !missing(existing)
+  const shownHp = (fighting ? null : hpNow) ?? existing?.hp?.toString() ?? ''
 
   const edit = (p: PartyMember) => {
     setName(p.name)
     setHp(String(p.maxHp))
+    setHpNow(null)
     setAc(String(p.ac))
     setBonus(String(p.initiativeBonus))
     setClassName(p.class ?? '')
@@ -121,10 +125,12 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
       id: newId(), name: name.trim(), kind: 'pc', maxHp,
       ac: Math.trunc(Number(ac)) || 0, initiativeBonus: Math.trunc(Number(bonus)) || 0,
       ...(className ? { class: className } : {}),
+      ...(shownHp.trim() ? { hp: Math.max(0, Math.trunc(Number(shownHp))) } : {}),
     }
     setAdventure((a) => saveMember(a, group.id, member))
     setName('')
     setHp('')
+    setHpNow(null)
     setAc('')
     setBonus('')
     setClassName('')
@@ -140,7 +146,13 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
                 <Token c={p} />
                 <span className="entry">
                   <strong>{p.name}</strong>
-                  <small>{p.class && `${titleCase(p.class)} · `}AC {p.ac} · HP {p.maxHp}</small>
+                  <small>
+                    {p.class && `${titleCase(p.class)} · `}AC {p.ac} ·{' '}
+                    <span className="together">
+                      HP {p.hp === undefined ? p.maxHp : <b className="bad">{p.hp}/{p.maxHp}</b>}
+                    </span>
+                    {p.tempHp !== undefined && <span className="together"> +{p.tempHp} temp</span>}
+                  </small>
                 </span>
                 <button aria-label={`Edit ${p.name}`} onClick={() => edit(p)}>Edit</button>
                 <button disabled={!missing(p)} onClick={() => add([p])}>Add</button>
@@ -157,9 +169,22 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
               </li>
             ))}
           </ul>
-          <button className="primary" disabled={!group.members.some(missing)} onClick={() => add(group.members)}>
-            Add whole group
-          </button>
+          <div className="row">
+            <button className="primary" disabled={!group.members.some(missing)} onClick={() => add(group.members)}>
+              Add whole group
+            </button>
+            <button
+              disabled={!group.members.every(missing) || !group.members.some((p) => p.hp !== undefined || p.tempHp)}
+              onClick={() =>
+                confirm(`Long rest: restore all HP of "${group.name}"?`) && setAdventure((a) => longRest(a, group.id))
+              }
+            >
+              Long rest
+            </button>
+          </div>
+          <small className="hint">
+            HP carry over from combat. {group.members.every(missing) ? '' : 'Clear the combat to take a long rest.'}
+          </small>
         </>
       )}
       <form className="form" onSubmit={submit}>
@@ -170,7 +195,8 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
         <SelectField label="Class" value={className} onChange={setClassName} options={CLASS_NAMES} none="Not set" />
         <div className="row">
           <NumberField label="AC" value={ac} onChange={setAc} />
-          <NumberField label="HP" value={hp} onChange={setHp} />
+          <NumberField label="Max HP" value={hp} onChange={setHp} />
+          <NumberField label="HP now" value={shownHp} onChange={setHpNow} placeholder="Full" disabled={fighting} />
           <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
         </div>
         <button type="submit">Save character</button>

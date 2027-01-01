@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addAdventure, addGroup, deleteAdventure, deleteGroup, deleteMember, newAdventure, newGroup, renameGroup, saveMember,
-  updateAdventure,
+  addAdventure, addGroup, deleteAdventure, deleteGroup, deleteMember, longRest, newAdventure, newGroup, renameGroup,
+  saveMember, updateAdventure,
 } from './adventures'
-import { addCombatants } from './combat'
+import { addCombatants, addMember, damage, emptyCombat, heal, setTempHp } from './combat'
 import { applyCombat, undo } from './history'
 import type { AppData, PartyMember } from './types'
 
@@ -41,18 +41,68 @@ describe('party groups', () => {
   const start = addGroup(newAdventure('Strahd'), second)
   const first = start.parties[0]
 
-  it('saves characters per group and replaces the same name only there', () => {
+  it('saves characters per group and updates the same name only there, keeping the id', () => {
     let a = saveMember(start, first.id, member('1', 'Aria'))
     a = saveMember(a, second.id, member('2', 'Aria'))
     a = saveMember(a, first.id, member('3', 'Aria', 30))
-    expect(a.parties.map((g) => g.members)).toEqual([[member('3', 'Aria', 30)], [member('2', 'Aria')]])
+    expect(a.parties.map((g) => g.members)).toEqual([[member('1', 'Aria', 30)], [member('2', 'Aria')]])
     a = deleteMember(a, second.id, '2')
     expect(a.parties.map((g) => g.members.length)).toEqual([1, 0])
+  })
+
+  it('keeps the order and temp HP when a character is updated', () => {
+    let a = saveMember(start, first.id, { ...member('1', 'Aria'), hp: 5 })
+    a = saveMember(a, first.id, member('2', 'Borin'))
+    a = { ...a, parties: a.parties.map((g) => ({ ...g, members: g.members.map((m) => ({ ...m, tempHp: 4 })) })) }
+    a = saveMember(a, first.id, { ...member('3', 'Aria', 30), hp: 5 })
+    expect(a.parties[0].members.map((m) => [m.name, m.hp, m.tempHp])).toEqual([['Aria', 5, 4], ['Borin', undefined, 4]])
   })
 
   it('renames and deletes one group', () => {
     const a = renameGroup(start, second.id, 'Allies')
     expect(a.parties.map((g) => g.name)).toEqual(['Party', 'Allies'])
     expect(deleteGroup(a, first.id).parties.map((g) => g.name)).toEqual(['Allies'])
+  })
+})
+
+describe('HP between combats', () => {
+  const aria = member('1', 'Aria')
+  const empty = newAdventure('Strahd')
+  const start = { ...empty, parties: [newGroup('Party', [aria, member('2', 'Borin')])] }
+  const fighting = applyCombat(start, (c) => start.parties[0].members.reduce(addMember, c))
+  const id = fighting.combat.combatants.find((c) => c.name === 'Aria')!.id
+  const hpOf = (a: typeof start) => [a.parties[0].members[0].hp, a.parties[0].members[0].tempHp]
+
+  it('follow the combat, also through undo and clearing', () => {
+    let a = applyCombat(fighting, (c) => damage(setTempHp(c, id, 3), id, 10))
+    expect(hpOf(a)).toEqual([13, undefined])
+    a = applyCombat(a, (c) => setTempHp(c, id, 5))
+    expect(hpOf(a)).toEqual([13, 5])
+    expect(hpOf(undo(undo(a)))).toEqual([undefined, undefined])
+    a = applyCombat(a, () => emptyCombat)
+    expect(hpOf(a)).toEqual([13, 5])
+    const again = addMember(a.combat, a.parties[0].members[0]).combatants[0]
+    expect([again.hp, again.tempHp, again.maxHp]).toEqual([13, 5, 20])
+  })
+
+  it('become full again through healing or a long rest', () => {
+    const hurt = applyCombat(fighting, (c) => damage(c, id, 10))
+    expect(hpOf(applyCombat(hurt, (c) => heal(c, id, 99)))).toEqual([undefined, undefined])
+    const cleared = applyCombat(hurt, () => emptyCombat)
+    expect(longRest(cleared, cleared.parties[0].id).parties).toEqual(start.parties)
+  })
+
+  it('still arrive after the character was updated during the combat', () => {
+    let a = saveMember(fighting, fighting.parties[0].id, member('9', 'Aria', 30))
+    a = applyCombat(a, (c) => setTempHp(c, id, 1))
+    expect(hpOf(a)).toEqual([undefined, 1])
+    a = applyCombat(a, (c) => damage(c, id, 6))
+    expect(hpOf(a)).toEqual([15, undefined])
+  })
+
+  it('adds nobody twice', () => {
+    expect(addMember(fighting.combat, aria)).toBe(fighting.combat)
+    const old = addCombatants(emptyCombat, aria)
+    expect(addMember(old, aria)).toBe(old)
   })
 })
