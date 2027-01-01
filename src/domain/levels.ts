@@ -1,4 +1,4 @@
-import { rewardOf } from './challenge'
+import { rewardOf, xpOf } from './challenge'
 import { sideOf } from './combat'
 import type { Adventure, Combat, Combatant, PartyMember } from './types'
 
@@ -48,11 +48,30 @@ const BUDGET = [
   [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000],
 ]
 
+/**
+ * Die Regeln von 2024 addieren nur die XP. Viele Gegner sind aber gefährlicher, weil sie öfter angreifen: Sind sie in der
+ * Überzahl, wiegen ihre XP mehr. Der Exponent und die halbe Gewichtung schwacher Gegner sind an simulierten Kämpfen mit
+ * SRD-Monstern geeicht (Level 1 bis 10, 2 bis 6 Charaktere).
+ */
+const OUTNUMBERED = 0.7
+
+function weigh(xps: number[], characters: number): number {
+  const values = xps.filter((xp) => xp > 0)
+  const total = values.reduce((sum, xp) => sum + xp, 0)
+  if (!total) return 0
+  // Bei lauter gleichen Gegnern ihre Anzahl, bei einem Boss mit schwachen Handlangern nahe 1
+  const byStrength = total ** 2 / values.reduce((sum, xp) => sum + xp ** 2, 0)
+  const count = (values.length + byStrength) / 2
+  return Math.round(total * Math.max(1, count / characters) ** OUTNUMBERED)
+}
+
 export interface Difficulty {
   /** null = nicht zu bestimmen, weil Level fehlen */
   rating: (typeof DIFFICULTIES)[number] | 'Above High' | null
   /** XP aller Gegner */
   total: number
+  /** XP, mit denen die Stufe bestimmt wird; höher als total, wenn die Gegner in der Überzahl sind */
+  weighted: number
   /** Gegner ohne bekannte XP */
   unknown: number
   /** für die ganze Gruppe, in der Reihenfolge von DIFFICULTIES */
@@ -65,7 +84,7 @@ export interface Difficulty {
 }
 
 /**
- * Das kleinste Budget, das die Gegner nicht überschreiten. Ist noch kein Charakter im Encounter, zählt die erste Gruppe,
+ * Das kleinste Budget, das die gewichteten XP der Gegner nicht überschreiten. Ist noch kein Charakter im Encounter, zählt die erste Gruppe,
  * die welche hat. null = keine Gegner oder keine Charaktere.
  */
 export function difficultyOf(adventure: Adventure, combat: Combat): Difficulty | null {
@@ -73,14 +92,16 @@ export function difficultyOf(adventure: Adventure, combat: Combat): Difficulty |
   const fighting = combat.combatants.filter((c) => c.kind === 'pc')
   const group = fighting.length ? undefined : adventure.parties.find((g) => g.members.length)
   const party = group?.members ?? fighting.map((c) => ({ name: c.name, level: memberOf(adventure, c)?.level }))
-  if (!combat.combatants.some((c) => sideOf(c) === 'enemy') || !party.length) return null
+  const enemies = combat.combatants.filter((c) => sideOf(c) === 'enemy')
+  if (!enemies.length || !party.length) return null
 
   const noLevel = party.filter((m) => m.level === undefined).map((m) => m.name)
   const budgets = DIFFICULTIES.map((_, i) => party.reduce((sum, m) => sum + (m.level ? BUDGET[m.level - 1][i] : 0), 0))
-  const fits = budgets.findIndex((budget) => total <= budget)
+  const weighted = weigh(enemies.map((c) => xpOf(c) ?? 0), party.length)
+  const fits = budgets.findIndex((budget) => weighted <= budget)
   return {
     rating: noLevel.length ? null : (DIFFICULTIES[fits] ?? 'Above High'),
-    total, unknown, budgets, characters: party.length, noLevel,
+    total, weighted, unknown, budgets, characters: party.length, noLevel,
     ...(group ? { group: group.name } : {}),
   }
 }

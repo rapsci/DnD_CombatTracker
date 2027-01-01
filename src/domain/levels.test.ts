@@ -47,7 +47,40 @@ describe('difficulty', () => {
     const rate = (xp: number) => difficultyOf(two, against(xp))?.rating
     expect([300, 301, 450, 451, 800, 801].map(rate)).toEqual(['Low', 'Moderate', 'Moderate', 'High', 'High', 'Above High'])
     expect(difficultyOf(two, against(100, 200)))
-      .toEqual({ rating: 'Low', total: 300, unknown: 0, budgets: [300, 450, 800], group: 'Heroes', characters: 2, noLevel: [] })
+      .toEqual({ rating: 'Low', total: 300, weighted: 300, unknown: 0, budgets: [300, 450, 800], group: 'Heroes', characters: 2, noLevel: [] })
+  })
+
+  describe('with many enemies', () => {
+    const heroes = (n: number, level: number) =>
+      party(...Array.from({ length: n }, (_, i) => member(`Hero ${i}`, { level })))
+    const many = (n: number, xp: number) => Array<number>(n).fill(xp)
+    const of = (a: Adventure, ...xp: number[]) => difficultyOf(a, against(...xp))!
+
+    it('rises faster than their XP, e.g. kobolds against three characters of level 1', () => {
+      const rate = (n: number) => of(heroes(3, 1), ...many(n, 25)).rating
+      expect([3, 4, 5, 6, 7].map(rate)).toEqual(['Low', 'Low', 'Moderate', 'High', 'Above High'])
+      expect(of(heroes(3, 1), ...many(6, 25))).toMatchObject({ total: 150, weighted: 244 })
+    })
+
+    it('depends on how many characters face them', () => {
+      // 6 schwache Gegner gegen vier Charaktere nennt auch das SRD als Beispiel für Low
+      expect([2, 3, 4].map((n) => of(heroes(n, 1), ...many(6, 25)).rating)).toEqual(['Above High', 'High', 'Low'])
+    })
+
+    it('stays with the XP while the enemies are not outnumbering', () => {
+      for (const n of [1, 4]) expect(of(heroes(4, 5), ...many(n, 450)).weighted).toBe(n * 450)
+    })
+
+    it('counts weak ones next to a boss less, and those without XP not at all', () => {
+      const factor = (...xp: number[]) => { const d = of(heroes(3, 5), ...xp); return d.weighted / d.total }
+      expect(factor(1800, ...many(7, 50))).toBeLessThan(factor(...many(8, 450)))
+      expect(factor(1800, ...many(7, 50))).toBeGreaterThan(1)
+      expect(factor(1800, ...many(20, 0))).toBe(1)
+    })
+
+    it('is no trouble for a high level', () => {
+      expect(of(heroes(4, 10), ...many(20, 25)).rating).toBe('Low')
+    })
   })
 
   it('counts the characters in the encounter instead of the group, each with the own level', () => {

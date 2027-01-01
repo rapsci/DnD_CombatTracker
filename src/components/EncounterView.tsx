@@ -251,7 +251,7 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onCl
 }
 
 function DifficultyLine({ difficulty }: { difficulty: Difficulty }) {
-  const { rating, total, unknown, group, characters, noLevel } = difficulty
+  const { rating, total, weighted, unknown, group, characters, noLevel } = difficulty
   if (!rating) {
     return <p className="difficulty"><small>Set the level of {noLevel.join(', ')} in the party to see the difficulty.</small></p>
   }
@@ -261,6 +261,7 @@ function DifficultyLine({ difficulty }: { difficulty: Difficulty }) {
         <strong>{rating}</strong> for {group ?? count(characters, 'character')} · {number(total)} XP
         {unknown > 0 && ` · ${unknown} without XP`}
       </span>
+      {weighted > total && <small>Many enemies: as hard as {number(weighted)} XP</small>}
       <small>{budgetText(difficulty)}</small>
     </p>
   )
