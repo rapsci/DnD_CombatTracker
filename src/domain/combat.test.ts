@@ -307,14 +307,23 @@ describe('death saves', () => {
     const { c, id } = dying()
     expect(state(c)).toBe('dying')
     const stable = setDeathSaves(setDeathSaves(c, id, 'failures', 2), id, 'successes', 3)
-    expect([state(stable), byName(stable, 'Hero').deathSaves.failures]).toEqual(['stable', 0])
+    expect(state(stable)).toBe('stable')
     expect(state(setDeathSaves(c, id, 'failures', 3))).toBe('dead')
     expect(state(heal(stable, id, 1))).toBe(null)
   })
 
+  it('keep the other row when one is full', () => {
+    const { c, id } = dying()
+    const stable = setDeathSaves(setDeathSaves(c, id, 'failures', 2), id, 'successes', 3)
+    expect(byName(stable, 'Hero').deathSaves).toEqual({ successes: 3, failures: 2 })
+    const two = setDeathSaves(c, id, 'successes', 2)
+    expect(byName(setDeathSaves(two, id, 'failures', 3), 'Hero').deathSaves).toEqual({ successes: 2, failures: 3 })
+    expect(byName(damage(two, id, 10), 'Hero').deathSaves).toEqual({ successes: 2, failures: 3 })
+  })
+
   it('start again when a stable character takes damage', () => {
     const { c, id } = dying()
-    const hit = damage(setDeathSaves(c, id, 'successes', 3), id, 1)
+    const hit = damage(setDeathSaves(setDeathSaves(c, id, 'failures', 2), id, 'successes', 3), id, 1)
     expect(byName(hit, 'Hero').deathSaves).toEqual({ successes: 0, failures: 1 })
   })
 

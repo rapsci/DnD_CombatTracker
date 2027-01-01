@@ -320,10 +320,11 @@ export const keepConcentration = (combat: Combat, id: string): Combat =>
 /** hpLost = Schaden nach Abzug der Temp HP */
 function deathSavesAfter(c: Combatant, hpLost: number, crit: boolean): Combatant['deathSaves'] {
   if (c.kind !== 'pc' || hpLost <= 0) return c.deathSaves
-  // Bleibt nach dem Fall auf 0 noch mindestens das HP-Maximum übrig, ist der Charakter sofort tot
-  if (hpLost - c.hp >= c.maxHp) return { successes: 0, failures: 3 }
-  if (c.hp > 0) return c.deathSaves
+  // Wer stabil war, fängt beim nächsten Treffer wieder bei null an
   const before = deathState(c) === 'stable' ? { successes: 0, failures: 0 } : c.deathSaves
+  // Bleibt nach dem Fall auf 0 noch mindestens das HP-Maximum übrig, ist der Charakter sofort tot
+  if (hpLost - c.hp >= c.maxHp) return { ...before, failures: 3 }
+  if (c.hp > 0) return before
   return { ...before, failures: Math.min(3, before.failures + (crit ? 2 : 1)) }
 }
 
@@ -381,11 +382,7 @@ export const setStatus = (combat: Combat, id: string, status: { hp: number; temp
   })
 
 export const setDeathSaves = (combat: Combat, id: string, key: 'successes' | 'failures', value: number): Combat =>
-  update(combat, id, (c) => {
-    const next = { ...c, deathSaves: { ...c.deathSaves, [key]: Math.max(0, Math.min(3, value)) } }
-    // Wer stabil wird, fängt beim nächsten Mal wieder bei null an
-    return deathState(next) === 'stable' ? { ...next, deathSaves: { successes: 3, failures: 0 } } : next
-  })
+  update(combat, id, (c) => ({ ...c, deathSaves: { ...c.deathSaves, [key]: Math.max(0, Math.min(3, value)) } }))
 
 export function editCombatant(combat: Combat, id: string, changes: Omit<Template, 'kind'>): Combat {
   const target = combat.combatants.find((c) => c.id === id)
