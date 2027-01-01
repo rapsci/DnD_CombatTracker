@@ -2,10 +2,10 @@ import { useState } from 'react'
 import { deleteAdventure, updateAdventure } from '../domain/adventures'
 import { statusOf } from '../domain/encounters'
 import type { Adventure, AppData } from '../domain/types'
-import { BackupPanel } from './BackupPanel'
+import { daysSinceExport, unreadableText } from '../storage/storage'
 import { download } from './download'
 import { Icon } from './Icon'
-import { count } from './text'
+import { backupText, count } from './text'
 import { Token } from './Token'
 
 interface Props {
@@ -13,6 +13,8 @@ interface Props {
   setData: (fn: (d: AppData) => AppData) => void
   onOpen: (id: string) => void
   onCreate: (name: string) => void
+  /** öffnet das Backup; nur gesetzt, wenn es dort etwas zu tun gibt */
+  onBackup?: () => void
   /** Warnungen der App, stehen unter der Kopfzeile */
   children: React.ReactNode
 }
@@ -39,7 +41,7 @@ function AdventureCard({ adventure: { name, parties, encounters }, onOpen }: { a
   )
 }
 
-export function MainMenu({ data, setData, onOpen, onCreate, children }: Props) {
+export function MainMenu({ data, setData, onOpen, onCreate, onBackup, children }: Props) {
   const [name, setName] = useState('')
   /** Adventure, dessen Rename und Delete gerade offen sind */
   const [managing, setManaging] = useState<string | null>(null)
@@ -58,11 +60,8 @@ export function MainMenu({ data, setData, onOpen, onCreate, children }: Props) {
 
   return (
     <div className="home">
-      <header>
-        <div className="brand"><Icon name="dragon" /> DnD Combat Tracker</div>
-      </header>
       <div className="notices">{children}</div>
-      <div className="menu">
+      <main className="menu">
         <h1>Adventures {data.adventures.length > 0 && <small>{data.adventures.length}</small>}</h1>
         {data.adventures.length === 0 ? (
           <div className="empty">
@@ -118,9 +117,18 @@ export function MainMenu({ data, setData, onOpen, onCreate, children }: Props) {
               <button type="submit" className="primary" disabled={!name.trim()}>Create adventure</button>
             </form>
           </section>
-          <BackupPanel data={data} setData={setData} />
+          {onBackup && (
+            <p className="reminder">
+              <span>
+                {unreadableText(localStorage) !== null
+                  ? 'Some saved data could not be read.'
+                  : `${backupText(daysSinceExport(localStorage, Date.now()))} Your data only exists in this browser.`}
+              </span>
+              <button onClick={onBackup}>Backup</button>
+            </p>
+          )}
         </div>
-      </div>
+      </main>
     </div>
   )
 }

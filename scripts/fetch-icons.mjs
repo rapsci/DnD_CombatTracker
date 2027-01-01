@@ -36,6 +36,7 @@ const ICONS = {
   monster: 'lorc/evil-minion',
   dead: 'lorc/skull-crossed-bones',
   book: 'delapouite/spell-book',
+  backup: 'lorc/locked-chest',
 }
 
 const icons = {}

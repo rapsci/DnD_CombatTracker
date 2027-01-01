@@ -18,6 +18,8 @@ import { Token } from './Token'
 interface PartyProps {
   adventure: Adventure
   setAdventure: (fn: (a: Adventure) => Adventure) => void
+  /** Charakter, dessen Gruppe zuerst offen ist */
+  member?: string
   /** nur im offenen Encounter, in der Übersicht gibt es keinen */
   fight?: { encounter: Encounter; change: (fn: (c: Combat) => Combat) => void }
 }
@@ -28,10 +30,10 @@ export interface SharedProps {
   setData: (fn: (d: AppData) => AppData) => void
 }
 
-export function PartyPanel({ adventure, setAdventure, fight }: PartyProps) {
-  const [selected, setSelected] = useState('')
-  const [groupName, setGroupName] = useState('')
+export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProps) {
   const { parties } = adventure
+  const [selected, setSelected] = useState(() => parties.find((g) => g.members.some((m) => m.id === member))?.id)
+  const [groupName, setGroupName] = useState('')
   const group = parties.find((g) => g.id === selected) ?? parties[0]
 
   const submit = (e: React.FormEvent) => {
@@ -140,7 +142,7 @@ function GroupXp({ group, setAdventure }: Pick<PartyProps, 'setAdventure'> & { g
   )
 }
 
-function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventure'> & { group: PartyGroup }) {
+function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventure' | 'member'> & { group: PartyGroup }) {
   /** ID des Charakters, der gerade bearbeitet wird; null = das Formular legt einen neuen an */
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')

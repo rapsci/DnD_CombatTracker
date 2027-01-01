@@ -5,6 +5,8 @@ type Shortcuts = Record<string, () => void>
 
 /** In diesen Feldern gehören die Tasten dem Text, auch das Undo des Browsers. */
 const TYPING = 'input:not([type="checkbox"]), select, textarea'
+/** Führen auch aus einem Feld oder Dialog heraus */
+const EVERYWHERE = ['ctrl+k']
 
 export function useShortcuts(shortcuts: Shortcuts): void {
   const current = useRef(shortcuts)
@@ -14,9 +16,12 @@ export function useShortcuts(shortcuts: Shortcuts): void {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || e.altKey || (e.target instanceof Element && e.target.matches(TYPING))) return
+      if (e.repeat || e.altKey) return
       const key = `${e.ctrlKey || e.metaKey ? 'ctrl+' : ''}${e.shiftKey ? 'shift+' : ''}${e.key.toLowerCase()}`
       if (!Object.hasOwn(current.current, key)) return
+      // Hinter einem offenen Dialog soll der Kampf nicht weiterlaufen
+      const busy = (e.target instanceof Element && e.target.matches(TYPING)) || document.querySelector('dialog[open]')
+      if (busy && !EVERYWHERE.includes(key)) return
       e.preventDefault()
       current.current[key]()
     }

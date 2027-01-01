@@ -4,7 +4,7 @@ import { addCombatants, addMember, damage, emptyCombat, setCondition } from '../
 import { newEncounter } from '../domain/encounters'
 import type { Adventure, AppData, Encounter } from '../domain/types'
 import {
-  BACKUP_KEY, daysSinceExport, deserialize, emptyData, load, markExport, readForeign, save, serialize, STORAGE_KEY,
+  BACKUP_KEY, backupOverdue, daysSinceExport, deserialize, emptyData, load, markExport, readForeign, save, serialize, STORAGE_KEY,
   unreadableText,
 } from './storage'
 
@@ -222,6 +222,16 @@ describe('storage', () => {
     markExport(storage, 5 * day)
     expect([5 * day, 5.9 * day, 19 * day, 0].map((now) => daysSinceExport(storage, now))).toEqual([0, 0, 14, 0])
     expect(daysSinceExport(fake({ 'dnd-combat-tracker-last-export': 'x' }), 0)).toBe(null)
+  })
+
+  it('reminds of a backup after two weeks, but not without adventures', () => {
+    const day = 86_400_000
+    const data = { ...emptyData(), adventures: [newAdventure('A')] }
+    const storage = fake()
+    expect(backupOverdue(storage, data, 0)).toBe(true)
+    expect(backupOverdue(storage, { ...data, adventures: [] }, 0)).toBe(false)
+    markExport(storage, 0)
+    expect([13 * day, 14 * day].map((now) => backupOverdue(storage, data, now))).toEqual([false, true])
   })
 
   it('keeps unreadable data aside', () => {

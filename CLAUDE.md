@@ -4,7 +4,11 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 
 ## Entscheidungen
 - Nur der DM benutzt die App. Keine Spieleransicht.
-- Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigene Encounters, beliebig viele Party-Gruppen. Es öffnet sich mit der Übersicht seiner Encounters (In progress, Prepared, Finished), von dort geht es in den Kampf. Eigene Monster und das Backup gelten für alle Adventures.
+- Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigene Encounters, beliebig viele Party-Gruppen. Es öffnet sich mit der Übersicht seiner Encounters (In progress, Prepared, Finished), von dort geht es in den Kampf. Eigene Monster und das Backup gelten für alle Adventures und haben eigene Seiten.
+- Hauptleiste (`MainBar`): am PC immer oben, auch über der Kopfzeile des Kampfes. Adventures (mit Aufklappmenü, das auch laufende Kämpfe nennt), Monsters, Backup, dazu die geplanten Bereiche Notes, NPCs und Loot mit „soon“. Am Handy oben nur Name und Lupe, unten die Reiter Adventures, Monsters und More (Backup und Geplantes), kein Hamburger-Menü. Im Adventure und im Kampf hat das Handy stattdessen deren eigene Kopfzeile und Reiter.
+- Suche (Ctrl+K oder Lupe): findet Adventures, Encounters, Charaktere und eigene Monster und springt hin. Mitgelieferte Monster findet sie nicht, für sie gibt es keine Seite.
+- Navigation: „Zurück“ führt immer eine Ebene höher. Sprünge (Leiste, Suche) gehen deshalb über `go` in `App`, das den Browserverlauf ab dem Main Menu neu anlegt.
+- Ist das Backup überfällig (`backupOverdue`, 14 Tage) oder sind Daten unlesbar, zeigt Backup einen Punkt, im Main Menu steht ein Hinweis.
 - Daten liegen lokal pro Gerät (localStorage). Kein Server, kein Login. Übertragen per Export/Import.
 - Regelstand: DnD 2024 (SRD 5.2).
 - App-Sprache: Englisch.
@@ -35,9 +39,9 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Import fragt nach: „Add“ ergänzt (gleiche ID überschreibt das Adventure, die App nennt es vorher), „Replace everything“ ersetzt alles. Einzelne Adventures haben einen eigenen Export im selben Dateiformat.
 - Mehrere Fenster: Ändert ein anderes Fenster die Daten, übernimmt die App dessen Stand (`readForeign`), statt ihn zu überschreiben. Unlesbare Daten legt sie beiseite und bietet sie im Backup-Panel zum Download an.
 - Wer als Nächstes dran ist, steht als „Up next“ auf der Karte (nicht in Gold), am PC auch in der Kopfzeile.
-- Tasten am PC: N Next turn, P Previous, Ctrl+Z Undo, Ctrl+Y oder Ctrl+Shift+Z Redo. In Eingabefeldern wirken sie nicht.
+- Tasten am PC: N Next turn, P Previous, Ctrl+Z Undo, Ctrl+Y oder Ctrl+Shift+Z Redo, Ctrl+K Suche. In Eingabefeldern und bei offener Suche wirken sie nicht, außer Ctrl+K.
 - Offline: Der Build ist als App installierbar und startet ohne Netz (Service Worker). Eine neue Version wird nur im Main Menu angeboten und erst mit „Reload“ aktiv, nie mitten im Kampf. Das Display bleibt an, solange ein Kampf läuft.
-- Kopfzeile im Kampf: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add und Party. Die Übersicht hat Reiter für Party und Monsters (eigene Monster). Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
+- Kopfzeile im Kampf: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add und Party. In der Übersicht steht rechts die Party, am Handy als Reiter. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1
 Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.

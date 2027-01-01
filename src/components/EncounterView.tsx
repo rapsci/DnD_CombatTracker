@@ -120,7 +120,7 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onCl
 
   return (
     <div className="app" data-tab={tab}>
-      <header>
+      <header className="head">
         <div className="where">
           <button onClick={onClose}><span aria-hidden="true">‹</span> Encounters</button>
           <h1 title={encounter.name}>{encounter.name}</h1>
@@ -225,7 +225,7 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onCl
       </main>
 
       <div className="side">
-        <nav>
+        <nav className="tabs">
           {TABS.filter(([id]) => !wide || id !== 'main').map(([id, label, icon]) => (
             <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
               <Icon name={icon} />

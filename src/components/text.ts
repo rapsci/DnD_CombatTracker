@@ -7,6 +7,10 @@ export const count = (n: number, word: string, plural = `${word}s`) => `${n} ${n
 /** 6500 wird "6,500" */
 export const number = (n: number) => n.toLocaleString('en')
 
+/** Tage seit dem letzten Export, null = noch nie */
+export const backupText = (days: number | null) =>
+  days === null ? 'No backup yet.' : `Last backup: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}.`
+
 /** z. B. "450 XP · 112 each · 2 without XP" */
 export const xpText = ({ total, each, unknown }: Reward) =>
   [

@@ -1,19 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { AdventureOverview } from './components/AdventureOverview'
 import { Backdrop } from './components/Backdrop'
 import { EncounterView } from './components/EncounterView'
+import { MainBar } from './components/MainBar'
 import { MainMenu } from './components/MainMenu'
+import { BackupPage, MonstersPage } from './components/Pages'
+import { SearchDialog } from './components/SearchDialog'
 import { useAppUpdate } from './components/useAppUpdate'
+import { useShortcuts } from './components/useShortcuts'
+import { useWide } from './components/useWide'
 import { addAdventure, newAdventure, updateAdventure } from './domain/adventures'
 import { openEncounter } from './domain/encounters'
+import { depthOf, pathTo, type Place } from './domain/places'
 import type { Adventure, AppData } from './domain/types'
-import { load, readForeign, save, storedText } from './storage/storage'
-
-/** Was offen ist; null = Main Menu, ohne encounter die Übersicht des Adventures */
-type Place = { adventure: string; encounter?: string } | null
+import { backupOverdue, load, readForeign, save, storedText, unreadableText } from './storage/storage'
 
 /** Liegt im Browserverlauf, damit "Zurück" am Handy eine Ebene höher führt statt aus der App. */
-const placeInHistory = (): Place => (window.history.state?.adventure ? window.history.state : null)
+const placeInHistory = (): Place => {
+  const state = window.history.state
+  return state?.adventure || state?.page ? state : null
+}
 
 export function App() {
   const [initial] = useState(() => load(localStorage))
@@ -23,6 +29,13 @@ export function App() {
   /** gerade beendeter Encounter, für den die Übersicht die XP anbietet */
   const [ended, setEnded] = useState<string | null>(null)
   const update = useAppUpdate()
+  const wide = useWide()
+  const [searching, setSearching] = useState(false)
+  const search = () => setSearching(true)
+  useShortcuts({ 'ctrl+k': search })
+  /** Das letzte Backup steht nicht in den Daten, ein Export zeichnet die App deshalb eigens neu */
+  const [, onBackup] = useReducer((n: number) => n + 1, 0)
+  const attention = backupOverdue(localStorage, data, Date.now()) || unreadableText(localStorage) !== null
 
   /** Text im Speicher, den dieses Fenster kennt. Weicht er ab, hat ein anderes Fenster geschrieben. */
   const known = useRef<string | null>(null)
@@ -58,15 +71,37 @@ export function App() {
   const show = (next: Place) => {
     const { adventure, encounter } = next ?? {}
     if (adventure && encounter) setData((d) => updateAdventure(d, adventure, (a) => openEncounter(a, encounter)))
-    if (!next || encounter) setEnded(null)
+    if (!adventure || encounter) setEnded(null)
     setPlace(next)
+  }
+
+  /** Zählt die Sprünge, damit die Übersicht auch im selben Adventure neu aufgeht, z. B. im Party-Reiter */
+  const [jumps, setJumps] = useState(0)
+  /** Ziel eines Sprungs, solange der Browser noch ins Main Menu zurückgeht */
+  const jump = useRef<{ to: Place } | null>(null)
+  const arrive = (to: Place) => {
+    for (const level of pathTo(to)) window.history.pushState(level, '')
+    setJumps((n) => n + 1)
+    show(to)
+  }
+  /** Springt von überall überallhin. Der Verlauf beginnt dabei neu, damit "Zurück" auch danach eine Ebene höher führt. */
+  const go = (to: Place) => {
+    const depth = depthOf(placeInHistory())
+    if (!depth) return arrive(to)
+    jump.current = { to }
+    window.history.go(-depth)
   }
 
   useEffect(() => {
     // Die App startet immer im Menü, auch nach dem Neuladen in einem Adventure
     window.history.replaceState(null, '')
     window.history.scrollRestoration = 'manual'
-    const onPopState = () => show(placeInHistory())
+    const onPopState = () => {
+      const target = jump.current
+      jump.current = null
+      if (target) arrive(target.to)
+      else show(placeInHistory())
+    }
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
@@ -74,11 +109,13 @@ export function App() {
   useLayoutEffect(() => {
     // Klammern nötig: neue Browser geben hier ein Promise zurück, React hielte es für die Aufräumfunktion
     window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [place?.adventure, place?.encounter])
+  }, [place?.page, place?.adventure, place?.encounter])
 
   const open = (next: NonNullable<Place>) => {
     // Bittet den Browser, die Daten bei Platzmangel nicht von sich aus zu löschen
     void navigator.storage?.persist?.().catch(() => {})
+    // Nach einem Sprung zu einem Charakter führte "Zurück" sonst aus dem Kampf wieder in den Party-Reiter
+    if (next.encounter) window.history.replaceState({ adventure: next.adventure }, '')
     window.history.pushState(next, '')
     show(next)
   }
@@ -101,13 +138,18 @@ export function App() {
   const encounter = adventure?.encounters.find((e) => e.id === place?.encounter && !e.finished)
   useEffect(() => {
     // Sonst spränge es ungefragt auf, sobald ein Import es wiederherstellt
-    if (place && !adventure) setPlace(null)
-    else if (place?.encounter && !encounter) setPlace({ adventure: place.adventure })
+    if (place?.adventure && !adventure) setPlace(null)
+    else if (place?.adventure && place.encounter && !encounter) setPlace({ adventure: place.adventure })
   }, [place, adventure, encounter])
 
   return (
     <>
       <Backdrop />
+      {/* Am Handy haben Adventure und Kampf ihre eigene Kopfzeile und eigene Reiter */}
+      {(wide || !adventure) && (
+        <MainBar place={place} adventures={data.adventures} attention={attention} onGo={go} onSearch={search} />
+      )}
+      {searching && <SearchDialog data={data} onGo={go} onClose={() => setSearching(false)} />}
       {adventure && encounter ? (
         <EncounterView
           key={encounter.id}
@@ -122,19 +164,29 @@ export function App() {
         </EncounterView>
       ) : adventure ? (
         <AdventureOverview
-          key={adventure.id}
+          key={`${adventure.id}/${jumps}`}
           adventure={adventure}
+          member={place?.member}
           setAdventure={(fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))}
-          data={data}
-          setData={setData}
           ended={adventure.encounters.find((e) => e.id === ended)}
           onOpen={(id) => open({ adventure: adventure.id, encounter: id })}
+          onSearch={search}
           onClose={() => window.history.back()}
         >
           {warnings}
         </AdventureOverview>
+      ) : place?.page === 'monsters' ? (
+        <MonstersPage data={data} setData={setData}>{warnings}</MonstersPage>
+      ) : place?.page === 'backup' ? (
+        <BackupPage data={data} setData={setData} onBackup={onBackup}>{warnings}</BackupPage>
       ) : (
-        <MainMenu data={data} setData={setData} onOpen={(id) => open({ adventure: id })} onCreate={create}>
+        <MainMenu
+          data={data}
+          setData={setData}
+          onOpen={(id) => open({ adventure: id })}
+          onCreate={create}
+          onBackup={attention ? () => go({ page: 'backup' }) : undefined}
+        >
           {warnings}
           {/* nur hier, im Kampf soll nichts dazwischenkommen */}
           {update && (

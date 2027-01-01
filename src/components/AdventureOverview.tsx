@@ -8,7 +8,8 @@ import {
 import { difficultyOf, levelUpOf } from '../domain/levels'
 import type { Adventure, Encounter } from '../domain/types'
 import { Icon } from './Icon'
-import { MonsterPanel, PartyPanel, type SharedProps } from './LibraryPanels'
+import { PartyPanel } from './LibraryPanels'
+import { SearchButton } from './MainBar'
 import { count, number, xpText } from './text'
 import { Token } from './Token'
 import { useWide } from './useWide'
@@ -16,7 +17,6 @@ import { useWide } from './useWide'
 const TABS = [
   ['main', 'Encounters', 'book'],
   ['party', 'Party', 'hero'],
-  ['monsters', 'Monsters', 'monster'],
 ] as const
 
 const SECTIONS = [
@@ -25,22 +25,25 @@ const SECTIONS = [
   ['finished', 'Finished'],
 ] as const
 
-interface Props extends SharedProps {
+interface Props {
   adventure: Adventure
+  /** Charakter, dessen Gruppe offen sein soll, z. B. nach der Suche */
+  member?: string
   setAdventure: (fn: (a: Adventure) => Adventure) => void
   /** gerade beendet, seine XP werden angeboten */
   ended?: Encounter
   onOpen: (encounterId: string) => void
+  onSearch: () => void
   onClose: () => void
   /** Warnungen der App, stehen unter der Kopfzeile */
   children: React.ReactNode
 }
 
-export function AdventureOverview({ adventure, setAdventure, data, setData, ended, onOpen, onClose, children }: Props) {
+export function AdventureOverview({ adventure, member, setAdventure, ended, onOpen, onSearch, onClose, children }: Props) {
   const wide = useWide()
-  const [selected, setTab] = useState<(typeof TABS)[number][0]>('main')
-  // Auf breiten Schirmen sind die Encounters immer zu sehen
-  const tab = wide && selected === 'main' ? 'party' : selected
+  const [selected, setTab] = useState<(typeof TABS)[number][0]>(member ? 'party' : 'main')
+  // Auf breiten Schirmen sind die Encounters immer zu sehen und die Party daneben
+  const tab = wide ? 'party' : selected
   const [name, setName] = useState('')
   const fallback = defaultName(adventure)
 
@@ -53,10 +56,11 @@ export function AdventureOverview({ adventure, setAdventure, data, setData, ende
 
   return (
     <div className="app overview" data-tab={tab}>
-      <header>
+      <header className="head">
         <div className="where">
           <button onClick={onClose}><span aria-hidden="true">‹</span> Adventures</button>
           <h1 title={adventure.name}>{adventure.name}</h1>
+          {!wide && <SearchButton onClick={onSearch} />}
         </div>
       </header>
 
@@ -95,21 +99,18 @@ export function AdventureOverview({ adventure, setAdventure, data, setData, ende
       </main>
 
       <div className="side">
-        <nav>
-          {TABS.filter(([id]) => !wide || id !== 'main').map(([id, label, icon]) => (
-            <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
-              <Icon name={icon} />
-              {label}
-            </button>
-          ))}
-        </nav>
+        {!wide && (
+          <nav className="tabs">
+            {TABS.map(([id, label, icon]) => (
+              <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+                <Icon name={icon} />
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
         <aside>
-          <div className="group party">
-            <PartyPanel adventure={adventure} setAdventure={setAdventure} />
-          </div>
-          <div className="group monsters">
-            <MonsterPanel data={data} setData={setData} />
-          </div>
+          <PartyPanel adventure={adventure} setAdventure={setAdventure} member={member} />
         </aside>
       </div>
     </div>

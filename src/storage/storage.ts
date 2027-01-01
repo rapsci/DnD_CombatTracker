@@ -196,6 +196,14 @@ export function markExport(storage: Pick<Storage, 'setItem'>, now: number): void
   } catch { /* Speicher nicht verfügbar */ }
 }
 
+/** Ab so vielen Tagen erinnert die App an ein neues Backup. */
+const REMIND_AFTER = 14
+
+export function backupOverdue(storage: Pick<Storage, 'getItem'>, data: AppData, now: number): boolean {
+  const days = daysSinceExport(storage, now)
+  return data.adventures.length > 0 && (days === null || days >= REMIND_AFTER)
+}
+
 /** Volle Tage seit dem letzten Export; null = noch nie */
 export function daysSinceExport(storage: Pick<Storage, 'getItem'>, now: number): number | null {
   try {

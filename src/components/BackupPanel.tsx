@@ -1,28 +1,33 @@
 import { useRef, useState } from 'react'
 import { mergeData } from '../domain/adventures'
 import type { AppData } from '../domain/types'
-import { daysSinceExport, deserialize, forgetUnreadable, markExport, unreadableText } from '../storage/storage'
+import { backupOverdue, daysSinceExport, deserialize, forgetUnreadable, markExport, unreadableText } from '../storage/storage'
 import { download, downloadText } from './download'
 import type { SharedProps } from './LibraryPanels'
+import { backupText } from './text'
 
-/** Ab so vielen Tagen erinnert die App an ein neues Backup. */
-const REMIND_AFTER = 14
+interface Props extends SharedProps {
+  title: string
+  /** nach einem Export oder wenn unlesbare Daten gelöscht sind */
+  onBackup: () => void
+}
 
 const list = (names: string[]) => names.map((n) => `"${n}"`).join(', ')
 
-export function BackupPanel({ data, setData }: SharedProps) {
+export function BackupPanel({ data, setData, title, onBackup }: Props) {
   const file = useRef<HTMLInputElement>(null)
   const [message, setMessage] = useState('')
   /** Gelesene Datei, wartet auf die Entscheidung */
   const [pending, setPending] = useState<AppData | null>(null)
   const [unreadable, setUnreadable] = useState(() => unreadableText(localStorage))
   const days = daysSinceExport(localStorage, Date.now())
-  const overdue = data.adventures.length > 0 && (days === null || days >= REMIND_AFTER)
+  const overdue = backupOverdue(localStorage, data, Date.now())
 
   const exportAll = () => {
     download(data)
     markExport(localStorage, Date.now())
     setMessage('Exported.')
+    onBackup()
   }
 
   const read = async (f: File) => {
@@ -45,7 +50,7 @@ export function BackupPanel({ data, setData }: SharedProps) {
 
   return (
     <section className="panel">
-      <h2>Backup</h2>
+      <h2>{title}</h2>
       <div className="row">
         <button onClick={exportAll}>Export all</button>
         <button onClick={() => file.current?.click()}>Import</button>
@@ -96,6 +101,7 @@ export function BackupPanel({ data, setData }: SharedProps) {
                 if (!confirm('Delete the unreadable data for good?')) return
                 forgetUnreadable(localStorage)
                 setUnreadable(null)
+                onBackup()
               }}
             >
               Delete
@@ -105,7 +111,7 @@ export function BackupPanel({ data, setData }: SharedProps) {
       )}
       {data.adventures.length > 0 && (
         <small className={overdue ? 'bad' : undefined}>
-          {days === null ? 'No backup yet.' : `Last backup: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}.`}
+          {backupText(days)}
           {overdue && ' Your data only exists in this browser, so export it now and then.'}
         </small>
       )}
