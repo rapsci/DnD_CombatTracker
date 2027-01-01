@@ -1,23 +1,11 @@
 import { BackupPanel } from './BackupPanel'
-import { MonsterPanel, type SharedProps } from './LibraryPanels'
+import type { SharedProps } from './LibraryPanels'
 import { PLANNED } from './MainBar'
 import { useWide } from './useWide'
 
 interface Props extends SharedProps {
   /** Warnungen der App, stehen unter der Kopfzeile */
   children: React.ReactNode
-}
-
-export function MonstersPage({ children, ...shared }: Props) {
-  return (
-    <div className="home">
-      <div className="notices">{children}</div>
-      <main className="page">
-        <h1>Monsters</h1>
-        <MonsterPanel {...shared} />
-      </main>
-    </div>
-  )
 }
 
 /** Am Handy heißt der Reiter "More" und zeigt auch, was noch geplant ist. Am PC steht das in der Leiste. */

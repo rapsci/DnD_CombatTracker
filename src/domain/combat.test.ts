@@ -122,6 +122,24 @@ describe('sides', () => {
   })
 })
 
+describe('renaming a monster', () => {
+  it('remembers where it came from, also in a copied encounter', () => {
+    let c = addCombatants(emptyCombat, template('Wolf'), 2)
+    const [first] = c.combatants
+    c = editCombatant(c, first.id, { ...first, name: 'Fang' })
+    expect(c.combatants[0].basedOn).toBe('Wolf')
+    c = editCombatant(c, first.id, { ...c.combatants[0], name: 'Old Fang' })
+    expect(toTemplate(c.combatants[0]).basedOn).toBe('Wolf')
+  })
+
+  it('does not count a new number or other values as a new name', () => {
+    let c = addCombatants(emptyCombat, template('Wolf'), 2)
+    const [first] = c.combatants
+    c = editCombatant(c, first.id, { ...first, name: 'Wolf 7', maxHp: 20 })
+    expect(c.combatants[0].basedOn).toBeUndefined()
+  })
+})
+
 describe('turns', () => {
   it('starts, wraps into the next round and goes back', () => {
     let c = nextTurn(three())

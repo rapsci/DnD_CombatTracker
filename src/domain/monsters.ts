@@ -1,6 +1,7 @@
 import srd from '../data/monsters.json'
 import { searchByName } from './search'
-import type { ChallengeRating, CreatureType } from './types'
+import { baseName } from './combat'
+import { CHALLENGE_RATINGS, type ChallengeRating, type Counter, type CreatureType, type Template } from './types'
 
 export interface Monster {
   name: string
@@ -13,16 +14,73 @@ export interface Monster {
   cr?: ChallengeRating
   /** nur, wenn es nicht der Wert zur CR ist */
   xp?: number
+  /** Einsätze von Legendary Resistance und Legendary Actions außerhalb des Lairs */
+  legendary?: { resistance?: number; actions?: number }
+  /** Name des Monsters, aus dem es unter neuem Namen entstand; dessen Karte gilt weiter */
+  basedOn?: string
 }
 
-/** Mitgelieferte Monster aus dem SRD 5.2 */
+/** Mitgelieferte Monster aus dem SRD 5.2.1 */
 export const SRD_MONSTERS = srd as Monster[]
 
 const sameName = (a: Monster, b: Monster) => a.name.toLowerCase() === b.name.toLowerCase()
 
-/** Gleicher Name ersetzt den alten Eintrag. */
+/** Gleicher Name ersetzt den alten Eintrag. Was das Formular im Kampf nicht kennt, bleibt dabei erhalten. */
 export function saveMonster(own: Monster[], monster: Monster): Monster[] {
-  return [...own.filter((m) => !sameName(m, monster)), monster].sort((a, b) => a.name.localeCompare(b.name, 'en'))
+  const { legendary, basedOn } = own.find((m) => sameName(m, monster)) ?? {}
+  const saved = { ...(legendary ? { legendary } : {}), ...(basedOn ? { basedOn } : {}), ...monster }
+  return [...own.filter((m) => !sameName(m, monster)), saved].sort((a, b) => a.name.localeCompare(b.name, 'en'))
+}
+
+const SRD = new Map(SRD_MONSTERS.map((m) => [m.name.toLowerCase(), m]))
+
+/** Eigene zuerst, Groß- und Kleinschreibung zählt nicht */
+export const findMonster = (name: string, own: Monster[]): Monster | undefined =>
+  own.find((m) => m.name.toLowerCase() === name.toLowerCase()) ?? SRD.get(name.toLowerCase())
+
+/** SRD-Monster, dessen Karte für dieses Monster gilt */
+export const srdSourceOf = (m: Monster): Monster | undefined =>
+  SRD.get(m.name.toLowerCase()) ?? SRD.get((m.basedOn ?? '').toLowerCase())
+
+/** Hat es eine volle Karte? */
+export const hasCard = (m: Monster): boolean => srdSourceOf(m) !== undefined
+
+/**
+ * Name des Monsters, dessen Karte zu diesem Combatant gehört, undefined = keine bekannt. "Goblin Warrior 2" findet
+ * "Goblin Warrior", Umbenannte finden ihre Karte über die Herkunft.
+ */
+export function cardOf(c: Pick<Template, 'name' | 'kind' | 'basedOn'>, own: Monster[]): string | undefined {
+  if (c.kind === 'pc') return undefined
+  return [c.name, baseName(c.name), c.basedOn ?? '']
+    .map((name) => findMonster(name, own))
+    .find((m) => m && hasCard(m))?.name
+}
+
+/** Zähler, die der Kampf für dieses Monster von selbst anlegt */
+export function legendaryCounters(m: Monster): Counter[] {
+  const { resistance, actions } = m.legendary ?? srdSourceOf(m)?.legendary ?? {}
+  return [
+    ...(resistance ? [{ name: 'Legendary Resistance', max: resistance }] : []),
+    ...(actions ? [{ name: 'Legendary Actions', max: actions, eachTurn: true as const }] : []),
+  ]
+}
+
+export interface MonsterFilter {
+  type?: CreatureType | ''
+  /** Challenge Rating von und bis, leer = egal */
+  from?: ChallengeRating | ''
+  to?: ChallengeRating | ''
+}
+
+/** Ohne bekannte CR fällt ein Monster nur heraus, wenn nach CR gefiltert wird. */
+export function filterMonsters(monsters: Monster[], { type, from, to }: MonsterFilter): Monster[] {
+  const rank = (cr: ChallengeRating) => CHALLENGE_RATINGS.indexOf(cr)
+  return monsters.filter((m) => {
+    const source = { ...srdSourceOf(m), ...m }
+    if (type && source.type !== type) return false
+    if (!from && !to) return true
+    return source.cr !== undefined && (!from || rank(source.cr) >= rank(from)) && (!to || rank(source.cr) <= rank(to))
+  })
 }
 
 /** Eigene Monster haben Vorrang vor mitgelieferten mit gleichem Namen. */

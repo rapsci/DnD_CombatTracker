@@ -116,9 +116,15 @@ export function BackupPanel({ data, setData, title, onBackup }: Props) {
         </small>
       )}
       <small className="hint">
-        Includes monster data from the SRD 5.2 by Wizards of the Coast LLC,{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, via{' '}
-        <a href="https://open5e.com" target="_blank" rel="noreferrer">Open5e</a>. Icons made by Lorc and Delapouite,{' '}
+        This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC,
+        available at <a href="https://www.dndbeyond.com/srd" target="_blank" rel="noreferrer">https://www.dndbeyond.com/srd</a>.
+        The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/legalcode" target="_blank" rel="noreferrer">
+          https://creativecommons.org/licenses/by/4.0/legalcode
+        </a>. The text was taken from the Markdown version by{' '}
+        <a href="https://github.com/downfallx/dnd-5e-srd-markdown" target="_blank" rel="noreferrer">downfallx</a> (CC BY 4.0),
+        checked against <a href="https://open5e.com" target="_blank" rel="noreferrer">Open5e</a>, split into entries and
+        reformatted. Icons made by Lorc and Delapouite,{' '}
         <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>, via{' '}
         <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a>.
       </small>

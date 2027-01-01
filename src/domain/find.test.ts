@@ -27,7 +27,7 @@ describe('findAnything', () => {
     expect(place('mirror')).toEqual({ adventure: adventure.id, encounter: open.id })
     expect(place('old mire')).toEqual({ adventure: adventure.id })
     expect(place('mira')).toEqual({ adventure: adventure.id, member: 'm1' })
-    expect(place('mire hag')).toEqual({ page: 'monsters' })
+    expect(place('mire hag')).toEqual({ page: 'monsters', entry: 'Mire Hag' })
   })
 
   it('finds nothing without a query and no bundled monsters', () => {

@@ -13,6 +13,7 @@ import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
 import type { Share } from './TargetBar'
+import { signed } from './text'
 import { Token } from './Token'
 
 type Change = (fn: (c: Combat) => Combat) => void
@@ -25,13 +26,15 @@ interface Props {
   change: Change
   /** nach dem laufenden Zug dran */
   next: boolean
+  /** zeigt den Stat Block; fehlt, wenn es keinen gibt */
+  onCard?: () => void
   /** nur im Zielmodus: Anteil am Schaden, null = kein Ziel */
   target?: { share: Share | null; onPick: (share: Share | null) => void }
 }
 
 export const initiativeId = (id: string) => `initiative-${id}`
 
-export function CombatantCard({ c, state, level, change, next, target }: Props) {
+export function CombatantCard({ c, state, level, change, next, onCard, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
@@ -255,6 +258,7 @@ export function CombatantCard({ c, state, level, change, next, target }: Props) 
           </div>
 
           <div className="actions secondary">
+            {onCard && <button title="Show the stat block" onClick={onCard}>Stats</button>}
             <button aria-expanded={panel === 'conditions'} onClick={() => setPanel(panel === 'conditions' ? null : 'conditions')}>
               + Condition
             </button>
@@ -341,8 +345,6 @@ function Summary({ c, level, expanded, next }: { c: Combatant; level?: number; e
     </>
   )
 }
-
-const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`)
 
 function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone: () => void }) {
   const [name, setName] = useState(c.name)

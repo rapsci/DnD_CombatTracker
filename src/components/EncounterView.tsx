@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useContext, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { updateAdventure } from '../domain/adventures'
 import { rewardOf } from '../domain/challenge'
@@ -8,11 +8,13 @@ import {
 import { endEncounter } from '../domain/encounters'
 import { applyCombat, describeChange, redo, undo } from '../domain/history'
 import { difficultyOf, memberOf, type Difficulty } from '../domain/levels'
-import { saveMonster } from '../domain/monsters'
+import { cardOf, saveMonster } from '../domain/monsters'
 import type { Adventure, AppData, Combat, Encounter, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
 import { CombatantCard, initiativeId } from './CombatantCard'
+import { EntryView } from './EntryView'
 import { Icon } from './Icon'
+import { Lookup } from './Lookup'
 import { PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
 import { budgetText, count, number, xpText } from './text'
@@ -28,7 +30,11 @@ const TABS = [
   ['main', 'Combat', 'fighter'],
   ['add', 'Add', 'monster'],
   ['party', 'Party', 'hero'],
+  ['card', 'Stat block', 'book'],
 ] as const
+type Tab = (typeof TABS)[number][0]
+/** Am Handy steht der Kampf im eigenen Reiter und der Stat Block öffnet sich darüber, am PC steht beides nebeneinander. */
+const tabsFor = (wide: boolean) => TABS.filter(([id]) => id !== (wide ? 'main' : 'card'))
 
 interface Props {
   adventure: Adventure
@@ -44,9 +50,9 @@ interface Props {
 
 export function EncounterView({ adventure, encounter, data, setData, onEnd, onClose, children }: Props) {
   const wide = useWide()
-  const [selected, setTab] = useState<(typeof TABS)[number][0]>('main')
-  // Auf breiten Schirmen ist der Kampf immer zu sehen, die Reiter wechseln nur die Werkzeuge daneben
-  const tab = wide && selected === 'main' ? 'add' : selected
+  const [selected, setTab] = useState<Tab>('main')
+  const tabs = tabsFor(wide)
+  const tab = tabs.some(([id]) => id === selected) ? selected : tabs[0][0]
 
   const setAdventure = (fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))
   const change = (fn: (c: Combat) => Combat) => setAdventure((a) => applyCombat(a, encounter.id, fn))
@@ -58,6 +64,19 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onCl
   const next = combat.combatants.find((c) => c.id === upNext(combat))
   const size = combat.combatants.length
   const difficulty = combat.round ? null : difficultyOf(adventure, combat)
+
+  /** Monster im Reiter "Stat block". Er folgt dem Zug; ist ein Charakter dran, bleibt das letzte Monster stehen. */
+  const [card, setCard] = useState<string | null>(null)
+  const openLookup = useContext(Lookup)
+  const activeCard = active && cardOf(active, data.monsters)
+  useEffect(() => {
+    if (activeCard) setCard(activeCard)
+  }, [activeCard, combat.activeId])
+  const showCard = (name: string) => {
+    if (!wide) return openLookup({ kind: 'monster', name })
+    setCard(name)
+    setTab('card')
+  }
 
   /** Zielmodus: Anteil am Schaden je Combatant. null = aus */
   const [shares, setShares] = useState<Record<string, Share | null> | null>(null)
@@ -188,19 +207,23 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onCl
           <>
             {difficulty && <DifficultyLine difficulty={difficulty} />}
             <ul className="combatants">
-              {combat.combatants.map((c) => (
-                <CombatantCard
-                  key={c.id}
-                  c={c}
-                  state={combat}
-                  level={memberOf(adventure, c)?.level}
-                  change={change}
-                  next={c === next}
-                  target={shares
-                    ? { share: shares[c.id] ?? null, onPick: (share) => setShares({ ...shares, [c.id]: share }) }
-                    : undefined}
-                />
-              ))}
+              {combat.combatants.map((c) => {
+                const name = cardOf(c, data.monsters)
+                return (
+                  <CombatantCard
+                    key={c.id}
+                    c={c}
+                    state={combat}
+                    level={memberOf(adventure, c)?.level}
+                    change={change}
+                    next={c === next}
+                    onCard={name ? () => showCard(name) : undefined}
+                    target={shares
+                      ? { share: shares[c.id] ?? null, onPick: (share) => setShares({ ...shares, [c.id]: share }) }
+                      : undefined}
+                  />
+                )
+              })}
             </ul>
             {!shares && combat.round === 0 && (
               <button className="remove" onClick={() => change(() => emptyCombat)}>Clear list</button>
@@ -226,7 +249,7 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onCl
 
       <div className="side">
         <nav className="tabs">
-          {TABS.filter(([id]) => !wide || id !== 'main').map(([id, label, icon]) => (
+          {tabs.map(([id, label, icon]) => (
             <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
               <Icon name={icon} />
               {label}
@@ -244,6 +267,15 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onCl
           <div className="group party">
             <PartyPanel adventure={adventure} setAdventure={setAdventure} fight={{ encounter, change }} />
           </div>
+          {wide && (
+            <div className="group card-view">
+              <section className="panel">
+                {card
+                  ? <EntryView entry={{ kind: 'monster', name: card }} ownMonsters={data.monsters} />
+                  : <p className="hint">Shows the stat block of the monster whose turn it is. "Stats" on a card opens it here, too.</p>}
+              </section>
+            </div>
+          )}
         </aside>
       </div>
     </div>

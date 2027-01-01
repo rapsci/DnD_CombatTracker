@@ -6,7 +6,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "fetch-monsters": "node scripts/fetch-monsters.mjs",
+    "fetch-srd": "node scripts/fetch-srd.mjs",
     "fetch-icons": "node scripts/fetch-icons.mjs"
   },
   "type": "module",

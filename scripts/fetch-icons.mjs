@@ -37,6 +37,13 @@ const ICONS = {
   dead: 'lorc/skull-crossed-bones',
   book: 'delapouite/spell-book',
   backup: 'lorc/locked-chest',
+  rules: 'lorc/scroll-unfurled',
+  spell: 'lorc/fireball',
+  item: 'lorc/gem-pendant',
+  gear: 'delapouite/light-backpack',
+  loot: 'delapouite/two-coins',
+  notes: 'lorc/quill-ink',
+  npcs: 'lorc/conversation',
 }
 
 const icons = {}

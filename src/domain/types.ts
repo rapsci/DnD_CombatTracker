@@ -75,6 +75,8 @@ export interface Template {
   cr?: ChallengeRating
   /** nur Monster, nur wenn es nicht der Wert zur CR ist, z. B. im Lair */
   xp?: number
+  /** nur Monster mit neuem Namen: das Monster, dessen Karte weiter gilt, siehe cardOf */
+  basedOn?: string
   /** nur Spielercharaktere */
   class?: ClassName
   note?: string

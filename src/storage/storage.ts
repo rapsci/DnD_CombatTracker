@@ -21,6 +21,9 @@ const listOf = (v: unknown, check: (item: unknown) => boolean) => Array.isArray(
 const isOptional = (v: unknown, allowed: readonly unknown[]) => v === undefined || allowed.includes(v)
 
 const isOptionalNum = (v: unknown) => v === undefined || isNum(v)
+const isOptionalStr = (v: unknown) => v === undefined || isStr(v)
+
+const isLegendary = (v: unknown) => isObj(v) && isOptionalNum(v.resistance) && isOptionalNum(v.actions)
 
 const isCounter = (v: unknown) =>
   isObj(v) && isStr(v.name) && isNum(v.max) && isOptionalNum(v.used) && isOptional(v.eachTurn, [true])
@@ -30,11 +33,12 @@ const isTemplate = (v: unknown): v is Template & Obj =>
   isNum(v.maxHp) && isNum(v.ac) && isNum(v.initiativeBonus) &&
   isOptional(v.side, ['ally', 'enemy']) && isOptional(v.type, CREATURE_TYPES) && isOptional(v.class, CLASS_NAMES) &&
   isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp) &&
-  (v.note === undefined || isStr(v.note)) && (v.counters === undefined || listOf(v.counters, isCounter))
+  isOptionalStr(v.basedOn) && isOptionalStr(v.note) && (v.counters === undefined || listOf(v.counters, isCounter))
 
 const isMonster = (v: unknown) =>
   isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init) && isOptional(v.type, CREATURE_TYPES) &&
-  isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp)
+  isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp) && isOptionalStr(v.basedOn) &&
+  (v.legendary === undefined || isLegendary(v.legendary))
 
 const isCondition = (v: unknown) =>
   isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&

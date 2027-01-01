@@ -2,9 +2,12 @@ import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { AdventureOverview } from './components/AdventureOverview'
 import { Backdrop } from './components/Backdrop'
 import { EncounterView } from './components/EncounterView'
+import { EntryDialog } from './components/EntryDialog'
+import { Lookup } from './components/Lookup'
 import { MainBar } from './components/MainBar'
 import { MainMenu } from './components/MainMenu'
-import { BackupPage, MonstersPage } from './components/Pages'
+import { MonstersPage } from './components/MonstersPage'
+import { BackupPage } from './components/Pages'
 import { SearchDialog } from './components/SearchDialog'
 import { useAppUpdate } from './components/useAppUpdate'
 import { useShortcuts } from './components/useShortcuts'
@@ -12,6 +15,7 @@ import { useWide } from './components/useWide'
 import { addAdventure, newAdventure, updateAdventure } from './domain/adventures'
 import { openEncounter } from './domain/encounters'
 import { depthOf, pathTo, type Place } from './domain/places'
+import type { Ref } from './domain/srd'
 import type { Adventure, AppData } from './domain/types'
 import { backupOverdue, load, readForeign, save, storedText, unreadableText } from './storage/storage'
 
@@ -32,6 +36,8 @@ export function App() {
   const wide = useWide()
   const [searching, setSearching] = useState(false)
   const search = () => setSearching(true)
+  /** nachgeschlagen, ohne die Seite zu verlassen */
+  const [lookup, setLookup] = useState<Ref | null>(null)
   useShortcuts({ 'ctrl+k': search })
   /** Das letzte Backup steht nicht in den Daten, ein Export zeichnet die App deshalb eigens neu */
   const [, onBackup] = useReducer((n: number) => n + 1, 0)
@@ -72,6 +78,7 @@ export function App() {
     const { adventure, encounter } = next ?? {}
     if (adventure && encounter) setData((d) => updateAdventure(d, adventure, (a) => openEncounter(a, encounter)))
     if (!adventure || encounter) setEnded(null)
+    setLookup(null)
     setPlace(next)
   }
 
@@ -120,6 +127,16 @@ export function App() {
     show(next)
   }
 
+  /** Öffnet einen Eintrag der Seite. Der nächste ersetzt ihn, "Zurück" führt also immer zur Liste. */
+  const select = (entry: string) => {
+    if (!place?.page) return
+    const next = { ...place, entry }
+    if (place.entry) window.history.replaceState(next, '')
+    else window.history.pushState(next, '')
+    show(next)
+  }
+  const back = () => window.history.back()
+
   const create = (name: string) => {
     const adventure = newAdventure(name)
     setData((d) => addAdventure(d, adventure))
@@ -143,13 +160,21 @@ export function App() {
   }, [place, adventure, encounter])
 
   return (
-    <>
+    <Lookup.Provider value={setLookup}>
       <Backdrop />
       {/* Am Handy haben Adventure und Kampf ihre eigene Kopfzeile und eigene Reiter */}
       {(wide || !adventure) && (
         <MainBar place={place} adventures={data.adventures} attention={attention} onGo={go} onSearch={search} />
       )}
       {searching && <SearchDialog data={data} onGo={go} onClose={() => setSearching(false)} />}
+      {lookup && (
+        <EntryDialog
+          key={`${lookup.kind}/${lookup.name}`}
+          start={lookup}
+          ownMonsters={data.monsters}
+          onClose={() => setLookup(null)}
+        />
+      )}
       {adventure && encounter ? (
         <EncounterView
           key={encounter.id}
@@ -158,7 +183,7 @@ export function App() {
           data={data}
           setData={setData}
           onEnd={() => setEnded(encounter.id)}
-          onClose={() => window.history.back()}
+          onClose={back}
         >
           {warnings}
         </EncounterView>
@@ -171,12 +196,12 @@ export function App() {
           ended={adventure.encounters.find((e) => e.id === ended)}
           onOpen={(id) => open({ adventure: adventure.id, encounter: id })}
           onSearch={search}
-          onClose={() => window.history.back()}
+          onClose={back}
         >
           {warnings}
         </AdventureOverview>
       ) : place?.page === 'monsters' ? (
-        <MonstersPage data={data} setData={setData}>{warnings}</MonstersPage>
+        <MonstersPage data={data} setData={setData} entry={place.entry} onSelect={select} onBack={back}>{warnings}</MonstersPage>
       ) : place?.page === 'backup' ? (
         <BackupPage data={data} setData={setData} onBackup={onBackup}>{warnings}</BackupPage>
       ) : (
@@ -196,6 +221,6 @@ export function App() {
           )}
         </MainMenu>
       )}
-    </>
+    </Lookup.Provider>
   )
 }

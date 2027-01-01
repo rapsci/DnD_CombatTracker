@@ -15,7 +15,7 @@ const unused = ({ used: _, ...counter }: Counter): Counter => counter
 export const toTemplate = (t: Template): Template => ({
   name: t.name, kind: t.kind, maxHp: t.maxHp, ac: t.ac, initiativeBonus: t.initiativeBonus,
   ...(t.side ? { side: t.side } : {}), ...(t.type ? { type: t.type } : {}), ...(t.class ? { class: t.class } : {}),
-  ...(t.cr ? { cr: t.cr } : {}), ...(t.xp !== undefined ? { xp: t.xp } : {}),
+  ...(t.cr ? { cr: t.cr } : {}), ...(t.xp !== undefined ? { xp: t.xp } : {}), ...(t.basedOn ? { basedOn: t.basedOn } : {}),
   ...(t.note ? { note: t.note } : {}), ...(t.counters ? { counters: t.counters.map(unused) } : {}),
 })
 
@@ -391,10 +391,13 @@ export const setStatus = (combat: Combat, id: string, status: Status): Combat =>
 export const setDeathSaves = (combat: Combat, id: string, key: 'successes' | 'failures', value: number): Combat =>
   update(combat, id, (c) => ({ ...c, deathSaves: { ...c.deathSaves, [key]: Math.max(0, Math.min(3, value)) } }))
 
+/** Ein umbenanntes Monster merkt sich, woher es kommt. */
 export function editCombatant(combat: Combat, id: string, changes: Omit<Template, 'kind'>): Combat {
   const target = combat.combatants.find((c) => c.id === id)
   if (!target) return combat
-  const next = { ...target, ...changes, hp: Math.min(target.hp, changes.maxHp) }
+  const origin = baseName(target.name)
+  const renamed = target.kind === 'monster' && !target.basedOn && baseName(changes.name) !== origin
+  const next = { ...target, ...(renamed ? { basedOn: origin } : {}), ...changes, hp: Math.min(target.hp, changes.maxHp) }
   if (next.roll !== undefined) next.initiative = next.roll + next.initiativeBonus
   return place(combat, next)
 }

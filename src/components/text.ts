@@ -4,6 +4,9 @@ import { DIFFICULTIES, type Difficulty } from '../domain/levels'
 /** "1 encounter", "2 encounters" */
 export const count = (n: number, word: string, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`
 
+/** 2 wird "+2" */
+export const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`)
+
 /** 6500 wird "6,500" */
 export const number = (n: number) => n.toLocaleString('en')
 

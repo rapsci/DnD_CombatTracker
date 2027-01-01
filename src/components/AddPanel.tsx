@@ -1,6 +1,8 @@
 import { useId, useRef, useState } from 'react'
 import { crOf } from '../domain/challenge'
-import { hasMonster, mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster } from '../domain/monsters'
+import {
+  findMonster, hasMonster, legendaryCounters, mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster,
+} from '../domain/monsters'
 import {
   CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type CreatureType, type Kind, type Side, type Template,
 } from '../domain/types'
@@ -19,6 +21,8 @@ interface Props {
 export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
   const listId = useId()
   const [name, setName] = useState('')
+  /** aus der Liste gewählt; bekommt es danach einen anderen Namen, gilt seine Karte weiter */
+  const [picked, setPicked] = useState<Monster | null>(null)
   const [hp, setHp] = useState('')
   const [ac, setAc] = useState('')
   const [bonus, setBonus] = useState('')
@@ -40,6 +44,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
   const hits = open && kind === 'monster' ? searchMonsters(monsters, name) : []
 
   const pick = (m: Monster) => {
+    setPicked(m)
     setName(m.name)
     setHp(String(m.hp))
     setAc(String(m.ac))
@@ -52,6 +57,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
   }
 
   const clear = () => {
+    setPicked(null)
     setName('')
     setHp('')
     setAc('')
@@ -79,6 +85,9 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
   }
 
   const enteredXp = readXp(xp)
+  const known = findMonster(name.trim(), ownMonsters)
+  const origin = known ?? picked
+  const basedOn = known ? known.basedOn : (picked?.basedOn ?? picked?.name)
   const entered: Monster = {
     name: name.trim(),
     hp: Math.trunc(Number(hp)) || 0,
@@ -87,6 +96,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     ...(kind === 'monster' && type ? { type } : {}),
     ...(kind === 'monster' && cr ? { cr } : {}),
     ...(kind === 'monster' && enteredXp !== undefined ? { xp: enteredXp } : {}),
+    ...(kind === 'monster' && basedOn ? { basedOn } : {}),
   }
 
   /** null, wenn Pflichtangaben fehlen */
@@ -109,6 +119,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     const m = readForm()
     if (!m) return
     const n = Math.max(1, Math.min(30, Math.trunc(Number(count)) || 1))
+    const counters = kind === 'monster' && origin ? legendaryCounters(origin) : []
     onAdd(
       {
         name: m.name, kind, maxHp: m.hp, ac: m.ac, initiativeBonus: m.init,
@@ -116,6 +127,8 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
         ...(m.type ? { type: m.type } : {}),
         ...(m.cr ? { cr: m.cr } : {}),
         ...(m.xp !== undefined ? { xp: m.xp } : {}),
+        ...(m.basedOn ? { basedOn: m.basedOn } : {}),
+        ...(counters.length ? { counters } : {}),
         ...(kind === 'pc' && className ? { class: className } : {}),
       },
       n,

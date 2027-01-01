@@ -20,7 +20,7 @@ export type Hit = Found & (
 
 const MAX_HITS = 30
 
-/** Sucht in allem, was der DM angelegt hat. Mitgelieferte Monster fehlen, für sie gibt es keinen Ort zum Hinspringen. */
+/** Sucht in allem, was der DM angelegt hat. */
 export function findAnything({ adventures, monsters }: AppData, query: string): Hit[] {
   const all: Hit[] = [
     ...adventures.flatMap(({ id, name: adventure, encounters, parties }): Hit[] => [
@@ -36,7 +36,7 @@ export function findAnything({ adventures, monsters }: AppData, query: string): 
       })),
     ]),
     ...monsters.map((monster): Hit => ({
-      kind: 'monster', key: `monster/${monster.name}`, name: monster.name, monster, place: { page: 'monsters' },
+      kind: 'monster', key: `monster/${monster.name}`, name: monster.name, monster, place: { page: 'monsters', entry: monster.name },
     })),
   ]
   return searchByName(all, query).slice(0, MAX_HITS)

@@ -10,12 +10,14 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Navigation: „Zurück“ führt immer eine Ebene höher. Sprünge (Leiste, Suche) gehen deshalb über `go` in `App`, das den Browserverlauf ab dem Main Menu neu anlegt.
 - Ist das Backup überfällig (`backupOverdue`, 14 Tage) oder sind Daten unlesbar, zeigt Backup einen Punkt, im Main Menu steht ein Hinweis.
 - Daten liegen lokal pro Gerät (localStorage). Kein Server, kein Login. Übertragen per Export/Import.
-- Regelstand: DnD 2024 (SRD 5.2).
+- Regelstand: DnD 2024 (SRD 5.2.1).
 - App-Sprache: Englisch.
 - Gewürfelt wird am Tisch, die App würfelt nicht.
-- Monsterdaten: nur Name, AC, HP, Initiative-Bonus, Kreaturentyp (bestimmt das Icon) und Challenge Rating. In der Oberfläche steht AC immer vor HP.
+- Monsterdaten: Die Kampfwerte (`monsters.json`: Name, AC, HP, Initiative-Bonus, Kreaturentyp für das Icon, Challenge Rating, Einsätze von Legendary Resistance und Legendary Actions) sind immer geladen. Die vollen Karten und alle anderen SRD-Texte (`src/data/srd/`) lädt die App erst beim Öffnen. In der Oberfläche steht AC immer vor HP.
+- Stat Block: nie in den Kampf kopieren, er läge sonst in allen Undo-Ständen. `cardOf` findet ihn über den Namen, bei umbenannten Monstern über `basedOn`. Im Kampf am PC ein dritter Reiter, der dem Monster am Zug folgt (ist ein Charakter dran, bleibt das letzte stehen), am Handy ein Dialog.
+- Nachschlagen: Monsters ist eine Liste mit Suche und Filter, am PC mit dem Eintrag daneben, am Handy ist der Eintrag eine eigene Ebene. Zauber, Conditions und Items im Text sind antippbar und öffnen sich in `EntryDialog`, ohne die Seite zu verlassen.
 - CR steht bei allen Nicht-Spielern auf der Karte und in den Suchvorschlägen. XP leitet die App aus der CR ab (Tabelle aus dem SRD 5.2.1 in `challenge.ts`), ein eigener XP-Wert geht vor (z. B. im Lair). Das XP-Feld von Open5e nicht übernehmen, es ist bei CR 0 oft falsch.
-- Mitgeliefert wird nur das SRD 5.2. Nicht frei lizenzierte Monster (z. B. Beholder) nie ins öffentliche Repository aufnehmen, der DM speichert sie als eigene Monster lokal.
+- Mitgeliefert wird nur das SRD 5.2.1. Nicht frei lizenzierte Monster (z. B. Beholder) nie ins öffentliche Repository aufnehmen, der DM speichert sie als eigene Monster lokal.
 - Conditions: Textfeld mit Vorschlägen. Neben den offiziellen Conditions sind Buffs (nur SRD-Namen in der Liste) und freier Text erlaubt.
 - Verlauf: Undo und Redo, kein Kampfprotokoll. Nur der zuletzt geöffnete Encounter behält sein Undo (30 Stände sind rund 30-mal so groß wie der Kampf selbst), alle anderen nur den letzten Stand. Nach Undo sagt ein Hinweis kurz, was zurückgenommen wurde, und bietet Redo an. Den Text leitet `describeChange` aus zwei Ständen ab, gespeichert wird er nicht.
 - Stil „Dunkles Grimoire“: Lederbraun, Knochenweiß, Blutrot für Aktionen, Gold für „am Zug“ und „gewählt“. Zierrat sparsam und nur per CSS, dazu ein sehr dunkles, abstraktes Skelett an der unteren Kante (`Backdrop`: Drachenschädel, Wirbelstacheln, Rippen), das mit dem Boden zu einer Masse verschmilzt. Keine erzählte Szene, keine verteilten Icons, keine Menschenschädel. Buttons und Felder ohne Outline, sie heben sich über die Füllfarbe ab. Schriften werden mitgeliefert, kein Google-Aufruf.
@@ -28,7 +30,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Dauer von Effekten: zählt ohne Angabe am Ende des Zuges des Ziels, wahlweise am Anfang oder Ende des Zuges eines anderen (`by`, `at`). Die App zeigt vorher, in welcher Runde der Effekt endet.
 - Kampf starten und beenden: „Start“ geht erst, wenn alle eine Initiative haben, sonst springt der Klick ins erste leere Feld. Verstärkung im laufenden Kampf blockiert nicht. „End combat“ legt den Encounter als Finished in der Übersicht ab, ohne Rückfrage, weil „Resume“ dort alles zurückholt. Es steht bei den Zug-Buttons, am Handy in der Zeile darüber. Vor dem Start leert „Clear list“ die Liste. Sind alle Gegner besiegt, sagt das ein schwebender Hinweis mit XP und bietet „End combat“ an. Von selbst endet der Kampf nie.
 - Initiative: Beim Tippen bietet die Karte an, den Wurf für alle gleichen Monster derselben Seite zu übernehmen. Enter gilt nur für das eine.
-- Notizen und Zähler (z. B. Legendary Resistance) hängen am Combatant und gehen beim Duplizieren eines Encounters mit, nicht bei eigenen Monstern.
+- Notizen und Zähler hängen am Combatant und gehen beim Duplizieren eines Encounters mit, nicht bei eigenen Monstern. Zähler für Legendary Resistance und Legendary Actions legt die App beim Hinzufügen selbst an, mit den Werten außerhalb des Lairs.
 - Ein Encounter ist ein Kampf von der Vorbereitung bis zum Ende. Vorbereiten heißt: öffnen, Monster hinzufügen, nicht starten. „Duplicate“ übernimmt nur die Monster, mit vollen HP.
 - XP eines Encounters: besiegte Gegner, geteilt durch alle Spielercharaktere im Kampf, abgerundet. Übrige Gegner (geflohen, ergeben) zählen auf Wunsch mit (`xpForAll`).
 - Level und XP der Party: Charaktere haben `level` und `totalXp` (nicht `xp`, das gehört den Monstern). Ohne eigenen Wert gelten die Mindest-XP des Levels. XP kommen nie von selbst an: Nach „End combat“ bietet die Übersicht „Award XP“ oder „Not now“ an, am beendeten Encounter geht es auch später. „Take back XP“ und „Resume“ nehmen sie zurück (`awarded`). Von Hand ändert man XP im Party-Reiter, dort gibt es auch XP für die ganze Gruppe (jeder oder geteilt, mit „Take back“).
@@ -44,17 +46,17 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Kopfzeile im Kampf: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add und Party. In der Übersicht steht rechts die Party, am Handy als Reiter. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1
-Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.
+Sync zwischen Geräten, Spieleransicht, Würfeln.
 
 ## Struktur
 - `src/domain/` – reine Kampflogik ohne UI, mit Tests
-- `src/storage/` – localStorage, Export/Import (Format hat eine Versionsnummer)
+- `src/storage/` – localStorage, Export/Import (Format hat eine Versionsnummer), `srd.ts` lädt die SRD-Texte
 - `src/components/` – React-Oberfläche
-- `src/data/monsters.json` – generiert, nicht von Hand ändern
+- `src/data/monsters.json`, `src/data/srd-index.json`, `src/data/srd/` – generiert, nicht von Hand ändern
 - `src/data/icons.json` – generiert, nicht von Hand ändern
 - `public/` – App-Icons und Manifest
 - `scripts/sw.js` – Vorlage des Service Workers; `vite.config.ts` setzt beim Build Version und Dateiliste ein. Im Dev-Server ist er aus.
-- `scripts/fetch-monsters.mjs` – erzeugt die Monsterdaten aus Open5e (`npm run fetch-monsters`)
+- `scripts/fetch-srd.mjs` – erzeugt alle SRD-Daten (`npm run fetch-srd`). Quelle ist das SRD 5.2.1 als Markdown (`downfallx/dnd-5e-srd-markdown`, fester Commit, wortgetreu zum PDF), geprüft gegen Open5e. Bei jeder Abweichung bricht es ab, Ausnahmen stehen mit Begründung im Skript. Nicht `oldmanumby/dnd.srd.5.2.1` nehmen: vertauschte Werte und fremder Text im Glossar.
 - `scripts/fetch-icons.mjs` – holt die Icons von game-icons.net (`npm run fetch-icons`). Neue Urheber im README und im Backup-Panel nennen (CC BY 3.0)
 
 ## Befehle

@@ -51,6 +51,17 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"members":[]', '"members":[{"name":"Aria"}]'))).toThrow()
   })
 
+  it('keeps the origin of renamed monsters and rejects broken ones', () => {
+    const snag = { name: 'Snag', hp: 7, ac: 13, init: 1, basedOn: 'Goblin Boss', legendary: { actions: 3 } }
+    const data = {
+      ...withAdventure({ combat: addCombatants(emptyCombat, { ...wolf, name: 'Fang', basedOn: 'Wolf' }) }), monsters: [snag],
+    }
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"basedOn":"Wolf"', '"basedOn":1'))).toThrow()
+    expect(() => deserialize(text.replace('"legendary":{"actions":3}', '"legendary":{"actions":"3"}'))).toThrow()
+  })
+
   it('loads data with and without a side and rejects unknown sides', () => {
     const data = withAdventure({ combat: addCombatants(addCombatants(emptyCombat, wolf), { ...wolf, side: 'ally' }) })
     const text = serialize(data)

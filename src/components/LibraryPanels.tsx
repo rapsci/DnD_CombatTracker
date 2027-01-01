@@ -2,10 +2,9 @@ import { useRef, useState } from 'react'
 import {
   addGroup, addXp, deleteGroup, deleteMember, downState, isDead, longRest, needsRest, newGroup, renameGroup, saveMember,
 } from '../domain/adventures'
-import { crOf } from '../domain/challenge'
 import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
-import { creatureTypeOf, titleCase } from '../domain/identity'
+import { titleCase } from '../domain/identity'
 import { levelUpOf, MAX_LEVEL, totalXpOf, xpAtLevel, xpForLevel } from '../domain/levels'
 import {
   CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type Encounter, type PartyGroup, type PartyMember,
@@ -320,40 +319,5 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
         </div>
       </form>
     </>
-  )
-}
-
-export function MonsterPanel({ data, setData }: SharedProps) {
-  return (
-    <section className="panel">
-      <h2>My monsters</h2>
-      {data.monsters.length > 0 && (
-        <ul className="list">
-          {data.monsters.map((m) => (
-            <li key={m.name}>
-              <Token c={{ ...m, kind: 'monster' }} />
-              <span className="entry">
-                <strong>{m.name}</strong>
-                <small>{creatureTypeOf(m) && `${titleCase(creatureTypeOf(m)!)} · `}AC {m.ac} · HP {m.hp}{crOf(m) && ` · CR ${crOf(m)}`}</small>
-              </span>
-              <button
-                className="remove"
-                aria-label={`Delete ${m.name}`}
-                onClick={() =>
-                  confirm(`Delete ${m.name} from your monsters?`) &&
-                  setData((d) => ({ ...d, monsters: d.monsters.filter((x) => x.name !== m.name) }))
-                }
-              >
-                ✕
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <small className="hint">
-        In an encounter, fill in "Add combatant" and press "Save monster". It then shows up in the search in all
-        adventures. Same name updates.
-      </small>
-    </section>
   )
 }
