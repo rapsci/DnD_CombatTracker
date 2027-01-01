@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { AdventureView } from './components/AdventureView'
+import { Backdrop } from './components/Backdrop'
 import { MainMenu } from './components/MainMenu'
 import { addAdventure, newAdventure } from './domain/adventures'
 import { load, save } from './storage/storage'
@@ -54,19 +55,24 @@ export function App() {
     if (openId && !adventure) setOpenId(null)
   }, [openId, adventure])
 
-  return adventure ? (
-    <AdventureView
-      key={adventure.id}
-      adventure={adventure}
-      data={data}
-      setData={setData}
-      onClose={() => window.history.back()}
-    >
-      {warnings}
-    </AdventureView>
-  ) : (
-    <MainMenu data={data} setData={setData} onOpen={open} onCreate={create}>
-      {warnings}
-    </MainMenu>
+  return (
+    <>
+      <Backdrop />
+      {adventure ? (
+        <AdventureView
+          key={adventure.id}
+          adventure={adventure}
+          data={data}
+          setData={setData}
+          onClose={() => window.history.back()}
+        >
+          {warnings}
+        </AdventureView>
+      ) : (
+        <MainMenu data={data} setData={setData} onOpen={open} onCreate={create}>
+          {warnings}
+        </MainMenu>
+      )}
+    </>
   )
 }

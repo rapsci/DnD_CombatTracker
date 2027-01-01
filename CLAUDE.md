@@ -13,7 +13,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Mitgeliefert wird nur das SRD 5.2. Nicht frei lizenzierte Monster (z. B. Beholder) nie ins öffentliche Repository aufnehmen, der DM speichert sie als eigene Monster lokal.
 - Conditions: Textfeld mit Vorschlägen. Neben den offiziellen Conditions sind Buffs (nur SRD-Namen in der Liste) und freier Text erlaubt.
 - Verlauf: nur Undo, kein Kampfprotokoll.
-- Stil „Dunkles Grimoire“: Lederbraun, Knochenweiß, Blutrot für Aktionen, Gold für „am Zug“ und „gewählt“. Zierrat sparsam und nur per CSS. Buttons und Felder ohne Outline, sie heben sich über die Füllfarbe ab. Schriften werden mitgeliefert, kein Google-Aufruf.
+- Stil „Dunkles Grimoire“: Lederbraun, Knochenweiß, Blutrot für Aktionen, Gold für „am Zug“ und „gewählt“. Zierrat sparsam und nur per CSS, dazu blasse Monster-Icons hinter der unteren Bildschirmhälfte (`Backdrop`). Buttons und Felder ohne Outline, sie heben sich über die Füllfarbe ab. Schriften werden mitgeliefert, kein Google-Aufruf.
 - Combatants erkennt man am runden Token: Icon = Kreaturentyp oder Klasse, Ringfarbe und Streifen am linken Kartenrand = Seite, Nummer bei gleichen Monstern. Typ und Seite stehen immer auch als Text da.
 - Kampfliste: Wer dran ist, ist groß und offen, alle anderen sind kompakt und klappen beim Antippen auf. Das Initiative-Feld bleibt immer sichtbar.
 - Kopfzeile im Adventure: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add, Party und Library. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.

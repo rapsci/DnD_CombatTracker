@@ -24,7 +24,8 @@
   scroll-behavior: smooth;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100dvh; background: radial-gradient(120% 480px at 50% 0, #2c1d14, transparent) no-repeat; }
+/* isolation: sonst läge .backdrop hinter dem Hintergrund der Seite */
+body { isolation: isolate; margin: 0; min-height: 100dvh; background: radial-gradient(120% 480px at 50% 0, #2c1d14, transparent) no-repeat; }
 p { margin: 0; }
 small, .hint { font-size: 0.875rem; color: var(--muted); }
 a { color: var(--gold); }
@@ -91,6 +92,13 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .empty .icon { width: 112px; color: #5d4532; }
 
 .icon { display: block; width: 1.4em; aspect-ratio: 1; fill: currentColor; }
+
+/* Verzierung: blasse Monster in der unteren Bildschirmhälfte, nach oben auslaufend */
+.backdrop { position: fixed; inset: 50dvh 0 0; z-index: -1; display: flex; justify-content: space-between; align-items: end; padding: 0 2vw 16px; overflow: hidden; pointer-events: none; color: #5d4532; opacity: 0.3; mask-image: linear-gradient(transparent, #000 45%); }
+.backdrop .icon { flex: none; width: min(17vw, 38dvh); }
+.backdrop .icon:nth-child(even) { width: min(13vw, 28dvh); margin-bottom: 12dvh; }
+/* Der Drache ist links und unten gerade abgeschnitten, deshalb bündig in die Ecke */
+.backdrop .icon:first-child { margin: 0 0 -16px -2vw; }
 
 /* Token wie auf der Battlemap: Ring = Seite, Füllung = Kreaturentyp */
 .player { --side: var(--player); --side-text: var(--player); }
@@ -210,6 +218,11 @@ nav .icon { width: 24px; }
 @media (max-width: 899px) {
   [data-tab='combat'] aside,
   .app:not([data-tab='combat']) main { display: none; }
+  /* über der Navigation, weniger und größer */
+  .backdrop { padding-bottom: calc(79px + env(safe-area-inset-bottom)); }
+  .backdrop .icon { width: 34vw; }
+  .backdrop .icon:nth-child(even) { width: 24vw; }
+  .backdrop .icon:nth-child(n + 4) { display: none; }
 }
 
 /* Schmale Handys: max. HP unter die aktuellen, damit der Name Platz hat */
