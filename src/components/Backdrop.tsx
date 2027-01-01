@@ -37,6 +37,8 @@ function strand({ x, y = 310, length, width, lean = 0, bend = 0, curl = 1, taper
 const strands = (list: Strand[]) => list.map(strand).join('')
 
 interface Skull {
+  /** Lage in der Szene */
+  at: string
   bone: string
   /** Öffnungen, durch die der Glutschein zu sehen ist */
   gaps: string
@@ -44,6 +46,7 @@ interface Skull {
 
 /** Von der Seite, Schnauze nach rechts */
 const DRAGON: Skull = {
+  at: 'translate(72 76) rotate(-4) scale(1.15)',
   bone:
     'M30 120C35 85 70 62 110 58L130 44C145 60 160 70 178 78 210 90 240 92 260 95L277 80C282 95 300 104 312 120 318 132 314 142 306 146' +
     'L300 172 290 145 282 146 276 165 268 143 258 144 253 161 245 141 234 142 230 157 222 139 210 140 207 153 199 137 186 136' +
@@ -61,26 +64,12 @@ const DRAGON: Skull = {
     'M270 110C280 107 292 113 297 122 286 126 274 121 270 110ZM78 112C86 104 98 102 106 106 102 120 90 128 80 126Z',
 }
 
-/** Von vorn, mit ausladenden Hörnern */
-const BEAST: Skull = {
-  bone:
-    'M28 22C44 8 76 8 92 22 102 36 98 52 88 64L80 112C78 134 70 146 60 146S42 134 40 112L32 64C22 52 18 36 28 22Z' +
-    strands([
-      { x: 40, y: 30, length: 205, width: 36, lean: -1.75, bend: 2.3 },
-      { x: 80, y: 30, length: 205, width: 36, lean: 1.75, bend: -2.3 },
-    ]),
-  gaps: 'M28 46 50 56 46 70 35 64ZM92 46 70 56 74 70 85 64Z',
-}
-
 interface Half {
   /** blasse Ebene dahinter */
   far: string
   /** Boden samt allem, was direkt aus ihm wächst */
   ground: string
-  skull: Skull
-  at: string
-  /** Am Handy überlappen sich die Hälften, dort fällt der Schädel weg */
-  wideOnly?: boolean
+  skull?: Skull
 }
 
 /** Wirbelstacheln entlang der Bodenlinie, sie verbinden beide Hälften */
@@ -99,34 +88,30 @@ const LEFT: Half = {
     'M0 300V214C40 206 84 214 122 232 160 250 190 254 262 254 330 254 380 250 430 254 520 262 610 274 700 276V300Z' +
     spine(486, [118, 104, 92, 80, 70]),
   skull: DRAGON,
-  at: 'translate(72 76) rotate(-4) scale(1.15)',
 }
 
 const RIGHT: Half = {
   far:
     'M0 300V266C140 262 300 248 440 224 560 204 640 192 700 188V300Z' +
-    strands([0, 1, 2].map((i) => ({
-      x: 662 - i * 72, length: 352 - i * 62, width: 26 - i * 2, lean: 0.3, bend: -2, taper: 0.4,
+    strands([0, 1, 2, 3].map((i) => ({
+      x: 672 - i * 84, length: 372 - i * 62, width: 28 - i * 3, lean: 0.3, bend: -2, taper: 0.4,
     }))),
   ground:
     'M0 300V276C90 276 170 272 250 264 310 258 350 254 400 256 470 258 540 250 600 238 640 230 672 226 700 224V300Z' +
-    spine(16, [62, 56, 50, 46]) +
-    strands([0, 1].map((i) => ({
-      x: 706 - i * 78, length: 330 - i * 80, width: 40 - i * 6, lean: 0.25, bend: -1.9, taper: 0.45,
+    spine(16, [64, 60, 58, 58, 62, 68, 76, 86]) +
+    strands([0, 1, 2, 3].map((i) => ({
+      x: 708 - i * 84, length: 345 - i * 62, width: 42 - i * 5, lean: 0.25, bend: -1.9, taper: 0.45,
     }))),
-  skull: BEAST,
-  at: 'translate(292 162) rotate(-7) scale(1.18)',
-  wideOnly: true,
 }
 
-const Side = ({ far, ground, skull, at, wideOnly }: Half) => (
-  <svg className={wideOnly ? 'wide-skull' : undefined} viewBox="0 0 700 300">
+const Side = ({ far, ground, skull }: Half) => (
+  <svg viewBox="0 0 700 300">
     <path className="far" d={far} />
     <g className="near" filter="url(#melt)">
       <path d={ground} />
-      <path className="skull" d={skull.bone} transform={at} />
+      {skull && <path d={skull.bone} transform={skull.at} />}
     </g>
-    <path className="skull gaps" d={skull.gaps} transform={at} />
+    {skull && <path className="gaps" d={skull.gaps} transform={skull.at} />}
   </svg>
 )
 

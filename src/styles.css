@@ -222,7 +222,6 @@ nav .icon { width: 24px; }
   /* Auf der Navigation stehend; die flachen Innenseiten der beiden Hälften überlappen sich */
   .backdrop { bottom: calc(62px + env(safe-area-inset-bottom)); height: 40dvh; }
   .backdrop svg { width: 80%; }
-  .backdrop .wide-skull .skull { display: none; }
 }
 
 /* Schmale Handys: max. HP unter die aktuellen, damit der Name Platz hat */
