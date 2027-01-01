@@ -5,6 +5,8 @@
 
 Online version (PC and phone): https://rapsci.github.io/DnD_CombatTracker/
 
+It can be installed from the browser menu ("Add to Home Screen" or "Install app") and then works offline.
+
 ## Attribution
 
 This work includes material from the System Reference Document 5.2 ("SRD 5.2") by Wizards of the Coast LLC,

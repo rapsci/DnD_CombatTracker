@@ -88,6 +88,7 @@ header { --bar: #241a13; position: sticky; top: -52px; z-index: 3; display: grid
 .round strong { font-size: 1.7rem; font-weight: 600; line-height: 0.8; color: var(--gold); vertical-align: -0.06em; }
 main, aside { padding: 16px 12px; min-width: 0; }
 .warning { margin: 12px; padding: 10px; border: 1px solid var(--bad); border-radius: 4px; }
+.update { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin: 12px 12px 0; padding: 8px 8px 8px 14px; background: var(--surface); border: 1px solid var(--gold); border-radius: 4px; }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 56px 16px; color: var(--muted); text-align: center; }
 .empty .icon { width: 112px; color: #5d4532; }
 

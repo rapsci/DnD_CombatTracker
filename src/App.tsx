@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useState } from 'react'
 import { AdventureView } from './components/AdventureView'
 import { Backdrop } from './components/Backdrop'
 import { MainMenu } from './components/MainMenu'
+import { useAppUpdate } from './components/useAppUpdate'
 import { addAdventure, newAdventure } from './domain/adventures'
 import { load, save } from './storage/storage'
 
@@ -13,6 +14,7 @@ export function App() {
   const [data, setData] = useState(initial.data)
   const [saved, setSaved] = useState(true)
   const [openId, setOpenId] = useState<string | null>(null)
+  const update = useAppUpdate()
 
   useEffect(() => setSaved(save(localStorage, data)), [data])
 
@@ -73,6 +75,12 @@ export function App() {
       ) : (
         <MainMenu data={data} setData={setData} onOpen={open} onCreate={create}>
           {warnings}
+          {/* nur hier, im Kampf soll nichts dazwischenkommen */}
+          {update && (
+            <p className="update" role="status">
+              A new version is ready. <button onClick={update}>Reload</button>
+            </p>
+          )}
         </MainMenu>
       )}
     </>

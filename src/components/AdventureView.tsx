@@ -10,6 +10,7 @@ import { EncounterPanel } from './EncounterPanel'
 import { Icon } from './Icon'
 import { MonsterPanel, PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
+import { useWakeLock } from './useWakeLock'
 import { useWide } from './useWide'
 
 const TABS = [
@@ -37,6 +38,7 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
   const setAdventure = (fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))
   const change = (fn: (c: Combat) => Combat) => setAdventure((a) => applyCombat(a, fn))
   const { combat, history } = adventure
+  useWakeLock(combat.round > 0)
   const canStart = combat.combatants.some(takesTurns)
   const active = combat.combatants.find((c) => c.id === combat.activeId)
   const size = combat.combatants.length

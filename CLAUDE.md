@@ -25,6 +25,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Notizen und Zähler (z. B. Legendary Resistance) hängen am Combatant und werden im Encounter mitgespeichert, nicht bei eigenen Monstern.
 - Encounters baut und ändert man im Library-Reiter ohne laufenden Kampf (jede Änderung ist sofort gespeichert) oder speichert sie aus dem Kampf.
 - Import fragt nach: „Add“ ergänzt (gleiche ID überschreibt das Adventure, die App nennt es vorher), „Replace everything“ ersetzt alles. Einzelne Adventures haben einen eigenen Export im selben Dateiformat.
+- Offline: Der Build ist als App installierbar und startet ohne Netz (Service Worker). Eine neue Version wird nur im Main Menu angeboten und erst mit „Reload“ aktiv, nie mitten im Kampf. Das Display bleibt an, solange ein Kampf läuft.
 - Kopfzeile im Adventure: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add, Party und Library. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1
@@ -36,6 +37,8 @@ Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.
 - `src/components/` – React-Oberfläche
 - `src/data/monsters.json` – generiert, nicht von Hand ändern
 - `src/data/icons.json` – generiert, nicht von Hand ändern
+- `public/` – App-Icons und Manifest
+- `scripts/sw.js` – Vorlage des Service Workers; `vite.config.ts` setzt beim Build Version und Dateiliste ein. Im Dev-Server ist er aus.
 - `scripts/fetch-monsters.mjs` – erzeugt die Monsterdaten aus Open5e (`npm run fetch-monsters`)
 - `scripts/fetch-icons.mjs` – holt die Icons von game-icons.net (`npm run fetch-icons`). Neue Urheber im README und im Backup-Panel nennen (CC BY 3.0)
 
