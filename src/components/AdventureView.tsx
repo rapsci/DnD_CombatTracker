@@ -8,12 +8,13 @@ import { AddPanel } from './AddPanel'
 import { CombatantCard } from './CombatantCard'
 import { Icon } from './Icon'
 import { EncounterPanel, MonsterPanel, PartyPanel } from './LibraryPanels'
+import { useWide } from './useWide'
 
 const TABS = [
   ['combat', 'Combat', 'fighter'],
   ['add', 'Add', 'monster'],
   ['party', 'Party', 'hero'],
-  ['more', 'More', 'book'],
+  ['library', 'Library', 'book'],
 ] as const
 
 interface Props {
@@ -26,31 +27,41 @@ interface Props {
 }
 
 export function AdventureView({ adventure, data, setData, onClose, children }: Props) {
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('combat')
+  const wide = useWide()
+  const [selected, setTab] = useState<(typeof TABS)[number][0]>('combat')
+  // Auf breiten Schirmen ist der Kampf immer zu sehen, die Reiter wechseln nur die Werkzeuge daneben
+  const tab = wide && selected === 'combat' ? 'add' : selected
 
   const setAdventure = (fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))
   const change = (fn: (c: Combat) => Combat) => setAdventure((a) => applyCombat(a, fn))
   const { combat, history } = adventure
   const canStart = combat.combatants.some(takesTurns)
+  const active = combat.combatants.find((c) => c.id === combat.activeId)
+  const size = combat.combatants.length
 
   return (
     <div className="app" data-tab={tab}>
-      <div className="crumb">
-        <button onClick={onClose}>‹ Adventures</button>
-        <h1>{adventure.name}</h1>
-      </div>
       <header>
-        <div className="round">
-          {combat.round ? <>Round <strong>{combat.round}</strong></> : 'Not started'}
+        <div className="where">
+          <button onClick={onClose}><span aria-hidden="true">‹</span> Adventures</button>
+          <h1 title={adventure.name}>{adventure.name}</h1>
         </div>
-        <button disabled={!history.length} onClick={() => setAdventure(undo)}>Undo</button>
-        <button disabled={!combat.round} onClick={() => change(previousTurn)}>Previous</button>
-        <button className="primary" disabled={!canStart} onClick={() => change(nextTurn)}>
-          {combat.round ? 'Next turn' : 'Start'}
-        </button>
+        <div className="turn">
+          <span className="round">
+            {combat.round ? <>Round <strong>{combat.round}</strong></> : 'Not started'}
+          </span>
+          <small>{active ? active.name : `${size} ${size === 1 ? 'combatant' : 'combatants'}`}</small>
+        </div>
+        <div className="controls">
+          <button disabled={!history.length} onClick={() => setAdventure(undo)}>Undo</button>
+          <button disabled={!combat.round} onClick={() => change(previousTurn)}>Previous</button>
+          <button className="primary" disabled={!canStart} onClick={() => change(nextTurn)}>
+            {combat.round ? 'Next turn' : 'Start'}
+          </button>
+        </div>
       </header>
 
-      {children}
+      <div className="notices">{children}</div>
 
       <main>
         {combat.combatants.length === 0 ? (
@@ -70,31 +81,32 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
         )}
       </main>
 
-      <aside>
-        <div className="group add">
-          <AddPanel
-            ownMonsters={data.monsters}
-            onAdd={(template, count) => change((s) => addCombatants(s, template, count))}
-            onSaveMonster={(m) => setData((d) => ({ ...d, monsters: saveMonster(d.monsters, m) }))}
-          />
-        </div>
-        <div className="group party">
-          <PartyPanel adventure={adventure} setAdventure={setAdventure} change={change} />
-        </div>
-        <div className="group more">
-          <EncounterPanel adventure={adventure} setAdventure={setAdventure} change={change} />
-          <MonsterPanel data={data} setData={setData} />
-        </div>
-      </aside>
-
-      <nav>
-        {TABS.map(([id, label, icon]) => (
-          <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
-            <Icon name={icon} />
-            {label}
-          </button>
-        ))}
-      </nav>
+      <div className="side">
+        <nav>
+          {TABS.filter(([id]) => !wide || id !== 'combat').map(([id, label, icon]) => (
+            <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
+              <Icon name={icon} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <aside>
+          <div className="group add">
+            <AddPanel
+              ownMonsters={data.monsters}
+              onAdd={(template, count) => change((s) => addCombatants(s, template, count))}
+              onSaveMonster={(m) => setData((d) => ({ ...d, monsters: saveMonster(d.monsters, m) }))}
+            />
+          </div>
+          <div className="group party">
+            <PartyPanel adventure={adventure} setAdventure={setAdventure} change={change} />
+          </div>
+          <div className="group library">
+            <EncounterPanel adventure={adventure} setAdventure={setAdventure} change={change} />
+            <MonsterPanel data={data} setData={setData} />
+          </div>
+        </aside>
+      </div>
     </div>
   )
 }

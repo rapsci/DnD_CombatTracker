@@ -53,14 +53,27 @@ button.remove { color: #f8a497; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 .app { max-width: 1140px; margin: 0 auto; padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
-header { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; align-items: center; min-height: 64px; padding: 8px 12px; background: var(--bg); box-shadow: 0 1px var(--line), 0 0 0 100vmax var(--bg); clip-path: inset(0 -100vmax -1px); }
-.menu { display: grid; gap: 16px; align-content: start; max-width: 1140px; margin: 0 auto; padding: 24px 12px calc(24px + env(safe-area-inset-bottom)); }
+/* Kopfzeile am Handy: oben Navigation, darunter der Zug. Beim Scrollen bleibt nur die Zug-Zeile stehen (top = Höhe der
+   ersten Zeile). Fläche (Schatten) und Linie (border-image) laufen über die ganze Fensterbreite. */
+header { --bar: #241a13; position: sticky; top: -52px; z-index: 3; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 0 12px; background: var(--bar); box-shadow: 0 0 0 100vmax var(--bar); clip-path: inset(0 -100vmax); border-bottom: 1px solid #7a5f33; border-image: linear-gradient(#7a5f33 0 0) 0 0 1 / 0 0 1px / 0 100vmax; }
+.where { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; min-width: 0; height: 52px; padding-top: 8px; }
+.where button { flex: none; }
+.where h1 { min-width: 0; font-size: 1.4rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.turn { display: grid; gap: 3px; min-width: 0; }
+.turn small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.controls { display: flex; gap: 6px; padding: 8px 0; }
+.brand { display: flex; gap: 10px; align-items: center; height: 56px; font: 500 1.5rem/1 var(--display); }
+.brand .icon { width: 34px; color: var(--gold); }
+.home header { position: static; }
+.home { max-width: 1140px; margin: 0 auto; }
+.menu { display: grid; gap: 16px; align-content: start; padding: 24px 12px calc(24px + env(safe-area-inset-bottom)); }
 .menu > *, .tools > *, .adventures > * { min-width: 0; }
 .menu h1 small { font: 400 1.1rem/1 'Alegreya Sans', system-ui, sans-serif; }
 .tools { display: grid; gap: 16px; align-content: start; }
 /* Eigener Scrollbereich, damit "New adventure" auch bei vielen Adventures erreichbar bleibt.
    Der Auslauf unten zeigt am Handy, dass es weitergeht, dort ist der Scrollbalken meist unsichtbar. */
-.menu .adventures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; align-content: start; max-height: 60dvh; margin: -4px -4px -16px; padding: 4px 4px 28px; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a6d38 var(--well); }
+.menu .adventures { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; align-content: start; max-height: 50dvh; margin: -4px -4px -16px; padding: 4px 4px 28px; mask-image: linear-gradient(#000 calc(100% - 28px), transparent); overflow-y: auto; }
+.adventures, aside { scrollbar-width: thin; scrollbar-color: #8a6d38 var(--well); }
 .adventures .panel { position: relative; gap: 0; padding: 0; }
 .adventures .row { padding: 0 14px 14px; }
 /* Die ganze Karte öffnet das Adventure, rechts bleibt Platz für den Button "Manage" */
@@ -70,12 +83,8 @@ header { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; align-it
 .manage[aria-expanded='true'] { background: var(--raised); }
 .tokens { display: flex; gap: 5px; align-items: center; }
 .tokens .token { --size: 32px; border-width: 2px; }
-/* Nicht in der festen Kopfzeile, dort fehlt am Handy der Platz */
-.crumb { display: flex; gap: 12px; align-items: center; padding: 8px 12px 0; min-width: 0; }
-.crumb button { flex: none; background: none; padding: 0 8px 0 0; color: var(--gold); }
-.crumb h1 { flex: 1; min-width: 0; font-size: 1.35rem; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.round { flex: 1; font: 500 1.25rem/1 var(--display); }
-.round strong { font-size: 2.3rem; font-weight: 600; color: var(--gold); vertical-align: -0.12em; }
+.round { font: 500 1.25rem/1 var(--display); white-space: nowrap; }
+.round strong { font-size: 1.7rem; font-weight: 600; line-height: 0.8; color: var(--gold); vertical-align: -0.06em; }
 main, aside { padding: 16px 12px; min-width: 0; }
 .warning { margin: 12px; padding: 10px; border: 1px solid var(--bad); border-radius: 4px; }
 .empty { display: grid; justify-items: center; gap: 12px; padding: 56px 16px; color: var(--muted); text-align: center; }
@@ -192,13 +201,15 @@ nav button { flex: 1; display: grid; justify-items: center; align-content: cente
 nav button[aria-pressed='true'] { background: none; box-shadow: inset 0 3px var(--gold); color: var(--gold); }
 nav .icon { width: 24px; }
 
-/* Handy: immer nur der gewählte Tab */
+/* Immer nur die Werkzeuge des gewählten Reiters */
+[data-tab='add'] .group:not(.add),
+[data-tab='party'] .group:not(.party),
+[data-tab='library'] .group:not(.library) { display: none; }
+
+/* Handy: Kampf oder Werkzeuge, nicht beides */
 @media (max-width: 899px) {
-  .app[data-tab='combat'] aside,
-  .app:not([data-tab='combat']) main,
-  .app[data-tab='add'] .group:not(.add),
-  .app[data-tab='party'] .group:not(.party),
-  .app[data-tab='more'] .group:not(.more) { display: none; }
+  [data-tab='combat'] aside,
+  .app:not([data-tab='combat']) main { display: none; }
 }
 
 /* Schmale Handys: max. HP unter die aktuellen, damit der Name Platz hat */
@@ -218,11 +229,25 @@ nav .icon { width: 24px; }
 @media (min-width: 900px) {
   .menu { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 24px; }
   .menu h1 { grid-column: 1 / -1; }
-  .menu .adventures { max-height: calc(100dvh - 92px); }
-  .app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; align-content: start; padding-bottom: 24px; }
-  .crumb, header, .warning { grid-column: 1 / -1; }
+  .menu .adventures { max-height: calc(100dvh - 164px); }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 390px; align-content: start; padding-bottom: 0; }
+  .notices { grid-column: 1 / -1; }
+  /* eine Zeile: Navigation links, Runde in der Mitte, Zug-Buttons rechts */
+  header { grid-column: 1 / -1; top: 0; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 24px; height: 72px; }
+  .where { grid-column: auto; height: auto; padding: 0; }
+  .where h1 { font-size: 1.6rem; }
+  .turn { justify-items: center; max-width: 260px; }
+  .turn small { max-width: 100%; font-size: 1rem; }
+  .controls { justify-self: end; gap: 8px; }
+  .controls .primary { min-width: 116px; }
+  .brand { height: auto; font-size: 1.7rem; }
   .card { scroll-margin-bottom: 16px; }
-  nav { display: none; }
+  /* Werkzeuge bleiben neben einer langen Kampfliste stehen und scrollen für sich */
+  .side { position: sticky; top: 72px; align-self: start; display: flex; flex-direction: column; height: calc(100dvh - 72px); }
+  aside { flex: 1; min-height: 0; overflow-y: auto; }
+  nav { position: static; gap: 6px; padding: 16px 12px 0; background: none; border: 0; }
+  nav button { grid-auto-flow: column; justify-content: center; align-items: center; gap: 8px; min-height: 48px; border-radius: 4px; background: var(--raised); color: var(--text); font-size: 1rem; }
+  nav button[aria-pressed='true'] { background: #6b4f22; box-shadow: none; color: #ffdf9e; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -16,6 +16,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Stil „Dunkles Grimoire“: Lederbraun, Knochenweiß, Blutrot für Aktionen, Gold für „am Zug“ und „gewählt“. Zierrat sparsam und nur per CSS. Buttons und Felder ohne Outline, sie heben sich über die Füllfarbe ab. Schriften werden mitgeliefert, kein Google-Aufruf.
 - Combatants erkennt man am runden Token: Icon = Kreaturentyp oder Klasse, Ringfarbe und Streifen am linken Kartenrand = Seite, Nummer bei gleichen Monstern. Typ und Seite stehen immer auch als Text da.
 - Kampfliste: Wer dran ist, ist groß und offen, alle anderen sind kompakt und klappen beim Antippen auf. Das Initiative-Feld bleibt immer sichtbar.
+- Kopfzeile im Adventure: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add, Party und Library. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1
 Sync zwischen Geräten, Spieleransicht, Statblocks, Würfeln.

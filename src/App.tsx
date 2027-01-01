@@ -65,9 +65,8 @@ export function App() {
       {warnings}
     </AdventureView>
   ) : (
-    <>
+    <MainMenu data={data} setData={setData} onOpen={open} onCreate={create}>
       {warnings}
-      <MainMenu data={data} setData={setData} onOpen={open} onCreate={create} />
-    </>
+    </MainMenu>
   )
 }
