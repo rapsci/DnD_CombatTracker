@@ -5,8 +5,10 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 ## Entscheidungen
 - Nur der DM benutzt die App. Keine Spieleransicht.
 - Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigene Encounters, beliebig viele Party-Gruppen. Es öffnet sich mit der Übersicht seiner Encounters (In progress, Prepared, Finished), von dort geht es in den Kampf. Eigene Monster und das Backup gelten für alle Adventures und haben eigene Seiten.
-- Hauptleiste (`MainBar`): am PC immer oben, auch über der Kopfzeile des Kampfes. Adventures (mit Aufklappmenü, das auch laufende Kämpfe nennt), Monsters, Backup, dazu die geplanten Bereiche Notes, NPCs und Loot mit „soon“. Am Handy oben nur Name und Lupe, unten die Reiter Adventures, Monsters und More (Backup und Geplantes), kein Hamburger-Menü. Im Adventure und im Kampf hat das Handy stattdessen deren eigene Kopfzeile und Reiter.
-- Suche (Ctrl+K oder Lupe): findet Adventures, Encounters, Charaktere und eigene Monster und springt hin. Mitgelieferte Monster findet sie nicht, für sie gibt es keine Seite.
+- Hauptleiste (`MainBar`): am PC immer oben, auch über der Kopfzeile des Kampfes. Adventures (mit Aufklappmenü, das auch laufende Kämpfe nennt), Monsters, Rules, Backup, dazu die geplanten Bereiche Notes, NPCs und Loot mit „soon“. Am Handy oben nur Name und Lupe, unten die Reiter Adventures, Monsters, Rules und More (Backup und Geplantes), kein Hamburger-Menü. Im Adventure und im Kampf hat das Handy stattdessen deren eigene Kopfzeile und Reiter.
+- Suche (Ctrl+K oder Lupe, im Kampf am Handy „Look up“ unten): findet Adventures, Encounters, Charaktere, eigene Monster und danach alles aus dem SRD (`srd-index.json`, ab zwei Zeichen). Im Adventure und im Kampf öffnet sich Nachgeschlagenes als Dialog, sonst springt sie hin.
+- Rules: DM screen, Rules, Spells, Magic items, Equipment, Hazards. Der DM screen ist nur eine Auswahl aus den SRD-Texten (`screen.ts`), nichts davon selbst formulieren. Am PC offen in Spalten, am Handy zugeklappte Kästen.
+- „Rules“ neben den Conditions einer Kampfkarte erklärt die aktiven. Antippen einer Condition entfernt sie weiterhin.
 - Navigation: „Zurück“ führt immer eine Ebene höher. Sprünge (Leiste, Suche) gehen deshalb über `go` in `App`, das den Browserverlauf ab dem Main Menu neu anlegt.
 - Ist das Backup überfällig (`backupOverdue`, 14 Tage) oder sind Daten unlesbar, zeigt Backup einen Punkt, im Main Menu steht ein Hinweis.
 - Daten liegen lokal pro Gerät (localStorage). Kein Server, kein Login. Übertragen per Export/Import.

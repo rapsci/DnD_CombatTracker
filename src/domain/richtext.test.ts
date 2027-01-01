@@ -29,6 +29,11 @@ describe('parseInline', () => {
     expect(links('_See also_ "Hit Points" and "Breaking Objects."')).toEqual(['rule:Hit Points', 'rule:Breaking Objects'])
   })
 
+  it('follows fixed links to rules', () => {
+    expect(links('[[Attack]] and [[Nothing]]')).toEqual(['rule:Attack'])
+    expect(parseInline('[[Nothing]]')).toEqual([{ kind: 'text', text: 'Nothing' }])
+  })
+
   it('keeps the text complete and never links to itself', () => {
     const text = 'While you have the Prone condition, see "Breaking Objects."'
     expect(parseInline(text).map((part) => part.text).join('')).toBe(text)

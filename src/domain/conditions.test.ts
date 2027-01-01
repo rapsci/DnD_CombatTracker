@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addCombatants, emptyCombat, nextTurn, removeCondition, setCondition, setRoll } from './combat'
-import { conditionName, isBuff, searchConditions } from './conditions'
+import { conditionName, effectRef, isBuff, searchConditions } from './conditions'
 import { BUFF_NAMES, CONDITION_NAMES } from './types'
 
 describe('condition search', () => {
@@ -59,5 +59,16 @@ describe('setting conditions', () => {
       levels.push(c.combatants[0].conditions[0].level)
     }
     expect(levels).toEqual([1, 2, 3, 4, 5, 6, 6])
+  })
+})
+
+describe('rules behind effects', () => {
+  it('finds the condition, the spell or nothing', () => {
+    expect(effectRef('Prone')).toEqual({ kind: 'rule', name: 'Prone' })
+    expect(effectRef('Concentration')).toEqual({ kind: 'rule', name: 'Concentration' })
+    expect(effectRef('Resistance')).toEqual({ kind: 'spell', name: 'Resistance' })
+    expect(effectRef('Enlarged')).toEqual({ kind: 'spell', name: 'Enlarge/Reduce' })
+    expect(effectRef('bane')).toEqual({ kind: 'spell', name: 'Bane' })
+    expect(effectRef('Marked by Bor')).toBeUndefined()
   })
 })

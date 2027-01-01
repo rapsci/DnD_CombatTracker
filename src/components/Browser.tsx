@@ -10,6 +10,8 @@ interface Props<T extends { name: string }> {
   symbol: (item: T) => React.ReactNode
   info: (item: T) => React.ReactNode
   nameOf?: (item: T) => string
+  /** Zwischenüberschrift; die Liste muss danach sortiert sein. Beim Suchen fällt sie weg. */
+  group?: (item: T) => string
   /** Felder zum Eingrenzen, stehen unter der Suche */
   filters?: React.ReactNode
   /** steht statt der Liste, wenn nichts übrig bleibt */
@@ -24,11 +26,14 @@ interface Props<T extends { name: string }> {
 
 /** Liste zum Nachschlagen mit Suche. Am PC steht der Eintrag daneben, am Handy an ihrer Stelle. */
 export function Browser<T extends { name: string }>({
-  title, items, symbol, info, nameOf = (item) => item.name, filters, empty, entry, onSelect, onBack, children,
+  title, items, symbol, info, nameOf = (item) => item.name, group, filters, empty, entry, onSelect, onBack, children,
 }: Props<T>) {
   const wide = useWide()
   const [query, setQuery] = useState('')
-  const shown = query.trim() ? searchByName(items, query) : items
+  const searching = query.trim() !== ''
+  const shown = searching ? searchByName(items, query) : items
+  const headingOf = (i: number) =>
+    group && !searching && (i === 0 || group(shown[i]) !== group(shown[i - 1])) ? group(shown[i]) : undefined
 
   /** Am Handy ersetzt der Eintrag die Liste. Zurück in der Liste steht man wieder dort, wo man war. */
   const position = useRef(0)
@@ -62,8 +67,9 @@ export function Browser<T extends { name: string }>({
         </div>
         {shown.length > 0 ? (
           <ul className="results">
-            {shown.map((item) => (
+            {shown.map((item, i) => (
               <li key={item.name}>
+                {headingOf(i) && <h3>{headingOf(i)}</h3>}
                 <button aria-current={item.name === entry || undefined} onClick={() => select(item.name)}>
                   {symbol(item)}
                   <span className="entry">

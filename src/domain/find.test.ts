@@ -15,7 +15,7 @@ const data: AppData = { adventures: [adventure], monsters: [{ name: 'Mire Hag', 
 
 describe('findAnything', () => {
   it('finds adventures, encounters, characters and own monsters', () => {
-    expect(findAnything(data, 'mir').map((h) => [h.kind, h.name])).toEqual([
+    expect(findAnything(data, 'mir').filter((h) => h.kind !== 'entry').map((h) => [h.kind, h.name])).toEqual([
       ['character', 'Mira'], ['monster', 'Mire Hag'], ['encounter', 'Mirror Hall'], ['encounter', 'Old Mire'],
       ['adventure', 'The Mire'],
     ])
@@ -30,9 +30,27 @@ describe('findAnything', () => {
     expect(place('mire hag')).toEqual({ page: 'monsters', entry: 'Mire Hag' })
   })
 
-  it('finds nothing without a query and no bundled monsters', () => {
+  it('finds nothing without a query', () => {
     expect(findAnything(data, ' ')).toEqual([])
-    expect(findAnything(data, 'aboleth')).toEqual([])
+  })
+
+  it('finds everything in the SRD, after the own things', () => {
+    const entries = (query: string) => findAnything(data, query).flatMap((h) => (h.kind === 'entry' ? [[h.entry.kind, h.name]] : []))
+    expect(entries('aboleth')).toEqual([['monster', 'Aboleth']])
+    expect(entries('fireball')[0]).toEqual(['spell', 'Fireball'])
+    expect(entries('bag of holding')).toEqual([['item', 'Bag of Holding']])
+    expect(entries('backpack')).toEqual([['gear', 'Backpack']])
+    expect(entries('opportunity')).toEqual([['rule', 'Opportunity Attacks']])
+    const kinds = findAnything(data, 'mir').map((h) => h.kind)
+    expect(kinds.indexOf('entry')).toBe(kinds.length - kinds.filter((k) => k === 'entry').length)
+  })
+
+  it('searches the SRD from two characters on and hides monsters the DM has an own version of', () => {
+    expect(findAnything(data, 'z')).toEqual([])
+    const ogre = { name: 'Ogre', hp: 80, ac: 12, init: 0 }
+    const names = (own: typeof data.monsters) =>
+      findAnything({ ...data, monsters: own }, 'ogre').filter((h) => h.name === 'Ogre').map((h) => h.kind)
+    expect([names([]), names([ogre])]).toEqual([['entry'], ['monster']])
   })
 
   it('has a key of its own for every hit, even in a copied adventure', () => {

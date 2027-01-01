@@ -60,6 +60,10 @@ const clean = (source) =>
     .replaceAll('\\*', '*')
     // Trennstrich vom Zeilenende im PDF
     .replaceAll('Long-strider', 'Longstrider')
+    // Satzfehler im PDF: Die Schritte der D20 Tests zählen dort hinter "Rhythm of Play" weiter
+    .replace('**4: Roll 1d20.**', '**1: Roll 1d20.**')
+    .replace('**5: Add Modifiers.**', '**2: Add Modifiers.**')
+    .replace('**6: Compare the Total', '**3: Compare the Total')
     .replace(/[ \t]+$/gm, '')
 
 /**

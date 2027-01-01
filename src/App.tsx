@@ -8,12 +8,14 @@ import { MainBar } from './components/MainBar'
 import { MainMenu } from './components/MainMenu'
 import { MonstersPage } from './components/MonstersPage'
 import { BackupPage } from './components/Pages'
+import { RulesPage } from './components/RulesPage'
 import { SearchDialog } from './components/SearchDialog'
 import { useAppUpdate } from './components/useAppUpdate'
 import { useShortcuts } from './components/useShortcuts'
 import { useWide } from './components/useWide'
 import { addAdventure, newAdventure, updateAdventure } from './domain/adventures'
 import { openEncounter } from './domain/encounters'
+import type { Hit } from './domain/find'
 import { depthOf, pathTo, type Place } from './domain/places'
 import type { Ref } from './domain/srd'
 import type { Adventure, AppData } from './domain/types'
@@ -116,7 +118,7 @@ export function App() {
   useLayoutEffect(() => {
     // Klammern nötig: neue Browser geben hier ein Promise zurück, React hielte es für die Aufräumfunktion
     window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [place?.page, place?.adventure, place?.encounter])
+  }, [place?.page, place?.section, place?.adventure, place?.encounter])
 
   const open = (next: NonNullable<Place>) => {
     // Bittet den Browser, die Daten bei Platzmangel nicht von sich aus zu löschen
@@ -136,6 +138,9 @@ export function App() {
     show(next)
   }
   const back = () => window.history.back()
+
+  /** Im Adventure und im Kampf öffnet sich Nachgeschlagenes darüber, damit man seine Stelle nicht verliert. */
+  const pick = (hit: Hit) => ('entry' in hit && place?.adventure ? setLookup(hit.entry) : go(hit.place))
 
   const create = (name: string) => {
     const adventure = newAdventure(name)
@@ -166,7 +171,7 @@ export function App() {
       {(wide || !adventure) && (
         <MainBar place={place} adventures={data.adventures} attention={attention} onGo={go} onSearch={search} />
       )}
-      {searching && <SearchDialog data={data} onGo={go} onClose={() => setSearching(false)} />}
+      {searching && <SearchDialog data={data} onPick={pick} onClose={() => setSearching(false)} />}
       {lookup && (
         <EntryDialog
           key={`${lookup.kind}/${lookup.name}`}
@@ -183,6 +188,7 @@ export function App() {
           data={data}
           setData={setData}
           onEnd={() => setEnded(encounter.id)}
+          onSearch={search}
           onClose={back}
         >
           {warnings}
@@ -202,6 +208,17 @@ export function App() {
         </AdventureOverview>
       ) : place?.page === 'monsters' ? (
         <MonstersPage data={data} setData={setData} entry={place.entry} onSelect={select} onBack={back}>{warnings}</MonstersPage>
+      ) : place?.page === 'rules' ? (
+        <RulesPage
+          section={place.section}
+          onSection={(section) => go({ page: 'rules', section })}
+          ownMonsters={data.monsters}
+          entry={place.entry}
+          onSelect={select}
+          onBack={back}
+        >
+          {warnings}
+        </RulesPage>
       ) : place?.page === 'backup' ? (
         <BackupPage data={data} setData={setData} onBackup={onBackup}>{warnings}</BackupPage>
       ) : (

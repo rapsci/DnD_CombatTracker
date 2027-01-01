@@ -1,25 +1,36 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { findAnything, type Hit } from '../domain/find'
-import type { Place } from '../domain/places'
 import type { AppData } from '../domain/types'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 import { Token } from './Token'
 
 interface Props {
   data: AppData
-  onGo: (place: Place) => void
+  onPick: (hit: Hit) => void
   onClose: () => void
 }
 
 const KINDS = { adventure: 'Adventure', encounter: 'Encounter', character: 'Character', monster: 'My monster' }
+const ENTRIES = { monster: 'Monster', spell: 'Spell', item: 'Magic item', gear: 'Equipment', rule: 'Rule' }
+const ICONS: Record<keyof typeof ENTRIES, IconName> = { monster: 'monster', spell: 'spell', item: 'item', gear: 'gear', rule: 'rules' }
+
+const describe = (hit: Hit) =>
+  hit.kind === 'entry' ? `${ENTRIES[hit.entry.kind]} · ${hit.info}`
+  : 'adventure' in hit ? `${KINDS[hit.kind]} · ${hit.adventure}`
+  : KINDS[hit.kind]
 
 const symbol = (hit: Hit) =>
   hit.kind === 'character' ? <Token c={hit.member} />
   : hit.kind === 'monster' ? <Token c={{ ...hit.monster, kind: 'monster' }} />
-  : <span className="symbol"><Icon name={hit.kind === 'adventure' ? 'book' : 'fighter'} /></span>
+  : hit.kind === 'entry' && hit.entry.kind === 'monster' ? <Token c={{ name: hit.entry.name, kind: 'monster' }} />
+  : (
+    <span className="symbol">
+      <Icon name={hit.kind === 'entry' ? ICONS[hit.entry.kind] : hit.kind === 'adventure' ? 'book' : 'fighter'} />
+    </span>
+  )
 
-/** Springt zu allem, was der DM angelegt hat. Am Handy füllt sie den Schirm. */
-export function SearchDialog({ data, onGo, onClose }: Props) {
+/** Findet alles, was der DM angelegt hat, und alles aus dem SRD. Am Handy füllt sie den Schirm. */
+export function SearchDialog({ data, onPick, onClose }: Props) {
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -34,7 +45,7 @@ export function SearchDialog({ data, onGo, onClose }: Props) {
 
   const pick = (hit: Hit) => {
     dialog.current?.close()
-    onGo(hit.place)
+    onPick(hit)
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -90,7 +101,7 @@ export function SearchDialog({ data, onGo, onClose }: Props) {
                 {symbol(hit)}
                 <span className="entry">
                   <strong>{hit.name}</strong>
-                  <small>{KINDS[hit.kind]}{'adventure' in hit && ` · ${hit.adventure}`}</small>
+                  <small>{describe(hit)}</small>
                 </span>
               </li>
             ))}
@@ -98,8 +109,8 @@ export function SearchDialog({ data, onGo, onClose }: Props) {
         ) : (
           <p className="hint" role="status">
             {query.trim()
-              ? 'Nothing found. The bundled SRD monsters are in the search under "Add" in an encounter.'
-              : 'Finds your adventures, encounters, characters and monsters.'}
+              ? 'Nothing found.'
+              : 'Finds your adventures, encounters and characters, and all monsters, rules, spells and items.'}
           </p>
         )}
       </div>

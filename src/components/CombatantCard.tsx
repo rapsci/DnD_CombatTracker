@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { crOf } from '../domain/challenge'
 import * as combat from '../domain/combat'
-import { isBuff } from '../domain/conditions'
+import { effectRef, isBuff } from '../domain/conditions'
 import { creatureTypeOf, describe, healthState, roleOf, titleCase } from '../domain/identity'
 import {
   CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type Combat, type Combatant, type Condition, type CreatureType,
 } from '../domain/types'
 import { ChallengeFields, readXp } from './ChallengeFields'
 import { ConditionPicker } from './ConditionPicker'
+import { ConditionRules } from './ConditionRules'
 import { NotesPanel } from './NotesPanel'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
@@ -39,7 +40,7 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const [panel, setPanel] = useState<'conditions' | 'edit' | 'notes' | null>(null)
+  const [panel, setPanel] = useState<'conditions' | 'rules' | 'edit' | 'notes' | null>(null)
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLLIElement>(null)
   const initiative = useRef<HTMLInputElement>(null)
@@ -181,8 +182,19 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
                   {k.rounds === undefined ? (k.heldBy ? '' : ' ∞') : ` (${k.rounds} rd${turnOf(k, state)})`}{holderOf(k, state)} ✕
                 </button>
               ))}
+              {c.conditions.some((k) => effectRef(k.name)) && (
+                <button
+                  className="chip rules"
+                  title="What these conditions do"
+                  aria-expanded={panel === 'rules'}
+                  onClick={() => setPanel(panel === 'rules' ? null : 'rules')}
+                >
+                  {panel === 'rules' ? 'Hide rules' : 'Rules'}
+                </button>
+              )}
             </div>
           )}
+          {panel === 'rules' && <ConditionRules names={c.conditions.map((k) => k.name)} />}
 
           {dying && (
             <div className="saves">

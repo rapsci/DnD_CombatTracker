@@ -2,7 +2,7 @@ import { refOf, type Ref } from './srd'
 
 /**
  * Die Texte des SRD in einfachem Markdown: **fett**, _kursiv_, "### Überschrift", Listen mit "- " oder "1. ", Tabellen
- * mit "|". Ein Umbruch bleibt eine neue Zeile, eine Leerzeile trennt Absätze.
+ * mit "|". Dazu [[Name]] als fester Verweis auf eine Regel, den setzt nur die App selbst. Ein Umbruch bleibt eine neue Zeile, eine Leerzeile trennt Absätze.
  */
 export type Inline =
   | { kind: 'text' | 'strong' | 'em'; text: string }
@@ -22,7 +22,7 @@ const CONDITIONS =
 /** Nach "See also" stehen Regeln in Anführungszeichen, Punkt oder Komma manchmal mit darin */
 const QUOTED = /"([^"]+?)[.,]?"/
 const PLAIN = new RegExp(`${CONDITIONS.source}|${QUOTED.source}`, 'g')
-const MARKED = /\*\*(.+?)\*\*|(?<![A-Za-z0-9])_(.+?)_(?![A-Za-z0-9])/g
+const MARKED = /\*\*(.+?)\*\*|(?<![A-Za-z0-9])_(.+?)_(?![A-Za-z0-9])|\[\[(.+?)\]\]/g
 
 /** self = Name des Eintrags, auf sich selbst verweist er nicht */
 export function parseInline(text: string, self = ''): Inline[] {
@@ -61,6 +61,12 @@ export function parseInline(text: string, self = ''): Inline[] {
   for (const m of text.matchAll(MARKED)) {
     plain(text.slice(at, m.index))
     at = m.index + m[0].length
+    if (m[3]) {
+      const ref = refOf(m[3], 'rule')
+      if (ref) link(m[3], ref)
+      else add('text', m[3])
+      continue
+    }
     const monster = m[1] && refOf(m[1], 'monster')
     // **_Name._** leitet in Karten und Items einen Absatz ein
     const lead = m[1] && /^_(.+)_$/.exec(m[1])

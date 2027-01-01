@@ -17,6 +17,7 @@ interface Section {
 const SECTIONS: Section[] = [
   { name: 'Adventures', icon: 'book' },
   { name: 'Monsters', icon: 'monster', page: 'monsters' },
+  { name: 'Rules', icon: 'rules', page: 'rules' },
   { name: 'Backup', icon: 'backup', page: 'backup', tab: 'More' },
 ]
 
