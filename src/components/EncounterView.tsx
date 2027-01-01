@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { updateAdventure } from '../domain/adventures'
+import { rewardOf } from '../domain/challenge'
 import {
-  addCombatants, baseName, emptyCombat, missingInitiative, nextTurn, previousTurn, standing, takesTurns, upNext,
+  addCombatants, baseName, emptyCombat, enemiesDown, missingInitiative, nextTurn, previousTurn, standing, takesTurns, upNext,
 } from '../domain/combat'
 import { endEncounter } from '../domain/encounters'
 import { applyCombat, describeChange, redo, undo } from '../domain/history'
@@ -13,6 +14,7 @@ import { CombatantCard, initiativeId } from './CombatantCard'
 import { Icon } from './Icon'
 import { PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
+import { xpText } from './text'
 import { Token } from './Token'
 import { useShortcuts } from './useShortcuts'
 import { useWakeLock } from './useWakeLock'
@@ -82,6 +84,13 @@ export function EncounterView({ adventure, encounter, data, setData, onClose, ch
   const last = history.at(-1)
   const undone = encounter.redo?.at(-1)
 
+  /** Nach "Keep going" ist Ruhe, bis wieder ein Gegner steht */
+  const won = enemiesDown(combat)
+  const [keepGoing, setKeepGoing] = useState(false)
+  useEffect(() => {
+    if (!won) setKeepGoing(false)
+  }, [won])
+
   const startOrNext = () => {
     if (!missing.length) return change(nextTurn)
     // Statt zu starten zum ersten fehlenden Wurf springen; am Handy ist die Liste evtl. gerade ausgeblendet
@@ -147,11 +156,19 @@ export function EncounterView({ adventure, encounter, data, setData, onClose, ch
 
       <div className="notices">{children}</div>
 
-      <div className="undone" role="status">
-        {notice > 0 && undone && (
+      <div className="toast" role="status">
+        {notice > 0 && undone ? (
           <>
             <span>Undone: <strong>{describeChange(combat, undone)}</strong></span>
             <button title="Ctrl+Y" onClick={() => step(redo)}>Redo</button>
+          </>
+        ) : won && !keepGoing && (
+          <>
+            <span><strong>All enemies are down</strong> <small>{xpText(rewardOf(combat))}</small></span>
+            <div className="row">
+              <button onClick={() => setKeepGoing(true)}>Keep going</button>
+              <button className="primary" onClick={end}>End combat</button>
+            </div>
           </>
         )}
       </div>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newAdventure } from './adventures'
 import {
-  addCombatants, addCounter, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat,
+  addCombatants, addCounter, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat, enemiesDown,
   expiryRound, heal, keepConcentration, missingInitiative, move, nextTurn, previousTurn, removeCombatant, removeCondition, removeCounter,
   sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, standing, toTemplate,
   upNext,
@@ -415,6 +415,18 @@ describe('overview', () => {
     const on = (s: Combat, side: 'ally' | 'enemy') => standing(s, side).map((x) => x.name)
     expect([on(dying, 'enemy'), on(dying, 'ally')]).toEqual([['A', 'C'], ['Hero', 'Dog']])
     expect(on(damage(dying, byName(c, 'Hero').id, 99), 'ally')).toEqual(['Dog'])
+  })
+
+  it('notices when no enemy is left standing in a running combat', () => {
+    const start = addCombatants(three(), { ...template('Dog'), side: 'ally' })
+    const kill = (c: Combat, ...list: string[]) => list.reduce((acc, n) => damage(acc, byName(acc, n).id, 99), c)
+    const running = nextTurn(setRoll(start, byName(start, 'Dog').id, 1))
+    expect([enemiesDown(kill(start, 'A', 'B', 'C')), enemiesDown(kill(running, 'A', 'B'))]).toEqual([false, false])
+    const won = kill(running, 'A', 'B', 'C')
+    expect(enemiesDown(won)).toBe(true)
+    expect(enemiesDown(addCombatants(won, template('Wolf')))).toBe(false)
+    expect(enemiesDown(heal(won, byName(won, 'A').id, 1))).toBe(false)
+    expect(enemiesDown(['A', 'B', 'C'].reduce((c, n) => removeCombatant(c, byName(c, n).id), won))).toBe(false)
   })
 })
 

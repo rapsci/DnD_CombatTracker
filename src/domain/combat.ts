@@ -257,6 +257,10 @@ export function upNext(combat: Combat): string | null {
 export const standing = (combat: Combat, side: Side): Combatant[] =>
   combat.combatants.filter((c) => sideOf(c) === side && takesTurns(c))
 
+/** Der Kampf läuft und kein Gegner steht mehr. Ohne Gegner in der Liste gibt es nichts zu besiegen. */
+export const enemiesDown = (combat: Combat): boolean =>
+  combat.round > 0 && combat.combatants.some((c) => sideOf(c) === 'enemy') && !standing(combat, 'enemy').length
+
 /** Nur zum Zurückblättern; abgelaufene Conditions stellt Undo wieder her. */
 export function previousTurn(combat: Combat): Combat {
   const list = combat.combatants
