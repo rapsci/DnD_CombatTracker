@@ -97,8 +97,8 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .backdrop { position: fixed; inset: 50dvh 0 0; z-index: -1; display: flex; justify-content: space-between; align-items: end; padding: 0 2vw 16px; overflow: hidden; pointer-events: none; color: #5d4532; opacity: 0.3; mask-image: linear-gradient(transparent, #000 45%); }
 .backdrop .icon { flex: none; width: min(17vw, 38dvh); }
 .backdrop .icon:nth-child(even) { width: min(13vw, 28dvh); margin-bottom: 12dvh; }
-/* Der Drache ist links und unten gerade abgeschnitten, deshalb bündig in die Ecke */
-.backdrop .icon:first-child { margin: 0 0 -16px -2vw; }
+/* Der Drache ist links und unten gerade abgeschnitten, deshalb bündig in die Ecke (translate gleicht den Leerraum im Icon aus) */
+.backdrop .icon:first-child { margin: 0 0 -16px -2vw; translate: -4.5% 4.5%; }
 
 /* Token wie auf der Battlemap: Ring = Seite, Füllung = Kreaturentyp */
 .player { --side: var(--player); --side-text: var(--player); }
