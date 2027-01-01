@@ -141,6 +141,8 @@ export const withFightState = (m: PartyMember, c: Combatant): PartyMember =>
 export const downState = (m: PartyMember): DeathState | 'down' | null =>
   m.hp !== 0 ? null : m.deathSaves ? deathState({ kind: 'pc', hp: 0, deathSaves: m.deathSaves }) : 'down'
 
+export const isDead = (m: PartyMember): boolean => downState(m) === 'dead'
+
 /** Überträgt HP, Temp HP, Exhaustion und Death Saves aus dem Kampf zu den Charakteren. */
 export function syncParty(adventure: Adventure, combat: Combat): Adventure {
   const fighting = new Map(combat.combatants.map((c) => [c.memberId, c]))
@@ -167,15 +169,15 @@ export function fillDeathSaves(adventure: Adventure): Adventure {
   return { ...adventure, parties: adventure.parties.map((g) => ({ ...g, members: g.members.map(fill) })) }
 }
 
-/** Volle HP, keine Temp HP, eine Stufe Exhaustion weniger. */
+/** Volle HP, keine Temp HP, eine Stufe Exhaustion weniger. Tote bleiben, wie sie sind. */
 export const longRest = (adventure: Adventure, groupId: string): Adventure =>
   updateGroup(adventure, groupId, (g) => ({
     ...g,
-    members: g.members.map((m) => withState(m, m.maxHp, 0, (m.exhaustion ?? 0) - 1)),
+    members: g.members.map((m) => (isDead(m) ? m : withState(m, m.maxHp, 0, (m.exhaustion ?? 0) - 1))),
   }))
 
 /** Ob ein Long rest bei diesem Charakter etwas ändert */
-export const needsRest = (m: PartyMember): boolean => m.hp !== undefined || !!m.tempHp || !!m.exhaustion
+export const needsRest = (m: PartyMember): boolean => !isDead(m) && (m.hp !== undefined || !!m.tempHp || !!m.exhaustion)
 
 export const deleteMember = (adventure: Adventure, groupId: string, memberId: string): Adventure =>
   updateGroup(adventure, groupId, (g) => ({ ...g, members: g.members.filter((p) => p.id !== memberId) }))

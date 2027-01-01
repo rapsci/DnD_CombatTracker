@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addAdventure, addGroup, addXp, deleteAdventure, deleteGroup, deleteMember, downState, longRest, newAdventure,
+  addAdventure, addGroup, addXp, deleteAdventure, deleteGroup, deleteMember, downState, longRest, needsRest, newAdventure,
   mergeData, newGroup, renameGroup, saveMember, updateAdventure,
 } from './adventures'
 import {
@@ -178,7 +178,11 @@ describe('HP between combats', () => {
     expect(deathState(addMember(emptyCombat, party(dead).members[0]).combatants[0])).toBe('dead')
 
     expect(state(fight(stable, (c) => heal(c, id, 1)))).toBe(null)
-    expect(longRest(dead, party(dead).id).parties).toEqual(start.parties)
+    const rested = (a: typeof start) => longRest(a, party(a).id)
+    expect([rested(dying).parties, rested(stable).parties]).toEqual([start.parties, start.parties])
+    const tired = fight(dead, (c) => damage(setCondition(c, id, 'Exhaustion'), combatOf(dead).combatants.find((c) => c.name === 'Borin')!.id, 5))
+    expect(rested(tired).parties[0].members).toEqual([party(tired).members[0], party(start).members[1]])
+    expect([needsRest(party(tired).members[0]), needsRest(party(tired).members[1])]).toEqual([false, true])
     const edited = (hp: number) => saveMember(dead, party(dead).id, { ...aria, hp })
     expect([state(edited(0)), state(edited(5)), party(edited(5)).members[0].deathSaves]).toEqual(['dead', null, undefined])
     expect(state(saveMember(start, party(start).id, { ...aria, hp: 0 }))).toBe('dying')

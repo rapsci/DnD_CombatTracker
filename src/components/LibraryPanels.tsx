@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  addGroup, addXp, deleteGroup, deleteMember, downState, longRest, needsRest, newGroup, renameGroup, saveMember,
+  addGroup, addXp, deleteGroup, deleteMember, downState, isDead, longRest, needsRest, newGroup, renameGroup, saveMember,
 } from '../domain/adventures'
 import { crOf } from '../domain/challenge'
 import { addMember, isInCombat } from '../domain/combat'
@@ -225,7 +225,7 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
           <ul className="list">
             {group.members.map((p) => (
               <li key={p.id}>
-                <Token c={p} down={p.hp === 0} dead={downState(p) === 'dead'} />
+                <Token c={p} down={p.hp === 0} dead={isDead(p)} />
                 <span className="entry">
                   <strong>{p.name}</strong>
                   <small>
@@ -274,7 +274,7 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
             <button
               disabled={!group.members.every(missing) || !group.members.some(needsRest)}
               onClick={() =>
-                confirm(`Long rest: restore all HP of "${group.name}" and lower exhaustion by 1?`) &&
+                confirm(`Long rest: restore all HP of "${group.name}" and lower exhaustion by 1?${group.members.some(isDead) ? ' The dead stay dead.' : ''}`) &&
                 setAdventure((a) => longRest(a, group.id))
               }
             >
