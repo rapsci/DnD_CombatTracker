@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster } from '../domain/monsters'
+import { useRef, useState } from 'react'
+import { hasMonster, mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster } from '../domain/monsters'
 import { CLASS_NAMES, CREATURE_TYPES, type ClassName, type CreatureType, type Kind, type Side, type Template } from '../domain/types'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
@@ -25,8 +25,12 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
   const [open, setOpen] = useState(false)
   const [cursor, setCursor] = useState(0)
   const [message, setMessage] = useState('')
+  /** Wie oft das gewählte Monster schon hinzugefügt wurde, damit jeder weitere Klick sichtbar ist */
+  const [added, setAdded] = useState(0)
+  const nameInput = useRef<HTMLInputElement>(null)
 
-  const hits = open && kind === 'monster' ? searchMonsters(mergeMonsters(SRD_MONSTERS, ownMonsters), name) : []
+  const monsters = mergeMonsters(SRD_MONSTERS, ownMonsters)
+  const hits = open && kind === 'monster' ? searchMonsters(monsters, name) : []
 
   const pick = (m: Monster) => {
     setName(m.name)
@@ -34,6 +38,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     setAc(String(m.ac))
     setBonus(String(m.init))
     setType(m.type ?? '')
+    setAdded(0)
     setOpen(false)
   }
 
@@ -45,6 +50,14 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     setType('')
     setClassName('')
     setCount('1')
+    setMessage('')
+    setAdded(0)
+  }
+
+  const untouched = !(name || hp || ac || bonus || type) && count === '1' && side === 'enemy'
+  const reset = () => {
+    clear()
+    setSide('enemy')
   }
 
   // Werte eines Monsters sollen nicht versehentlich bei einem Spieler landen und umgekehrt
@@ -52,20 +65,21 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     if (next === kind) return
     setKind(next)
     clear()
-    setMessage('')
+  }
+
+  const entered: Monster = {
+    name: name.trim(),
+    hp: Math.trunc(Number(hp)) || 0,
+    ac: Math.trunc(Number(ac)) || 0,
+    init: Math.trunc(Number(bonus)) || 0,
+    ...(kind === 'monster' && type ? { type } : {}),
   }
 
   /** null, wenn Pflichtangaben fehlen */
   const readForm = (): Monster | null => {
-    const maxHp = Math.trunc(Number(hp))
-    if (!name.trim() || !(maxHp > 0)) {
-      setMessage('Name and HP are required.')
-      return null
-    }
-    return {
-      name: name.trim(), hp: maxHp, ac: Math.trunc(Number(ac)) || 0, init: Math.trunc(Number(bonus)) || 0,
-      ...(kind === 'monster' && type ? { type } : {}),
-    }
+    if (entered.name && entered.hp > 0) return entered
+    setMessage('Name and HP are required.')
+    return null
   }
 
   // Formular bleibt gefüllt, damit man das Monster direkt hinzufügen kann
@@ -90,8 +104,14 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
       },
       n,
     )
-    setMessage(`Added ${n > 1 ? `${n} × ` : ''}${m.name}.`)
-    clear()
+    const total = added + n
+    if (kind === 'pc') clear()
+    setMessage(`Added ${n > 1 ? `${n} × ` : ''}${m.name}${added ? ` (${total} so far)` : ''}.`)
+    if (kind === 'pc') return
+    // Das Monster bleibt gewählt, damit man gleich weitere hinzufügen kann
+    setCount('1')
+    setAdded(total)
+    if (document.activeElement === nameInput.current) nameInput.current?.select()
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -119,6 +139,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
         <label className="field combobox">
           <span>Name</span>
           <input
+            ref={nameInput}
             value={name}
             placeholder={kind === 'monster' ? 'Type to search' : 'Character name'}
             autoComplete="off"
@@ -130,7 +151,10 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
               setOpen(true)
               setCursor(0)
               setMessage('')
+              setAdded(0)
             }}
+            // Lostippen ersetzt das zuletzt gewählte Monster
+            onFocus={(e) => e.target.select()}
             onBlur={() => setOpen(false)}
             onKeyDown={onKeyDown}
           />
@@ -169,8 +193,13 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
         </div>
         <div className="row">
           <button type="submit" className="primary">Add to combat</button>
-          {kind === 'monster' && <button type="button" onClick={saveOwn}>Save monster</button>}
         </div>
+        {kind === 'monster' && (
+          <div className="row">
+            <button type="button" disabled={hasMonster(monsters, entered)} onClick={saveOwn}>Save monster</button>
+            <button type="button" disabled={untouched} onClick={reset}>Clear</button>
+          </div>
+        )}
         {message && <small role="status">{message}</small>}
       </form>
     </section>

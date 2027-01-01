@@ -26,6 +26,10 @@ export function mergeMonsters(base: Monster[], own: Monster[]): Monster[] {
   return [...own, ...base.filter((m) => !own.some((o) => sameName(o, m)))]
 }
 
+/** true, wenn es das Monster mit genau diesen Werten schon gibt und Speichern nichts ändern würde */
+export const hasMonster = (monsters: Monster[], m: Monster): boolean =>
+  monsters.some((o) => o.name === m.name && o.hp === m.hp && o.ac === m.ac && o.init === m.init && o.type === m.type)
+
 /** Sucht erst ab zwei Zeichen, weil die Liste lang ist. */
 export function searchMonsters(monsters: Monster[], query: string, limit = 8): Monster[] {
   return query.trim().length < 2 ? [] : searchByName(monsters, query).slice(0, limit)

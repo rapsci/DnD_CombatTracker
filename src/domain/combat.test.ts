@@ -5,7 +5,7 @@ import {
   setCondition, setRoll, setTempHp, sideOf,
 } from './combat'
 import { applyCombat, undo } from './history'
-import { mergeMonsters, saveMonster, searchMonsters } from './monsters'
+import { hasMonster, mergeMonsters, saveMonster, searchMonsters } from './monsters'
 import type { Combat, Kind } from './types'
 
 const template = (name: string, kind: Kind = 'monster') => ({ name, kind, maxHp: 10, ac: 12, initiativeBonus: 1 })
@@ -167,5 +167,18 @@ describe('monster search', () => {
     const ownApe = { ...ape, hp: 50 }
     const apex = { name: 'Apex Horror', hp: 90, ac: 17, init: 4 }
     expect(searchMonsters(mergeMonsters([ape], [ownApe, apex]), 'ape')).toEqual([ownApe, apex])
+  })
+
+  it('recognizes a monster only when every value is the same', () => {
+    const ape = { name: 'Ape', hp: 19, ac: 12, init: 2, type: 'beast' as const }
+    expect(hasMonster([ape], { ...ape })).toBe(true)
+    for (const change of [{ name: 'Ape Chief' }, { hp: 20 }, { ac: 13 }, { init: 3 }, { type: undefined }]) {
+      expect(hasMonster([ape], { ...ape, ...change })).toBe(false)
+    }
+  })
+
+  it('lets the bundled values be saved again over a changed own monster', () => {
+    const ape = { name: 'Ape', hp: 19, ac: 12, init: 2 }
+    expect(hasMonster(mergeMonsters([ape], [{ ...ape, hp: 50 }]), ape)).toBe(false)
   })
 })
