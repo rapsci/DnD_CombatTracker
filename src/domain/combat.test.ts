@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newAdventure } from './adventures'
 import {
   addCombatants, addCounter, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat,
-  expiryRound, heal, keepConcentration, move, nextTurn, previousTurn, removeCombatant, removeCondition, removeCounter,
+  expiryRound, heal, keepConcentration, missingInitiative, move, nextTurn, previousTurn, removeCombatant, removeCondition, removeCounter,
   sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, toTemplate,
 } from './combat'
 import { applyCombat, undo } from './history'
@@ -130,6 +130,16 @@ describe('turns', () => {
     expect([c.round, active(c)]).toEqual([1, 'C'])
   })
 
+  it('starts only when everyone has an initiative, later additions do not block', () => {
+    let c = addCombatants(three(), template('D'))
+    const id = byName(c, 'D').id
+    expect(missingInitiative(c).map((x) => x.name)).toEqual(['D'])
+    expect(nextTurn(c)).toBe(c)
+    c = nextTurn(setRoll(c, id, 1))
+    expect([c.round, active(c)]).toEqual([1, 'A'])
+    expect(active(nextTurn(addCombatants(c, template('E'))))).toBe('B')
+  })
+
   it('does not go back before the first turn', () => {
     const c = nextTurn(three())
     expect(previousTurn(c)).toBe(c)
@@ -137,6 +147,7 @@ describe('turns', () => {
 
   it('skips defeated monsters but not player characters', () => {
     let c = addCombatants(three(), template('Hero', 'pc'))
+    c = setRoll(c, byName(c, 'Hero').id, 1)
     c = damage(damage(c, byName(c, 'B').id, 99), byName(c, 'Hero').id, 10)
     c = nextTurn(nextTurn(c))
     expect(active(c)).toBe('C')

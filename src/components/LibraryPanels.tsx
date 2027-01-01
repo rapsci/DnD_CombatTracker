@@ -181,7 +181,7 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
             </button>
           </div>
           <small className="hint">
-            HP carry over from combat. {group.members.every(missing) ? '' : 'Clear the combat to take a long rest.'}
+            HP carry over from combat. {group.members.every(missing) ? '' : 'Long rest is available after the combat.'}
           </small>
         </>
       )}

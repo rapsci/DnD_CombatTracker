@@ -194,9 +194,14 @@ export function expiryRound(combat: Combat, ownerId: string, at: Moment, rounds:
   return combat.round + rounds - (stillThisRound ? 1 : 0)
 }
 
+/** Wer noch keine Initiative hat. Vor dem Start muss die Liste leer sein, Verstärkung darf später nachtragen. */
+export const missingInitiative = (combat: Combat): Combatant[] =>
+  combat.combatants.filter((c) => c.initiative === null)
+
 export function nextTurn(combat: Combat): Combat {
   const list = combat.combatants
   if (!list.some(takesTurns)) return combat
+  if (combat.round === 0 && missingInitiative(combat).length) return combat
   if (combat.round === 0) return { ...combat, round: 1, activeId: list.find(takesTurns)!.id }
 
   let i = list.findIndex((c) => c.id === combat.activeId)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addCombatants, emptyCombat, nextTurn, removeCondition, setCondition } from './combat'
+import { addCombatants, emptyCombat, nextTurn, removeCondition, setCondition, setRoll } from './combat'
 import { conditionName, isBuff, searchConditions } from './conditions'
 import { BUFF_NAMES, CONDITION_NAMES } from './types'
 
@@ -34,8 +34,9 @@ describe('condition names', () => {
 })
 
 describe('setting conditions', () => {
-  const start = addCombatants(emptyCombat, { name: 'A', kind: 'pc', maxHp: 10, ac: 12, initiativeBonus: 1 })
-  const id = start.combatants[0].id
+  const added = addCombatants(emptyCombat, { name: 'A', kind: 'pc', maxHp: 10, ac: 12, initiativeBonus: 1 })
+  const id = added.combatants[0].id
+  const start = setRoll(added, id, 10)
 
   it('counts own texts down and removes them', () => {
     let c = setCondition(nextTurn(start), id, 'On fire', { rounds: 2 })

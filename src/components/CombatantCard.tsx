@@ -23,6 +23,8 @@ interface Props {
   target?: { share: Share | null; onPick: (share: Share | null) => void }
 }
 
+export const initiativeId = (id: string) => `initiative-${id}`
+
 export function CombatantCard({ c, state, change, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
@@ -75,6 +77,7 @@ export function CombatantCard({ c, state, change, target }: Props) {
         <div className="init">
           <input
             ref={initiative}
+            id={initiativeId(c.id)}
             className="initiative"
             type="number"
             aria-label={`Initiative roll of ${c.name}`}

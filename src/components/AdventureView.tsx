@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { flushSync } from 'react-dom'
 import { updateAdventure } from '../domain/adventures'
-import { addCombatants, emptyCombat, nextTurn, previousTurn, takesTurns } from '../domain/combat'
+import { addCombatants, emptyCombat, missingInitiative, nextTurn, previousTurn, takesTurns } from '../domain/combat'
 import { applyCombat, undo } from '../domain/history'
 import { saveMonster } from '../domain/monsters'
 import type { Adventure, AppData, Combat } from '../domain/types'
 import { AddPanel } from './AddPanel'
-import { CombatantCard } from './CombatantCard'
+import { CombatantCard, initiativeId } from './CombatantCard'
 import { EncounterPanel } from './EncounterPanel'
 import { Icon } from './Icon'
 import { MonsterPanel, PartyPanel } from './LibraryPanels'
@@ -40,6 +41,7 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
   const { combat, history } = adventure
   useWakeLock(combat.round > 0)
   const canStart = combat.combatants.some(takesTurns)
+  const missing = combat.round ? [] : missingInitiative(combat)
   const active = combat.combatants.find((c) => c.id === combat.activeId)
   const size = combat.combatants.length
 
@@ -51,23 +53,50 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
     return share ? [{ id: c.id, half: share === 'half' }] : []
   })
 
+  const startOrNext = () => {
+    if (!missing.length) return change(nextTurn)
+    // Statt zu starten zum ersten fehlenden Wurf springen; am Handy ist die Liste evtl. gerade ausgeblendet
+    flushSync(() => setTab('combat'))
+    document.getElementById(initiativeId(missing[0].id))?.focus()
+  }
+
+  const end = () => {
+    if (!confirm('End the combat and remove everyone from the list? Characters keep their HP.')) return
+    change(() => emptyCombat)
+    setShares(null)
+  }
+  const endButton = combat.round > 0 && <button className="remove" onClick={end}>End combat</button>
+
   return (
     <div className="app" data-tab={tab}>
       <header>
         <div className="where">
           <button onClick={onClose}><span aria-hidden="true">‹</span> Adventures</button>
           <h1 title={adventure.name}>{adventure.name}</h1>
+          {!wide && endButton}
         </div>
         <div className="turn">
           <span className="round">
             {combat.round ? <>Round <strong>{combat.round}</strong></> : 'Not started'}
           </span>
-          <small>{active ? active.name : `${size} ${size === 1 ? 'combatant' : 'combatants'}`}</small>
+          {missing.length > 0 ? (
+            <small className="bad">{missing.length} {missing.length === 1 ? 'roll' : 'rolls'} missing</small>
+          ) : (
+            <small>{active ? active.name : `${size} ${size === 1 ? 'combatant' : 'combatants'}`}</small>
+          )}
         </div>
         <div className="controls">
           <button disabled={!history.length} onClick={() => setAdventure(undo)}>Undo</button>
           <button disabled={!combat.round} onClick={() => change(previousTurn)}>Previous</button>
-          <button className="primary" disabled={!canStart} onClick={() => change(nextTurn)}>
+          {wide && endButton}
+          {/* nicht disabled: Der Klick übernimmt noch den zuletzt getippten Wurf oder zeigt, welcher fehlt */}
+          <button
+            className="primary"
+            disabled={!canStart}
+            aria-disabled={missing.length > 0 || undefined}
+            title={missing.length ? 'Enter all initiative rolls first' : undefined}
+            onClick={startOrNext}
+          >
             {combat.round ? 'Next turn' : 'Start'}
           </button>
         </div>
@@ -105,8 +134,8 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
             </ul>
             {shares ? (
               <TargetBar state={combat} targets={targets} change={change} onDone={() => setShares(null)} />
-            ) : (
-              <button className="remove" onClick={() => change(() => emptyCombat)}>Clear combat</button>
+            ) : combat.round === 0 && (
+              <button className="remove" onClick={() => change(() => emptyCombat)}>Clear list</button>
             )}
           </>
         )}
