@@ -1,5 +1,6 @@
 import { exhaustionOf } from './combat'
 import { newId } from './id'
+import { MAX_LEVEL, xpForLevel } from './levels'
 import { saveMonster } from './monsters'
 import type { Adventure, AppData, Combat, Combatant, Encounter, PartyGroup, PartyMember } from './types'
 
@@ -63,28 +64,56 @@ function withState(member: PartyMember, hp: number, tempHp: number, exhaustion: 
   }
 }
 
-/** Neue Max HP und AC gelten auch in pausierten Kämpfen, außer sie wurden dort von Hand geändert. Undo ginge dahinter zurück. */
+/** XP unter dem Minimum des Levels gibt es nicht, z. B. wenn der DM das Level ohne XP erhöht. */
+function withLevel({ level, totalXp, ...rest }: PartyMember): PartyMember {
+  const valid = level === undefined ? undefined : Math.max(1, Math.min(MAX_LEVEL, level))
+  return {
+    ...rest,
+    ...(valid !== undefined ? { level: valid } : {}),
+    ...(totalXp !== undefined ? { totalXp: Math.max(totalXp, xpForLevel(valid ?? 1)) } : {}),
+  }
+}
+
+/**
+ * Schreibt Charakteren XP gut, negativ nimmt sie zurück. Rechnet mit dem gespeicherten Wert, nicht mit dem Minimum des
+ * Levels, sonst wäre Zurücknehmen nicht umkehrbar.
+ */
+export const addXp = (adventure: Adventure, ids: string[], xp: number): Adventure => ({
+  ...adventure,
+  parties: adventure.parties.map((g) => ({
+    ...g,
+    members: g.members.map((m) =>
+      ids.includes(m.id) ? { ...m, totalXp: Math.max(0, (m.totalXp ?? xpForLevel(m.level ?? 1)) + xp) } : m,
+    ),
+  })),
+})
+
+/** Name, neue Max HP und AC gelten auch in pausierten Kämpfen, außer sie wurden dort von Hand geändert. Undo ginge dahinter zurück. */
 function updateFighter(encounter: Encounter, old: PartyMember, next: PartyMember): Encounter {
   const outdated = (c: Combatant) =>
-    c.memberId === old.id && (['maxHp', 'ac'] as const).some((key) => c[key] === old[key] && old[key] !== next[key])
+    c.memberId === old.id && (['name', 'maxHp', 'ac'] as const).some((key) => c[key] === old[key] && old[key] !== next[key])
   if (encounter.finished || !encounter.combat.combatants.some(outdated)) return encounter
   const { redo: _, ...rest } = encounter
   const combatants = encounter.combat.combatants.map((c) => {
     if (!outdated(c)) return c
     const maxHp = c.maxHp === old.maxHp ? next.maxHp : c.maxHp
-    return { ...c, maxHp, hp: Math.min(c.hp, maxHp), ac: c.ac === old.ac ? next.ac : c.ac }
+    return {
+      ...c, maxHp, hp: Math.min(c.hp, maxHp), ac: c.ac === old.ac ? next.ac : c.ac,
+      name: c.name === old.name ? next.name : c.name,
+    }
   })
   return { ...rest, combat: { ...encounter.combat, combatants }, history: [] }
 }
 
 /**
- * Gleicher Name in derselben Gruppe aktualisiert den Eintrag, z. B. nach einem Level-up. Die ID bleibt, damit die HP
+ * Gleiche ID ändert den Charakter, auch seinen Namen. Gleicher Name in derselben Gruppe aktualisiert ebenfalls den Eintrag, z. B. nach einem Level-up. Die ID bleibt, damit die HP
  * aus einem laufenden Kampf weiter ankommen. openId ist der gerade offene Encounter, dort gelten die Werte der Karten.
  */
 export function saveMember(adventure: Adventure, groupId: string, member: PartyMember, openId?: string): Adventure {
-  const old = adventure.parties.find((g) => g.id === groupId)?.members.find((p) => p.name === member.name)
+  const members = adventure.parties.find((g) => g.id === groupId)?.members ?? []
+  const old = members.find((p) => p.id === member.id) ?? members.find((p) => p.name === member.name)
   const next = withState(
-    { ...member, id: old?.id ?? member.id },
+    withLevel({ ...member, id: old?.id ?? member.id }),
     member.hp ?? member.maxHp,
     old?.tempHp ?? 0,
     member.exhaustion ?? old?.exhaustion ?? 0,

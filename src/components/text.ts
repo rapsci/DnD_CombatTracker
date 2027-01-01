@@ -1,12 +1,20 @@
 import type { Reward } from '../domain/challenge'
+import { DIFFICULTIES, type Difficulty } from '../domain/levels'
 
 /** "1 encounter", "2 encounters" */
-export const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+export const count = (n: number, word: string, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`
+
+/** 6500 wird "6,500" */
+export const number = (n: number) => n.toLocaleString('en')
 
 /** z. B. "450 XP · 112 each · 2 without XP" */
 export const xpText = ({ total, each, unknown }: Reward) =>
   [
-    `${total.toLocaleString('en')} XP`,
-    each !== null && `${each.toLocaleString('en')} each`,
+    `${number(total)} XP`,
+    each !== null && `${number(each)} each`,
     unknown > 0 && `${unknown} without XP`,
   ].filter(Boolean).join(' · ')
+
+/** z. B. "Low 600 · Moderate 900 · High 1,600" */
+export const budgetText = ({ budgets }: Difficulty) =>
+  DIFFICULTIES.map((name, i) => `${name} ${number(budgets[i])}`).join(' · ')

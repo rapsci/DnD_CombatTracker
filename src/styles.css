@@ -98,7 +98,10 @@ header { --bar: #241a13; position: sticky; top: -52px; z-index: 3; display: grid
 .details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; }
 .details dt { color: var(--muted); }
 .details dd { margin: 0; overflow-wrap: anywhere; }
-.xp { color: var(--text); }
+.xp, .level { color: var(--text); }
+/* Schwierigkeit vor dem Start, über der Kampfliste */
+.difficulty { display: grid; gap: 2px; margin-bottom: 12px; }
+.difficulty strong { font: 700 1.15rem/1.2 var(--serif); }
 .round { font: 500 1.25rem/1 var(--display); white-space: nowrap; }
 .round strong { font-size: 1.7rem; font-weight: 600; line-height: 0.8; color: var(--gold); vertical-align: -0.06em; }
 main, aside { padding: 16px 12px; min-width: 0; }
@@ -255,6 +258,8 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .chips button { max-width: 100%; overflow-wrap: anywhere; }
 .new-group { align-items: end; border-top: 1px solid var(--line); padding-top: 12px; }
 .new-group button { flex: none; }
+.group-xp { border-block: 1px solid var(--line); padding-block: 12px; }
+.given { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .list { display: grid; gap: 10px; }
 .list li { display: flex; gap: 8px; align-items: center; }
 .entry { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }

@@ -7,6 +7,7 @@ import {
 } from '../domain/combat'
 import { endEncounter } from '../domain/encounters'
 import { applyCombat, describeChange, redo, undo } from '../domain/history'
+import { difficultyOf, memberOf, type Difficulty } from '../domain/levels'
 import { saveMonster } from '../domain/monsters'
 import type { Adventure, AppData, Combat, Encounter, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
@@ -14,7 +15,7 @@ import { CombatantCard, initiativeId } from './CombatantCard'
 import { Icon } from './Icon'
 import { PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
-import { xpText } from './text'
+import { budgetText, count, number, xpText } from './text'
 import { Token } from './Token'
 import { useShortcuts } from './useShortcuts'
 import { useWakeLock } from './useWakeLock'
@@ -34,12 +35,14 @@ interface Props {
   encounter: Encounter
   data: AppData
   setData: (fn: (d: AppData) => AppData) => void
+  /** der Kampf wurde beendet, danach folgt onClose */
+  onEnd: () => void
   onClose: () => void
   /** Warnungen der App, stehen unter der Kopfzeile */
   children: React.ReactNode
 }
 
-export function EncounterView({ adventure, encounter, data, setData, onClose, children }: Props) {
+export function EncounterView({ adventure, encounter, data, setData, onEnd, onClose, children }: Props) {
   const wide = useWide()
   const [selected, setTab] = useState<(typeof TABS)[number][0]>('main')
   // Auf breiten Schirmen ist der Kampf immer zu sehen, die Reiter wechseln nur die Werkzeuge daneben
@@ -54,6 +57,7 @@ export function EncounterView({ adventure, encounter, data, setData, onClose, ch
   const active = combat.combatants.find((c) => c.id === combat.activeId)
   const next = combat.combatants.find((c) => c.id === upNext(combat))
   const size = combat.combatants.length
+  const difficulty = combat.round ? null : difficultyOf(adventure, combat)
 
   /** Zielmodus: Anteil am Schaden je Combatant. null = aus */
   const [shares, setShares] = useState<Record<string, Share | null> | null>(null)
@@ -109,6 +113,7 @@ export function EncounterView({ adventure, encounter, data, setData, onClose, ch
   // ohne Rückfrage, weil "Resume" in der Übersicht alles zurückholt
   const end = () => {
     setAdventure((a) => endEncounter(a, encounter.id))
+    onEnd()
     onClose()
   }
   const endButton = combat.round > 0 && <button className="remove" onClick={end}>End combat</button>
@@ -181,12 +186,14 @@ export function EncounterView({ adventure, encounter, data, setData, onClose, ch
           </div>
         ) : (
           <>
+            {difficulty && <DifficultyLine difficulty={difficulty} />}
             <ul className="combatants">
               {combat.combatants.map((c) => (
                 <CombatantCard
                   key={c.id}
                   c={c}
                   state={combat}
+                  level={memberOf(adventure, c)?.level}
                   change={change}
                   next={c === next}
                   target={shares
@@ -240,5 +247,21 @@ export function EncounterView({ adventure, encounter, data, setData, onClose, ch
         </aside>
       </div>
     </div>
+  )
+}
+
+function DifficultyLine({ difficulty }: { difficulty: Difficulty }) {
+  const { rating, total, unknown, group, characters, noLevel } = difficulty
+  if (!rating) {
+    return <p className="difficulty"><small>Set the level of {noLevel.join(', ')} in the party to see the difficulty.</small></p>
+  }
+  return (
+    <p className="difficulty">
+      <span>
+        <strong>{rating}</strong> for {group ?? count(characters, 'character')} · {number(total)} XP
+        {unknown > 0 && ` · ${unknown} without XP`}
+      </span>
+      <small>{budgetText(difficulty)}</small>
+    </p>
   )
 }

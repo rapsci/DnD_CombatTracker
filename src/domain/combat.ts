@@ -257,9 +257,10 @@ export function upNext(combat: Combat): string | null {
 export const standing = (combat: Combat, side: Side): Combatant[] =>
   combat.combatants.filter((c) => sideOf(c) === side && takesTurns(c))
 
-/** Der Kampf läuft und kein Gegner steht mehr. Ohne Gegner in der Liste gibt es nichts zu besiegen. */
+/** Der Kampf läuft und kein Gegner steht mehr. Gab es keinen, ist auch nichts besiegt; entfernte Besiegte zählen. */
 export const enemiesDown = (combat: Combat): boolean =>
-  combat.round > 0 && combat.combatants.some((c) => sideOf(c) === 'enemy') && !standing(combat, 'enemy').length
+  combat.round > 0 && (!!combat.defeated || combat.combatants.some((c) => sideOf(c) === 'enemy')) &&
+  !standing(combat, 'enemy').length
 
 /** Nur zum Zurückblättern; abgelaufene Conditions stellt Undo wieder her. */
 export function previousTurn(combat: Combat): Combat {
@@ -290,6 +291,12 @@ export function removeCombatant(combat: Combat, id: string): Combat {
     .filter((c) => c.id !== id)
     .map((c) => ({ ...c, conditions: c.conditions.map((k) => (k.by === id ? own(k) : k)) }))
   if (!combatants.length) return emptyCombat
+  const gone = combat.combatants.find((c) => c.id === id)
+  if (gone && combat.round > 0 && sideOf(gone) === 'enemy' && gone.hp <= 0) {
+    const { name, cr, xp } = gone
+    const entry = { name, ...(cr ? { cr } : {}), ...(xp !== undefined ? { xp } : {}) }
+    next = { ...next, defeated: [...(combat.defeated ?? []), entry] }
+  }
   if (next.round > 0 && next.activeId === null) {
     next = { ...next, activeId: (combatants.find(takesTurns) ?? combatants[0]).id }
   }

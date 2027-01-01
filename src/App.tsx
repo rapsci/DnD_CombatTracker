@@ -20,6 +20,8 @@ export function App() {
   const [data, setData] = useState(initial.data)
   const [saved, setSaved] = useState(true)
   const [place, setPlace] = useState<Place>(null)
+  /** gerade beendeter Encounter, für den die Übersicht die XP anbietet */
+  const [ended, setEnded] = useState<string | null>(null)
   const update = useAppUpdate()
 
   /** Text im Speicher, den dieses Fenster kennt. Weicht er ab, hat ein anderes Fenster geschrieben. */
@@ -56,6 +58,7 @@ export function App() {
   const show = (next: Place) => {
     const { adventure, encounter } = next ?? {}
     if (adventure && encounter) setData((d) => updateAdventure(d, adventure, (a) => openEncounter(a, encounter)))
+    if (!next || encounter) setEnded(null)
     setPlace(next)
   }
 
@@ -112,6 +115,7 @@ export function App() {
           encounter={encounter}
           data={data}
           setData={setData}
+          onEnd={() => setEnded(encounter.id)}
           onClose={() => window.history.back()}
         >
           {warnings}
@@ -123,6 +127,7 @@ export function App() {
           setAdventure={(fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))}
           data={data}
           setData={setData}
+          ended={adventure.encounters.find((e) => e.id === ended)}
           onOpen={(id) => open({ adventure: adventure.id, encounter: id })}
           onClose={() => window.history.back()}
         >

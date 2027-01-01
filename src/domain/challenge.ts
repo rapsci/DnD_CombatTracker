@@ -35,7 +35,8 @@ export interface Reward {
 
 /** Besiegte Gegner zählen, mit all auch die übrigen: XP gibt es auch für Gegner, die flohen oder sich ergaben. */
 export function rewardOf(combat: Combat, all = false): Reward {
-  const values = combat.combatants.filter((c) => sideOf(c) === 'enemy' && (all || c.hp <= 0)).map(xpOf)
+  const enemies = combat.combatants.filter((c) => sideOf(c) === 'enemy' && (all || c.hp <= 0))
+  const values = [...enemies, ...(combat.defeated ?? [])].map(xpOf)
   const total = values.reduce<number>((sum, xp) => sum + (xp ?? 0), 0)
   const characters = combat.combatants.filter((c) => c.kind === 'pc').length
   return {

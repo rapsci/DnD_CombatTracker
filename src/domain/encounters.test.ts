@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { longRest, newAdventure, newGroup, saveMember } from './adventures'
 import { addCombatants, addMember, damage, emptyCombat, nextTurn, setCondition, setRoll } from './combat'
 import {
-  addCreatures, addEncounter, countByName, defaultName, deleteEncounter, duplicateEncounter, endEncounter, newEncounter,
-  openEncounter, resumeEncounter, statusOf, updateEncounter,
+  addCreatures, addEncounter, awardXp, countByName, defaultName, deleteEncounter, duplicateEncounter, endEncounter,
+  newEncounter, openEncounter, pendingAward, resumeEncounter, statusOf, takeBackXp, updateEncounter,
 } from './encounters'
 import { applyCombat, undo } from './history'
 import type { Adventure, PartyMember, Template } from './types'
@@ -135,7 +135,77 @@ describe('a level-up', () => {
     expect(['one', 'two', 'three'].map((id) => [fighter(a, id).maxHp, fighter(a, id).ac])).toEqual([[20, 15], [20, 15], [30, 16]])
   })
 
+  it('takes a new name along, unless it was changed in the fight', () => {
+    const a = two()
+    const renamed = saveMember(a, group(a), { ...a.parties[0].members[0], name: 'Storm' }, 'one')
+    const named = (id: string) => names(get(renamed, id).combat.combatants)
+    expect([named('one'), named('two')]).toEqual([expect.arrayContaining(['Aria']), expect.arrayContaining(['Storm'])])
+  })
+
   it('leaves full characters full', () => {
     expect(fighter(openEncounter(level(two()), 'two'), 'two')).toMatchObject({ hp: 30, maxHp: 30 })
+  })
+})
+
+describe('XP of a finished encounter', () => {
+  /** Encounter "one" ist beendet, der Wolf (50 XP) besiegt */
+  function won(fields: Partial<PartyMember> = {}): Adventure {
+    const a = two()
+    const wolf = get(a, 'one').combat.combatants.find((c) => c.name === 'Wolf')!
+    const ended = endEncounter(applyCombat(a, 'one', (c) => damage(c, wolf.id, 99)), 'one')
+    return { ...ended, parties: ended.parties.map((g) => ({ ...g, members: g.members.map((m) => ({ ...m, ...fields })) })) }
+  }
+  const xp = (a: Adventure) => a.parties[0].members[0].totalXp
+
+  it('are only awarded on demand, and once', () => {
+    const a = won()
+    expect(xp(a)).toBeUndefined()
+    expect(pendingAward(a, get(a, 'one'))).toMatchObject({ each: 50, members: [{ name: 'Aria' }], unknown: 0 })
+    const awarded = awardXp(a, 'one')
+    expect([xp(awarded), get(awarded, 'one').awarded]).toEqual([50, { each: 50, members: ['p1'] }])
+    expect(awardXp(awarded, 'one')).toBe(awarded)
+  })
+
+  it('come on top of the minimum of the level', () => {
+    expect(xp(awardXp(won({ level: 5 }), 'one'))).toBe(6550)
+  })
+
+  it('can be taken back and awarded again, also after a level-up', () => {
+    const awarded = awardXp(won({ level: 1, totalXp: 250 }), 'one')
+    expect(xp(awarded)).toBe(300)
+    const member = { ...awarded.parties[0].members[0], level: 2 }
+    const back = takeBackXp(saveMember(awarded, group(awarded), member), 'one')
+    expect([xp(back), get(back, 'one').awarded]).toEqual([250, undefined])
+    expect(xp(awardXp(back, 'one'))).toBe(300)
+    expect(takeBackXp(back, 'one')).toBe(back)
+  })
+
+  it('are taken back by resuming, but stay when the encounter is deleted', () => {
+    const awarded = awardXp(won({ totalXp: 100 }), 'one')
+    const resumed = resumeEncounter(awarded, 'one')
+    expect([xp(resumed), get(resumed, 'one').awarded, statusOf(get(resumed, 'one'))]).toEqual([100, undefined, 'running'])
+    expect(xp(deleteEncounter(awarded, 'one'))).toBe(150)
+  })
+
+  it('are shared with guests, who get nothing credited', () => {
+    const a = updateEncounter(won(), 'one', (e) => ({ ...e, combat: addCombatants(e.combat, template('Guest', { kind: 'pc' })) }))
+    expect(xp(awardXp(a, 'one'))).toBe(25)
+  })
+
+  it('find characters of older combats by name and nobody who was deleted', () => {
+    const old = updateEncounter(won(), 'one', (e) => ({
+      ...e, combat: { ...e.combat, combatants: e.combat.combatants.map(({ memberId: _, ...c }) => c) },
+    }))
+    expect(xp(awardXp(old, 'one'))).toBe(50)
+    const gone = { ...won(), parties: [] }
+    expect(awardXp(gone, 'one')).toBe(gone)
+  })
+
+  it('are not there before the end or without defeated enemies', () => {
+    const a = two()
+    expect(awardXp(a, 'one')).toBe(a)
+    const fled = endEncounter(a, 'one')
+    expect(awardXp(fled, 'one')).toBe(fled)
+    expect(xp(awardXp(updateEncounter(fled, 'one', (e) => ({ ...e, xpForAll: true })), 'one'))).toBe(50)
   })
 })

@@ -20,6 +20,8 @@ type Change = (fn: (c: Combat) => Combat) => void
 interface Props {
   c: Combatant
   state: Combat
+  /** nur Charaktere aus der Party, kommt immer von dort */
+  level?: number
   change: Change
   /** nach dem laufenden Zug dran */
   next: boolean
@@ -29,7 +31,7 @@ interface Props {
 
 export const initiativeId = (id: string) => `initiative-${id}`
 
-export function CombatantCard({ c, state, change, next, target }: Props) {
+export function CombatantCard({ c, state, level, change, next, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
@@ -105,10 +107,10 @@ export function CombatantCard({ c, state, change, next, target }: Props) {
           )}
         </div>
         {active || target ? (
-          <div className="summary"><Summary c={c} expanded={expanded} next={next} /></div>
+          <div className="summary"><Summary c={c} level={level} expanded={expanded} next={next} /></div>
         ) : (
           <button className="summary" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
-            <Summary c={c} expanded={open} next={next} />
+            <Summary c={c} level={level} expanded={open} next={next} />
           </button>
         )}
       </div>
@@ -296,7 +298,7 @@ function holderOf({ heldBy }: Condition, state: Combat): string {
 }
 
 /** Alles, was man auch bei zugeklappter Karte sehen muss. Nur spans, weil es in einem Button steht. */
-function Summary({ c, expanded, next }: { c: Combatant; expanded: boolean; next: boolean }) {
+function Summary({ c, level, expanded, next }: { c: Combatant; level?: number; expanded: boolean; next: boolean }) {
   const health = healthState(c)
   const dying = combat.deathState(c)
   const down = health === 'down'
@@ -309,6 +311,7 @@ function Summary({ c, expanded, next }: { c: Combatant; expanded: boolean; next:
         <strong>{c.name}</strong>
         <small>
           <span className="role">{describe(c)}</span>
+          {level && <> · <span className="together">Level {level}</span></>}
           {cr && <> · <span className="together">CR {cr}</span></>}
           {health !== 'healthy' && <b className="bad"> · {dying ? titleCase(dying) : down ? 'Down' : 'Bloodied'}</b>}
           {next && <b className="next"> · Up next</b>}

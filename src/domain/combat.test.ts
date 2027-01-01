@@ -426,7 +426,9 @@ describe('overview', () => {
     expect(enemiesDown(won)).toBe(true)
     expect(enemiesDown(addCombatants(won, template('Wolf')))).toBe(false)
     expect(enemiesDown(heal(won, byName(won, 'A').id, 1))).toBe(false)
-    expect(enemiesDown(['A', 'B', 'C'].reduce((c, n) => removeCombatant(c, byName(c, n).id), won))).toBe(false)
+    // Entfernte zählen nur, wenn sie vorher besiegt waren
+    const clear = (c: Combat) => ['A', 'B', 'C'].reduce((acc, n) => removeCombatant(acc, byName(acc, n).id), c)
+    expect([enemiesDown(clear(won)), enemiesDown(clear(running))]).toEqual([true, false])
   })
 })
 

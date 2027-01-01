@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest'
+import { newAdventure, newGroup } from './adventures'
+import { addCombatants, addMember, emptyCombat } from './combat'
+import { difficultyOf, levelForXp, levelUpOf, totalXpOf, xpAtLevel, xpForLevel } from './levels'
+import type { Adventure, Combat, PartyMember, Template } from './types'
+
+const member = (name: string, fields: Partial<PartyMember> = {}): PartyMember =>
+  ({ id: name, name, kind: 'pc', maxHp: 20, ac: 15, initiativeBonus: 2, ...fields })
+const monster = (xp?: number, fields: Partial<Template> = {}): Template =>
+  ({ name: 'Thing', kind: 'monster', maxHp: 10, ac: 12, initiativeBonus: 1, ...(xp === undefined ? {} : { xp }), ...fields })
+
+describe('levels', () => {
+  it('follow the XP table', () => {
+    expect([0, 299, 300, 899, 900, 354_999, 355_000, 999_999].map(levelForXp)).toEqual([1, 1, 2, 2, 3, 19, 20, 20])
+    expect([1, 5, 20].map(xpForLevel)).toEqual([0, 6500, 355_000])
+  })
+
+  it('come with their minimum XP', () => {
+    expect(totalXpOf(member('Aria', { level: 5 }))).toBe(6500)
+    expect(totalXpOf(member('Aria', { level: 5, totalXp: 100 }))).toBe(6500)
+    expect(totalXpOf(member('Aria', { level: 5, totalXp: 7000 }))).toBe(7000)
+    expect(totalXpOf(member('Aria'))).toBe(0)
+  })
+
+  it('keep what was earned before the level was known', () => {
+    const at = (fields: Partial<PartyMember>, level?: number) => xpAtLevel(member('Aria', fields), level)
+    expect([at({ totalXp: 450 }, 5), at({ totalXp: 450 }, 1), at({ totalXp: 450 }), at({}, 5)]).toEqual([6950, 450, 450, undefined])
+    expect([at({ level: 4, totalXp: 6600 }, 5), at({ level: 5, totalXp: 6950 }), at({ level: 5, totalXp: 6000 })]).toEqual([6600, 450, 0])
+  })
+
+  it('are due when the XP are enough, also several at once', () => {
+    const due = (level: number | undefined, totalXp?: number) => levelUpOf(member('Aria', { level, totalXp }))
+    expect([due(4), due(4, 6499), due(4, 6500), due(1, 3000), due(20, 999_999), due(undefined, 6500)])
+      .toEqual([null, null, 5, 4, null, null])
+  })
+})
+
+describe('difficulty', () => {
+  const party = (...members: PartyMember[]): Adventure =>
+    ({ ...newAdventure('Strahd'), parties: [newGroup('Empty'), newGroup('Heroes', members)] })
+  const against = (...xp: (number | undefined)[]): Combat =>
+    xp.reduce<Combat>((c, x) => addCombatants(c, monster(x)), emptyCombat)
+  // Low 300, Moderate 450, High 800
+  const two = party(member('Aria', { level: 3 }), member('Borin', { level: 3 }))
+
+  it('is the smallest budget the enemies stay within', () => {
+    const rate = (xp: number) => difficultyOf(two, against(xp))?.rating
+    expect([300, 301, 450, 451, 800, 801].map(rate)).toEqual(['Low', 'Moderate', 'Moderate', 'High', 'High', 'Above High'])
+    expect(difficultyOf(two, against(100, 200)))
+      .toEqual({ rating: 'Low', total: 300, unknown: 0, budgets: [300, 450, 800], group: 'Heroes', characters: 2, noLevel: [] })
+  })
+
+  it('counts the characters in the encounter instead of the group, each with the own level', () => {
+    const mixed = party(member('Aria', { level: 1 }), member('Borin', { level: 5 }), member('Cleo', { level: 20 }))
+    const [aria, borin] = mixed.parties[1].members
+    const d = difficultyOf(mixed, [aria, borin].reduce(addMember, against(500)))
+    expect(d).toMatchObject({ budgets: [550, 825, 1200], characters: 2 })
+    expect(d).not.toHaveProperty('group')
+  })
+
+  it('ignores allies and names enemies without XP', () => {
+    const c = addCombatants(against(100, undefined), monster(5000, { name: 'Dog', side: 'ally' }))
+    expect(difficultyOf(two, c)).toMatchObject({ rating: 'Low', total: 100, unknown: 1 })
+  })
+
+  it('is open while a level is missing', () => {
+    const some = party(member('Aria', { level: 3 }), member('Borin'))
+    expect(difficultyOf(some, against(100))).toMatchObject({ rating: null, noLevel: ['Borin'] })
+    const guest = addCombatants(addMember(against(100), two.parties[1].members[0]), { ...monster(), name: 'Guest', kind: 'pc' })
+    expect(difficultyOf(two, guest)).toMatchObject({ rating: null, noLevel: ['Guest'] })
+  })
+
+  it('needs enemies and characters', () => {
+    expect(difficultyOf(two, emptyCombat)).toBe(null)
+    expect(difficultyOf(newAdventure('Empty'), against(100))).toBe(null)
+  })
+})

@@ -103,6 +103,8 @@ export interface Combat {
   activeId: string | null
   /** 0 = Kampf noch nicht gestartet */
   round: number
+  /** besiegte Gegner, die aus der Liste entfernt wurden; ihre XP zählen weiter. fehlt = keine */
+  defeated?: Pick<Template, 'name' | 'cr' | 'xp'>[]
 }
 
 export interface PartyMember extends Template {
@@ -112,6 +114,13 @@ export interface PartyMember extends Template {
   tempHp?: number
   /** Stufe 1–6, bleibt nach dem Kampf; fehlt = keine */
   exhaustion?: number
+  /** 1–20; fehlt = nicht eingetragen */
+  level?: number
+  /**
+   * gesammelte XP; fehlt = so viele, wie das Level verlangt, siehe totalXpOf. Ohne Level zählen hier nur die seitdem
+   * verdienten, siehe xpAtLevel. xp gehört den Monstern.
+   */
+  totalXp?: number
 }
 
 /** Ein Kampf von der Vorbereitung bis zum Ende */
@@ -126,6 +135,8 @@ export interface Encounter {
   finished?: true
   /** XP gibt es auch für die Gegner, die am Ende noch standen */
   xpForAll?: true
+  /** schon gutgeschriebene XP und die IDs der Charaktere, die sie bekamen; fehlt = noch nicht */
+  awarded?: { each: number; members: string[] }
 }
 
 export interface PartyGroup {

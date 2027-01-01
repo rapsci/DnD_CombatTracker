@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addAdventure, addGroup, deleteAdventure, deleteGroup, deleteMember, longRest, newAdventure, newGroup, renameGroup,
+  addAdventure, addGroup, addXp, deleteAdventure, deleteGroup, deleteMember, longRest, newAdventure, newGroup, renameGroup,
   mergeData, saveMember, updateAdventure,
 } from './adventures'
 import { addCombatants, addMember, damage, emptyCombat, heal, removeCondition, setCondition, setTempHp } from './combat'
@@ -77,6 +77,30 @@ describe('party groups', () => {
     expect(a.parties[0].members.map((m) => [m.name, m.hp, m.tempHp])).toEqual([['Aria', 5, 4], ['Borin', undefined, 4]])
   })
 
+  it('keeps the level in range and the XP at its minimum or above', () => {
+    const saved = (fields: Partial<PartyMember>) => {
+      const { level, totalXp } = saveMember(start, first.id, { ...member('1', 'Aria'), ...fields }).parties[0].members[0]
+      return [level, totalXp]
+    }
+    expect([saved({}), saved({ level: 5 }), saved({ level: 5, totalXp: 2700 }), saved({ level: 99, totalXp: 400_000 }), saved({ totalXp: -5 })])
+      .toEqual([[undefined, undefined], [5, undefined], [5, 6500], [20, 400_000], [undefined, 0]])
+  })
+
+  it('renames a character by id, keeping everything else', () => {
+    let a = saveMember(start, first.id, { ...member('1', 'Aria'), level: 3, totalXp: 1000 })
+    a = saveMember(a, first.id, { ...a.parties[0].members[0], name: 'Aria Storm' })
+    expect(a.parties[0].members).toEqual([{ ...member('1', 'Aria Storm'), level: 3, totalXp: 1000 }])
+  })
+
+  it('gives XP to the chosen characters and takes them back', () => {
+    let a = saveMember(start, first.id, { ...member('1', 'Aria'), level: 3 })
+    a = saveMember(a, first.id, member('2', 'Borin'))
+    a = saveMember(a, second.id, member('3', 'Cleo'))
+    const xp = (x: Adventure) => x.parties.flatMap((g) => g.members).map((m) => m.totalXp)
+    const given = addXp(a, ['1', '2'], 75)
+    expect([xp(given), xp(addXp(given, ['1', '2'], -75))]).toEqual([[975, 75, undefined], [900, 0, undefined]])
+  })
+
   it('renames and deletes one group', () => {
     const a = renameGroup(start, second.id, 'Allies')
     expect(a.parties.map((g) => g.name)).toEqual(['Party', 'Allies'])
@@ -140,6 +164,15 @@ describe('HP between combats', () => {
     const levelAfter = (m: PartyMember) => saveMember(tired, group, m).parties[0].members[0].exhaustion
     expect([levelAfter(aria), levelAfter({ ...aria, exhaustion: 0 }), levelAfter({ ...aria, exhaustion: 9 })])
       .toEqual([3, undefined, 6])
+  })
+
+  it('leave level and XP alone', () => {
+    const a = saveMember(fighting, fighting.parties[0].id, { ...aria, level: 3, totalXp: 1000 }, 'e')
+    const hurt = fight(a, (c) => damage(c, id, 5))
+    for (const x of [hurt, back(hurt), longRest(fight(hurt, () => emptyCombat), a.parties[0].id)]) {
+      expect(x.parties[0].members[0]).toMatchObject({ level: 3, totalXp: 1000 })
+    }
+    expect(combatOf(hurt).combatants.some((c) => 'level' in c || 'totalXp' in c)).toBe(false)
   })
 
   it('adds nobody twice', () => {

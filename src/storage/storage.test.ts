@@ -168,6 +168,30 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"redo":[', '"redo":[1,'))).toThrow()
   })
 
+  it('keeps level, XP and what was awarded', () => {
+    const data = withAdventure({
+      parties: [newGroup('Party', [{ ...aria, id: 'p1', level: 4, totalXp: 2900 }])],
+      finished: true,
+      awarded: { each: 200, members: ['p1'] },
+    })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    for (const [value, broken] of [
+      ['"level":4', '"level":21'], ['"level":4', '"level":1.5'], ['"level":4', '"level":"4"'],
+      ['"totalXp":2900', '"totalXp":"2900"'], ['"each":200', '"each":null'], ['"members":["p1"]', '"members":[1]'],
+    ]) {
+      expect(text).toContain(value)
+      expect(() => deserialize(text.replace(value, broken))).toThrow()
+    }
+  })
+
+  it('keeps defeated enemies who were removed', () => {
+    const data = withAdventure({ combat: { ...emptyCombat, round: 2, defeated: [{ name: 'Ogre' }, { name: 'Spore', cr: '0', xp: 0 }] } })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"cr":"0"', '"cr":"99"'))).toThrow()
+  })
+
   it('remembers when the last backup was made', () => {
     const storage = fake()
     const day = 24 * 60 * 60 * 1000

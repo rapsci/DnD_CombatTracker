@@ -1,7 +1,9 @@
-import { withFightState } from './adventures'
+import { addXp, withFightState } from './adventures'
+import { rewardOf } from './challenge'
 import { addCombatants, baseName, emptyCombat, setStatus, toTemplate } from './combat'
 import { newId } from './id'
-import type { Adventure, Combat, Encounter, PartyGroup, Template } from './types'
+import { memberOf } from './levels'
+import type { Adventure, Combat, Encounter, PartyGroup, PartyMember, Template } from './types'
 
 /** Einzeln hinzufügen: Gespeicherte Namen ("Goblin 2") bleiben erhalten, solange sie frei sind. */
 export const addCreatures = (combat: Combat, creatures: Template[]): Combat =>
@@ -71,8 +73,33 @@ export function endEncounter(adventure: Adventure, id: string): Adventure {
   return ended ? addEncounter(deleteEncounter(adventure, id), { ...ended, finished: true }) : adventure
 }
 
+/** Was ein beendeter Encounter noch gutzuschreiben hat; null = nichts, niemandem aus der Party oder schon geschehen */
+export function pendingAward(
+  adventure: Adventure,
+  e: Encounter,
+): { each: number; members: PartyMember[]; unknown: number } | null {
+  const { each, unknown } = rewardOf(e.combat, e.xpForAll)
+  const members = new Set(e.combat.combatants.flatMap((c) => memberOf(adventure, c) ?? []))
+  return e.finished && !e.awarded && each && members.size ? { each, members: [...members], unknown } : null
+}
+
+export function awardXp(adventure: Adventure, id: string): Adventure {
+  const encounter = adventure.encounters.find((e) => e.id === id)
+  const award = encounter && pendingAward(adventure, encounter)
+  if (!award) return adventure
+  const awarded = { each: award.each, members: award.members.map((m) => m.id) }
+  return updateEncounter(addXp(adventure, awarded.members, awarded.each), id, (e) => ({ ...e, awarded }))
+}
+
+export function takeBackXp(adventure: Adventure, id: string): Adventure {
+  const awarded = adventure.encounters.find((e) => e.id === id)?.awarded
+  if (!awarded) return adventure
+  return updateEncounter(addXp(adventure, awarded.members, -awarded.each), id, ({ awarded: _, ...e }) => e)
+}
+
+/** Nimmt gutgeschriebene XP zurück, sonst gäbe es sie am nächsten Ende noch einmal. */
 export const resumeEncounter = (adventure: Adventure, id: string): Adventure =>
-  openEncounter(updateEncounter(adventure, id, ({ finished: _, xpForAll: __, ...e }) => e), id)
+  openEncounter(updateEncounter(takeBackXp(adventure, id), id, ({ finished: _, xpForAll: __, ...e }) => e), id)
 
 /** Dieselben Monster noch einmal, mit vollen HP und ohne die Charaktere */
 export const duplicateEncounter = (adventure: Adventure, { name, combat }: Encounter): Adventure =>

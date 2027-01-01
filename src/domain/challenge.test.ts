@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { crOf, rewardOf, xpForCr, xpOf } from './challenge'
-import { addCombatants, damage, editCombatant, emptyCombat } from './combat'
+import { addCombatants, damage, editCombatant, emptyCombat, removeCombatant } from './combat'
 import { hasMonster, SRD_MONSTERS } from './monsters'
 import { CHALLENGE_RATINGS, type Combat, type Template } from './types'
 
@@ -63,6 +63,15 @@ describe('reward', () => {
 
   it('counts enemies who got away on demand and says whose XP are unknown', () => {
     expect(rewardOf(defeat(c, 'Ogre'), true)).toEqual({ total: 500, each: 166, unknown: 1 })
+  })
+
+  it('still counts defeated enemies who were removed, but only those', () => {
+    const remove = (x: Combat, name: string) => removeCombatant(x, x.combatants.find((y) => y.name === name)!.id)
+    const running = defeat({ ...c, round: 1, activeId: c.combatants[0].id }, 'Ogre', 'Dog', 'Eye Tyrant')
+    const left = ['Ogre', 'Dog', 'Eye Tyrant', 'Wolf'].reduce(remove, running)
+    expect(left.defeated).toEqual([{ name: 'Ogre' }, { name: 'Eye Tyrant' }])
+    expect(rewardOf(left)).toEqual({ total: 450, each: 150, unknown: 1 })
+    expect(remove(defeat(c, 'Ogre'), 'Ogre')).not.toHaveProperty('defeated')
   })
 
   it('has no share without characters', () => {

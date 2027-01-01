@@ -1,5 +1,6 @@
 import { newAdventure, newGroup } from '../domain/adventures'
 import { newEncounter } from '../domain/encounters'
+import { MAX_LEVEL } from '../domain/levels'
 import {
   CHALLENGE_RATINGS, CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type Encounter,
   type PartyMember, type Template,
@@ -47,20 +48,30 @@ const isCombatant = (v: unknown) =>
   isObj(v.deathSaves) && isNum(v.deathSaves.successes) && isNum(v.deathSaves.failures) &&
   (v.concentrationDcs === undefined || listOf(v.concentrationDcs, isNum))
 
+const isDefeated = (v: unknown) =>
+  isObj(v) && isStr(v.name) && isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp)
+
 const isCombat = (v: unknown): v is Combat =>
-  isObj(v) && listOf(v.combatants, isCombatant) && (v.activeId === null || isStr(v.activeId)) && isNum(v.round)
+  isObj(v) && listOf(v.combatants, isCombatant) && (v.activeId === null || isStr(v.activeId)) && isNum(v.round) &&
+  (v.defeated === undefined || listOf(v.defeated, isDefeated))
+
+const isLevel = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_LEVEL
 
 const isMember = (v: unknown) =>
-  isTemplate(v) && isStr(v.id) && isOptionalNum(v.hp) && isOptionalNum(v.tempHp) && isOptionalNum(v.exhaustion)
+  isTemplate(v) && isStr(v.id) && isOptionalNum(v.hp) && isOptionalNum(v.tempHp) && isOptionalNum(v.exhaustion) &&
+  (v.level === undefined || isLevel(v.level)) && isOptionalNum(v.totalXp)
 
 const isGroup = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.members, isMember)
 
 const hasCombat = (v: Obj) =>
   isCombat(v.combat) && listOf(v.history, isCombat) && (v.redo === undefined || listOf(v.redo, isCombat))
 
+const isAward = (v: unknown) => isObj(v) && isNum(v.each) && listOf(v.members, isStr)
+
 const isEncounter = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.name) && hasCombat(v) &&
-  isOptional(v.finished, [true]) && isOptional(v.xpForAll, [true])
+  isOptional(v.finished, [true]) && isOptional(v.xpForAll, [true]) &&
+  (v.awarded === undefined || isAward(v.awarded))
 
 const isAdventure = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.parties, isGroup) && listOf(v.encounters, isEncounter)

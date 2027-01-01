@@ -1,0 +1,86 @@
+import { rewardOf } from './challenge'
+import { sideOf } from './combat'
+import type { Adventure, Combat, Combatant, PartyMember } from './types'
+
+/** XP, ab denen ein Level erreicht ist (Character Advancement, SRD 5.2.1), für Level 1 bis 20 */
+const ADVANCEMENT = [
+  0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000,
+  305000, 355000,
+]
+export const MAX_LEVEL = ADVANCEMENT.length
+
+export const xpForLevel = (level: number): number => ADVANCEMENT[level - 1]
+
+export const levelForXp = (xp: number): number => Math.max(1, ADVANCEMENT.filter((min) => xp >= min).length)
+
+/** Mindestens so viel, wie sein Level verlangt: Wer auf Level 5 einsteigt, hat 6500 XP. */
+export const totalXpOf = (m: PartyMember): number => Math.max(m.totalXp ?? 0, xpForLevel(m.level ?? 1))
+
+/**
+ * XP nach einem Wechsel des Levels im Formular. Wer bisher kein Level hatte, behält das Verdiente zusätzlich zum Minimum
+ * des neuen Levels, und umgekehrt. undefined = es gilt das Minimum.
+ */
+export function xpAtLevel({ level: old, totalXp }: PartyMember, level: number | undefined): number | undefined {
+  if (totalXp === undefined || (old === undefined) === (level === undefined)) return totalXp
+  return level === undefined ? Math.max(0, totalXp - xpForLevel(old!)) : totalXp + xpForLevel(level)
+}
+
+/** Level, das die XP schon hergeben; null = kein Aufstieg fällig oder kein Level eingetragen */
+export function levelUpOf(m: PartyMember): number | null {
+  const reached = levelForXp(totalXpOf(m))
+  return m.level !== undefined && reached > m.level ? reached : null
+}
+
+/** Der Charakter aus der Party, der hier kämpft. Ältere Stände haben keine memberId, dann zählt der Name. */
+export function memberOf(adventure: Adventure, c: Combatant): PartyMember | undefined {
+  if (c.kind !== 'pc') return undefined
+  return adventure.parties.flatMap((g) => g.members)
+    .find((m) => (c.memberId === undefined ? m.name === c.name : m.id === c.memberId))
+}
+
+export const DIFFICULTIES = ['Low', 'Moderate', 'High'] as const
+
+/** XP Budget per Character (SRD 5.2.1) für Level 1 bis 20, je Low, Moderate, High */
+const BUDGET = [
+  [50, 75, 100], [100, 150, 200], [150, 225, 400], [250, 375, 500], [500, 750, 1100],
+  [600, 1000, 1400], [750, 1300, 1700], [1000, 1700, 2100], [1300, 2000, 2600], [1600, 2300, 3100],
+  [1900, 2900, 4100], [2200, 3700, 4700], [2600, 4200, 5400], [2900, 4900, 6200], [3300, 5400, 7800],
+  [3800, 6100, 9800], [4500, 7200, 11700], [5000, 8700, 14200], [5500, 10700, 17200], [6400, 13200, 22000],
+]
+
+export interface Difficulty {
+  /** null = nicht zu bestimmen, weil Level fehlen */
+  rating: (typeof DIFFICULTIES)[number] | 'Above High' | null
+  /** XP aller Gegner */
+  total: number
+  /** Gegner ohne bekannte XP */
+  unknown: number
+  /** für die ganze Gruppe, in der Reihenfolge von DIFFICULTIES */
+  budgets: number[]
+  /** Gruppe, für die gerechnet wurde; fehlt, wenn die Charaktere schon im Encounter sind */
+  group?: string
+  characters: number
+  /** Namen der Charaktere ohne Level */
+  noLevel: string[]
+}
+
+/**
+ * Das kleinste Budget, das die Gegner nicht überschreiten. Ist noch kein Charakter im Encounter, zählt die erste Gruppe,
+ * die welche hat. null = keine Gegner oder keine Charaktere.
+ */
+export function difficultyOf(adventure: Adventure, combat: Combat): Difficulty | null {
+  const { total, unknown } = rewardOf(combat, true)
+  const fighting = combat.combatants.filter((c) => c.kind === 'pc')
+  const group = fighting.length ? undefined : adventure.parties.find((g) => g.members.length)
+  const party = group?.members ?? fighting.map((c) => ({ name: c.name, level: memberOf(adventure, c)?.level }))
+  if (!combat.combatants.some((c) => sideOf(c) === 'enemy') || !party.length) return null
+
+  const noLevel = party.filter((m) => m.level === undefined).map((m) => m.name)
+  const budgets = DIFFICULTIES.map((_, i) => party.reduce((sum, m) => sum + (m.level ? BUDGET[m.level - 1][i] : 0), 0))
+  const fits = budgets.findIndex((budget) => total <= budget)
+  return {
+    rating: noLevel.length ? null : (DIFFICULTIES[fits] ?? 'Above High'),
+    total, unknown, budgets, characters: party.length, noLevel,
+    ...(group ? { group: group.name } : {}),
+  }
+}
