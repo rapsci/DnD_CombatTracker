@@ -19,13 +19,15 @@ interface Props {
   c: Combatant
   state: Combat
   change: Change
+  /** nach dem laufenden Zug dran */
+  next: boolean
   /** nur im Zielmodus: Anteil am Schaden, null = kein Ziel */
   target?: { share: Share | null; onPick: (share: Share | null) => void }
 }
 
 export const initiativeId = (id: string) => `initiative-${id}`
 
-export function CombatantCard({ c, state, change, target }: Props) {
+export function CombatantCard({ c, state, change, next, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
@@ -101,10 +103,10 @@ export function CombatantCard({ c, state, change, target }: Props) {
           )}
         </div>
         {active || target ? (
-          <div className="summary"><Summary c={c} expanded={expanded} /></div>
+          <div className="summary"><Summary c={c} expanded={expanded} next={next} /></div>
         ) : (
           <button className="summary" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
-            <Summary c={c} expanded={open} />
+            <Summary c={c} expanded={open} next={next} />
           </button>
         )}
       </div>
@@ -292,7 +294,7 @@ function holderOf({ heldBy }: Condition, state: Combat): string {
 }
 
 /** Alles, was man auch bei zugeklappter Karte sehen muss. Nur spans, weil es in einem Button steht. */
-function Summary({ c, expanded }: { c: Combatant; expanded: boolean }) {
+function Summary({ c, expanded, next }: { c: Combatant; expanded: boolean; next: boolean }) {
   const health = healthState(c)
   const dying = combat.deathState(c)
   const down = health === 'down'
@@ -305,6 +307,7 @@ function Summary({ c, expanded }: { c: Combatant; expanded: boolean }) {
         <small>
           <span className="role">{describe(c)}</span>
           {health !== 'healthy' && <b className="bad"> · {dying ? titleCase(dying) : down ? 'Down' : 'Bloodied'}</b>}
+          {next && <b className="next"> · Up next</b>}
         </small>
         {c.note && <small className="note">{c.note}</small>}
         {!expanded && dying === 'dying' && (

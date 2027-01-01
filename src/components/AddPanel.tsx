@@ -173,6 +173,7 @@ export function AddPanel({
                   key={m.name}
                   role="option"
                   aria-selected={i === cursor}
+                  ref={i === cursor ? (li) => li?.scrollIntoView({ block: 'nearest' }) : undefined}
                   // verhindert, dass onBlur die Liste vor dem Klick schließt
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={(e) => {

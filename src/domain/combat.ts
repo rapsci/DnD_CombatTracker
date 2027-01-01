@@ -246,6 +246,16 @@ export function nextTurn(combat: Combat): Combat {
   }
 }
 
+/** ID dessen, der nach dem laufenden Zug dran ist; null = Kampf läuft nicht oder niemand sonst ist übrig */
+export function upNext(combat: Combat): string | null {
+  const { activeId } = nextTurn(combat)
+  return combat.round > 0 && activeId !== combat.activeId ? activeId : null
+}
+
+/** Alle einer Seite, die noch im Kampf stehen; Sterbende zählen mit, Besiegte und Tote nicht. */
+export const standing = (combat: Combat, side: Side): Combatant[] =>
+  combat.combatants.filter((c) => sideOf(c) === side && takesTurns(c))
+
 /** Nur zum Zurückblättern; abgelaufene Conditions stellt Undo wieder her. */
 export function previousTurn(combat: Combat): Combat {
   const list = combat.combatants

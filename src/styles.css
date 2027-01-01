@@ -154,6 +154,7 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .hp strong { font-size: 1.4rem; }
 .temp { color: var(--player); }
 .bad { color: var(--bad); }
+.next { color: var(--text); white-space: nowrap; }
 .bloodied .hp strong { color: var(--bad); }
 .down .who strong, .down .hp strong { color: var(--muted); }
 .hpbar { height: 4px; margin: 0 12px 8px; background: var(--well); border-radius: 2px; overflow: hidden; }

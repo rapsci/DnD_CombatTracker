@@ -2,11 +2,11 @@ import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { updateAdventure } from '../domain/adventures'
 import {
-  addCombatants, baseName, emptyCombat, missingInitiative, nextTurn, previousTurn, takesTurns,
+  addCombatants, baseName, emptyCombat, missingInitiative, nextTurn, previousTurn, standing, takesTurns, upNext,
 } from '../domain/combat'
 import { applyCombat, undo } from '../domain/history'
 import { saveMonster } from '../domain/monsters'
-import type { Adventure, AppData, Combat } from '../domain/types'
+import type { Adventure, AppData, Combat, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
 import { CombatantCard, initiativeId } from './CombatantCard'
 import { EncounterPanel } from './EncounterPanel'
@@ -14,6 +14,7 @@ import { Icon } from './Icon'
 import { MonsterPanel, PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
 import { Token } from './Token'
+import { useShortcuts } from './useShortcuts'
 import { useWakeLock } from './useWakeLock'
 import { useWide } from './useWide'
 
@@ -46,6 +47,7 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
   const canStart = combat.combatants.some(takesTurns)
   const missing = combat.round ? [] : missingInitiative(combat)
   const active = combat.combatants.find((c) => c.id === combat.activeId)
+  const next = combat.combatants.find((c) => c.id === upNext(combat))
   const size = combat.combatants.length
 
   /** Zielmodus: Anteil am Schaden je Combatant. null = aus */
@@ -56,12 +58,25 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
     return share ? [{ id: c.id, half: share === 'half' }] : []
   })
 
+  const pickSide = (side: Side) => {
+    const ids = standing(combat, side).map((c) => c.id)
+    // Sind alle gewählt, wählt ein zweiter Tipp sie wieder ab. Wer schon auf Half steht, bleibt es.
+    const share = ids.every((id) => shares?.[id]) ? null : 'full'
+    setShares({ ...shares, ...Object.fromEntries(ids.map((id) => [id, share && (shares?.[id] ?? share)])) })
+  }
+
   const startOrNext = () => {
     if (!missing.length) return change(nextTurn)
     // Statt zu starten zum ersten fehlenden Wurf springen; am Handy ist die Liste evtl. gerade ausgeblendet
     flushSync(() => setTab('combat'))
     document.getElementById(initiativeId(missing[0].id))?.focus()
   }
+
+  useShortcuts({
+    n: () => canStart && startOrNext(),
+    p: () => change(previousTurn),
+    'ctrl+z': () => setAdventure(undo),
+  })
 
   const end = () => {
     if (!confirm('End the combat and remove everyone from the list? Characters keep their HP.')) return
@@ -85,19 +100,19 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
           {missing.length > 0 ? (
             <small className="bad">{missing.length} {missing.length === 1 ? 'roll' : 'rolls'} missing</small>
           ) : (
-            <small>{active ? active.name : `${size} ${size === 1 ? 'combatant' : 'combatants'}`}</small>
+            <small>{active ? `${active.name}${wide && next ? ` · next: ${next.name}` : ''}` : `${size} ${size === 1 ? 'combatant' : 'combatants'}`}</small>
           )}
         </div>
         <div className="controls">
-          <button disabled={!history.length} onClick={() => setAdventure(undo)}>Undo</button>
-          <button disabled={!combat.round} onClick={() => change(previousTurn)}>Previous</button>
+          <button disabled={!history.length} title="Ctrl+Z" onClick={() => setAdventure(undo)}>Undo</button>
+          <button disabled={!combat.round} title="Key P" onClick={() => change(previousTurn)}>Previous</button>
           {wide && endButton}
           {/* nicht disabled: Der Klick übernimmt noch den zuletzt getippten Wurf oder zeigt, welcher fehlt */}
           <button
             className="primary"
             disabled={!canStart}
             aria-disabled={missing.length > 0 || undefined}
-            title={missing.length ? 'Enter all initiative rolls first' : undefined}
+            title={missing.length ? 'Enter all initiative rolls first' : 'Key N'}
             onClick={startOrNext}
           >
             {combat.round ? 'Next turn' : 'Start'}
@@ -122,6 +137,7 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
                   c={c}
                   state={combat}
                   change={change}
+                  next={c === next}
                   target={shares
                     ? { share: shares[c.id] ?? null, onPick: (share) => setShares({ ...shares, [c.id]: share }) }
                     : undefined}
@@ -132,7 +148,9 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
               <button className="remove" onClick={() => change(() => emptyCombat)}>Clear list</button>
             )}
             {shares ? (
-              <TargetBar state={combat} targets={targets} change={change} onDone={() => setShares(null)} />
+              <TargetBar
+                state={combat} targets={targets} change={change} onPickSide={pickSide} onDone={() => setShares(null)}
+              />
             ) : size > 1 && (
               <button className="target-bar closed" onClick={() => setShares({})}>
                 <span className="stack">

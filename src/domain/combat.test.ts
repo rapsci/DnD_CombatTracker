@@ -3,7 +3,8 @@ import { newAdventure } from './adventures'
 import {
   addCombatants, addCounter, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat,
   expiryRound, heal, keepConcentration, missingInitiative, move, nextTurn, previousTurn, removeCombatant, removeCondition, removeCounter,
-  sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, toTemplate,
+  sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, standing, toTemplate,
+  upNext,
 } from './combat'
 import { applyCombat, undo } from './history'
 import { hasMonster, mergeMonsters, saveMonster, searchMonsters } from './monsters'
@@ -394,6 +395,28 @@ describe('effects counted on another turn', () => {
   })
 })
 
+describe('overview', () => {
+  it('names who is up next, skipping the defeated', () => {
+    const c = three()
+    const nextName = (s: Combat) => s.combatants.find((x) => x.id === upNext(s))?.name
+    expect(upNext(c)).toBe(null)
+    const a = nextTurn(c)
+    expect([nextName(a), nextName(nextTurn(nextTurn(a)))]).toEqual(['B', 'A'])
+    const withoutB = damage(a, byName(a, 'B').id, 99)
+    expect(nextName(withoutB)).toBe('C')
+    expect(upNext(damage(withoutB, byName(a, 'C').id, 99))).toBe(null)
+  })
+
+  it('lists who still stands on a side, including the dying', () => {
+    let c = addCombatants(three(), template('Hero', 'pc'))
+    c = addCombatants(c, { ...template('Dog'), side: 'ally' })
+    const dying = damage(damage(c, byName(c, 'Hero').id, 10), byName(c, 'B').id, 99)
+    const on = (s: Combat, side: 'ally' | 'enemy') => standing(s, side).map((x) => x.name)
+    expect([on(dying, 'enemy'), on(dying, 'ally')]).toEqual([['A', 'C'], ['Hero', 'Dog']])
+    expect(on(damage(dying, byName(c, 'Hero').id, 99), 'ally')).toEqual(['Dog'])
+  })
+})
+
 describe('undo', () => {
   it('restores the previous combat and ignores changes without effect', () => {
     const start = { ...newAdventure('Test'), combat: three() }
@@ -410,6 +433,8 @@ describe('monster search', () => {
     expect(searchMonsters(list, 'kob').map((m) => m.name)).toEqual(['Kobold Warrior'])
     expect(searchMonsters(list, 'ap').map((m) => m.name)).toEqual(['Ape', 'Giant Ape'])
     expect(searchMonsters(list, 'k')).toEqual([])
+    const many = Array.from({ length: 20 }, (_, i) => ({ ...list[0], name: `Dragon ${i}` }))
+    expect(searchMonsters(many, 'dragon')).toHaveLength(20)
   })
 
   it('saves own monsters and replaces the same name', () => {

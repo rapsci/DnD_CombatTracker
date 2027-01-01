@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { damageMany, heal, setCondition, type Target } from '../domain/combat'
-import type { Combat } from '../domain/types'
+import { damageMany, heal, setCondition, standing, type Target } from '../domain/combat'
+import type { Combat, Side } from '../domain/types'
 import { ConditionPicker } from './ConditionPicker'
 
 export type Share = 'full' | 'half'
@@ -9,12 +9,14 @@ interface Props {
   state: Combat
   targets: Target[]
   change: (fn: (c: Combat) => Combat) => void
+  /** wählt alle dieser Seite aus oder wieder ab */
+  onPickSide: (side: Side) => void
   /** beendet den Zielmodus */
   onDone: () => void
 }
 
 /** Wirkt auf alle gewählten Ziele in einem Schritt, ein Undo nimmt alles zurück. */
-export function TargetBar({ state, targets, change, onDone }: Props) {
+export function TargetBar({ state, targets, change, onPickSide, onDone }: Props) {
   const [amount, setAmount] = useState('')
   const [picking, setPicking] = useState(false)
   const value = Math.floor(Number(amount))
@@ -38,6 +40,21 @@ export function TargetBar({ state, targets, change, onDone }: Props) {
           <strong className="hint-start">Tap Full or Half on each target</strong>
         )}
         <button onClick={onDone}>Cancel</button>
+      </div>
+      <div className="row">
+        {(['enemy', 'ally'] as const).map((side) => {
+          const group = standing(state, side)
+          return (
+            <button
+              key={side}
+              disabled={!group.length}
+              aria-pressed={group.length > 0 && group.every((c) => targets.some((t) => t.id === c.id))}
+              onClick={() => onPickSide(side)}
+            >
+              {side === 'enemy' ? 'All enemies' : 'All allies'}
+            </button>
+          )
+        })}
       </div>
       <div className="actions">
         <input
