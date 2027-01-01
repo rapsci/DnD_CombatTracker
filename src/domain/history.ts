@@ -42,8 +42,8 @@ const who = (pairs: Pair[]) => (pairs.length === 1 ? pairs[0][1].name : `${pairs
 const extra = (list: Condition[], from: Condition[]) => list.find((k) => !from.some((o) => same(o, k)))
 
 /** Felder, die nur das Bearbeiten ändert */
-const edited = ({ name, maxHp, ac, initiativeBonus, side, type, class: role }: Combatant) =>
-  [name, maxHp, ac, initiativeBonus, side, type, role]
+const edited = ({ name, maxHp, ac, initiativeBonus, side, type, class: role, cr, xp }: Combatant) =>
+  [name, maxHp, ac, initiativeBonus, side, type, role, cr, xp]
 
 /** Vom Auffälligsten zum Nebensächlichen: Was zuerst auf jemanden passt, gibt der Änderung den Namen. */
 const KINDS: [matches: (...pair: Pair) => boolean, label: (pairs: Pair[]) => string][] = [

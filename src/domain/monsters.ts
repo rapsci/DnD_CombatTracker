@@ -1,6 +1,6 @@
 import srd from '../data/monsters.json'
 import { searchByName } from './search'
-import type { CreatureType } from './types'
+import type { ChallengeRating, CreatureType } from './types'
 
 export interface Monster {
   name: string
@@ -9,6 +9,10 @@ export interface Monster {
   init: number
   /** fehlt bei eigenen Monstern aus älteren Versionen */
   type?: CreatureType
+  /** fehlt ebenso */
+  cr?: ChallengeRating
+  /** nur, wenn es nicht der Wert zur CR ist */
+  xp?: number
 }
 
 /** Mitgelieferte Monster aus dem SRD 5.2 */
@@ -28,7 +32,7 @@ export function mergeMonsters(base: Monster[], own: Monster[]): Monster[] {
 
 /** true, wenn es das Monster mit genau diesen Werten schon gibt und Speichern nichts ändern würde */
 export const hasMonster = (monsters: Monster[], m: Monster): boolean =>
-  monsters.some((o) => o.name === m.name && o.hp === m.hp && o.ac === m.ac && o.init === m.init && o.type === m.type)
+  monsters.some((o) => (['name', 'hp', 'ac', 'init', 'type', 'cr', 'xp'] as const).every((key) => o[key] === m[key]))
 
 /** Sucht erst ab zwei Zeichen, weil die Liste lang ist. */
 export function searchMonsters(monsters: Monster[], query: string): Monster[] {

@@ -9,7 +9,8 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Regelstand: DnD 2024 (SRD 5.2).
 - App-Sprache: Englisch.
 - Gewürfelt wird am Tisch, die App würfelt nicht.
-- Monsterdaten: nur Name, AC, HP, Initiative-Bonus und Kreaturentyp (bestimmt das Icon). In der Oberfläche steht AC immer vor HP.
+- Monsterdaten: nur Name, AC, HP, Initiative-Bonus, Kreaturentyp (bestimmt das Icon) und Challenge Rating. In der Oberfläche steht AC immer vor HP.
+- CR steht bei allen Nicht-Spielern auf der Karte und in den Suchvorschlägen. XP leitet die App aus der CR ab (Tabelle aus dem SRD 5.2.1 in `challenge.ts`), ein eigener XP-Wert geht vor (z. B. im Lair). Das XP-Feld von Open5e nicht übernehmen, es ist bei CR 0 oft falsch.
 - Mitgeliefert wird nur das SRD 5.2. Nicht frei lizenzierte Monster (z. B. Beholder) nie ins öffentliche Repository aufnehmen, der DM speichert sie als eigene Monster lokal.
 - Conditions: Textfeld mit Vorschlägen. Neben den offiziellen Conditions sind Buffs (nur SRD-Namen in der Liste) und freier Text erlaubt.
 - Verlauf: Undo und Redo, kein Kampfprotokoll. Nach Undo sagt ein Hinweis kurz, was zurückgenommen wurde, und bietet Redo an. Den Text leitet `describeChange` aus zwei Ständen ab, gespeichert wird er nicht.

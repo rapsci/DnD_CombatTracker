@@ -77,6 +77,18 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"hp":100', '"hp":"100"'))).toThrow()
   })
 
+  it('keeps challenge rating and XP and rejects unknown ratings', () => {
+    const data = {
+      ...withAdventure({ combat: addCombatants(emptyCombat, { ...wolf, cr: '1/4', xp: 0 }) }),
+      monsters: [{ name: 'Eye Tyrant', hp: 100, ac: 15, init: 3, cr: '13' as const, xp: 11500 }],
+    }
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    for (const [value, broken] of [['"1/4"', '"1/3"'], ['"13"', '13'], ['11500', '"11500"']]) {
+      expect(() => deserialize(text.replace(value, broken))).toThrow()
+    }
+  })
+
   it('keeps conditions with known names and own texts and rejects empty names', () => {
     let combat = addCombatants(emptyCombat, aria)
     const id = combat.combatants[0].id

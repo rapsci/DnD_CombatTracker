@@ -25,6 +25,13 @@ export const CLASS_NAMES = [
 ] as const
 export type ClassName = (typeof CLASS_NAMES)[number]
 
+/** Challenge Ratings aus dem SRD 5.2, aufsteigend */
+export const CHALLENGE_RATINGS = [
+  '0', '1/8', '1/4', '1/2', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14', '15', '16', '17',
+  '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30',
+] as const
+export type ChallengeRating = (typeof CHALLENGE_RATINGS)[number]
+
 export interface Condition {
   /** aus CONDITION_NAMES, BUFF_NAMES oder eigener Text */
   name: string
@@ -64,6 +71,10 @@ export interface Template {
   side?: Side
   /** nur Monster; fehlt bei älteren Ständen, siehe creatureTypeOf */
   type?: CreatureType
+  /** nur Monster; fehlt bei älteren Ständen, siehe crOf */
+  cr?: ChallengeRating
+  /** nur Monster, nur wenn es nicht der Wert zur CR ist, z. B. im Lair */
+  xp?: number
   /** nur Spielercharaktere */
   class?: ClassName
   note?: string

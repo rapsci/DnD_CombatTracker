@@ -1,6 +1,10 @@
 import { useId, useRef, useState } from 'react'
+import { crOf } from '../domain/challenge'
 import { hasMonster, mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster } from '../domain/monsters'
-import { CLASS_NAMES, CREATURE_TYPES, type ClassName, type CreatureType, type Kind, type Side, type Template } from '../domain/types'
+import {
+  CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type CreatureType, type Kind, type Side, type Template,
+} from '../domain/types'
+import { ChallengeFields, readXp } from './ChallengeFields'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
@@ -26,6 +30,8 @@ export function AddPanel({
   const [count, setCount] = useState('1')
   const [kind, setKind] = useState<Kind>('monster')
   const [type, setType] = useState<CreatureType | ''>('')
+  const [cr, setCr] = useState<ChallengeRating | ''>('')
+  const [xp, setXp] = useState('')
   const [className, setClassName] = useState<ClassName | ''>('')
   const [side, setSide] = useState<Side>('enemy')
   const [open, setOpen] = useState(false)
@@ -44,6 +50,8 @@ export function AddPanel({
     setAc(String(m.ac))
     setBonus(String(m.init))
     setType(m.type ?? '')
+    setCr(crOf(m) ?? '')
+    setXp(m.xp?.toString() ?? '')
     setAdded(0)
     setOpen(false)
   }
@@ -54,13 +62,15 @@ export function AddPanel({
     setAc('')
     setBonus('')
     setType('')
+    setCr('')
+    setXp('')
     setClassName('')
     setCount('1')
     setMessage('')
     setAdded(0)
   }
 
-  const untouched = !(name || hp || ac || bonus || type) && count === '1' && side === 'enemy'
+  const untouched = !(name || hp || ac || bonus || type || cr || xp) && count === '1' && side === 'enemy'
   const reset = () => {
     clear()
     setSide('enemy')
@@ -73,12 +83,15 @@ export function AddPanel({
     clear()
   }
 
+  const enteredXp = readXp(xp)
   const entered: Monster = {
     name: name.trim(),
     hp: Math.trunc(Number(hp)) || 0,
     ac: Math.trunc(Number(ac)) || 0,
     init: Math.trunc(Number(bonus)) || 0,
     ...(kind === 'monster' && type ? { type } : {}),
+    ...(kind === 'monster' && cr ? { cr } : {}),
+    ...(kind === 'monster' && enteredXp !== undefined ? { xp: enteredXp } : {}),
   }
 
   /** null, wenn Pflichtangaben fehlen */
@@ -106,6 +119,8 @@ export function AddPanel({
         name: m.name, kind, maxHp: m.hp, ac: m.ac, initiativeBonus: m.init,
         ...(kind === 'monster' ? { side } : {}),
         ...(m.type ? { type: m.type } : {}),
+        ...(m.cr ? { cr: m.cr } : {}),
+        ...(m.xp !== undefined ? { xp: m.xp } : {}),
         ...(kind === 'pc' && className ? { class: className } : {}),
       },
       n,
@@ -183,7 +198,7 @@ export function AddPanel({
                 >
                   <Token c={{ ...m, kind: 'monster', side }} />
                   <span>{m.name}</span>
-                  <small>{ownMonsters.includes(m) && 'Own · '}AC {m.ac} · HP {m.hp}</small>
+                  <small>{ownMonsters.includes(m) && 'Own · '}AC {m.ac} · HP {m.hp}{crOf(m) && ` · CR ${crOf(m)}`}</small>
                 </li>
               ))}
             </ul>
@@ -200,6 +215,7 @@ export function AddPanel({
           <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
           <NumberField label="Count" value={count} onChange={setCount} />
         </div>
+        {kind === 'monster' && <ChallengeFields cr={cr} onCr={setCr} xp={xp} onXp={setXp} />}
         <div className="row">
           <button type="submit" className="primary">{submitLabel}</button>
         </div>

@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { crOf } from '../domain/challenge'
 import * as combat from '../domain/combat'
 import { isBuff } from '../domain/conditions'
 import { creatureTypeOf, describe, healthState, roleOf, titleCase } from '../domain/identity'
 import {
-  CLASS_NAMES, CREATURE_TYPES, type ClassName, type Combat, type Combatant, type Condition, type CreatureType,
+  CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type Combat, type Combatant, type Condition, type CreatureType,
 } from '../domain/types'
+import { ChallengeFields, readXp } from './ChallengeFields'
 import { ConditionPicker } from './ConditionPicker'
 import { NotesPanel } from './NotesPanel'
 import { NumberField } from './NumberField'
@@ -299,6 +301,7 @@ function Summary({ c, expanded, next }: { c: Combatant; expanded: boolean; next:
   const dying = combat.deathState(c)
   const down = health === 'down'
   const { successes, failures } = c.deathSaves
+  const cr = c.kind === 'monster' && crOf(c)
   return (
     <>
       <Token c={c} down={down} dead={dying ? dying === 'dead' : down} />
@@ -306,6 +309,7 @@ function Summary({ c, expanded, next }: { c: Combatant; expanded: boolean; next:
         <strong>{c.name}</strong>
         <small>
           <span className="role">{describe(c)}</span>
+          {cr && <> · <span className="together">CR {cr}</span></>}
           {health !== 'healthy' && <b className="bad"> · {dying ? titleCase(dying) : down ? 'Down' : 'Bloodied'}</b>}
           {next && <b className="next"> · Up next</b>}
         </small>
@@ -345,6 +349,8 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
   const [side, setSide] = useState(combat.sideOf(c))
   const [type, setType] = useState<CreatureType | ''>(creatureTypeOf(c) ?? '')
   const [className, setClassName] = useState<ClassName | ''>(c.class ?? '')
+  const [cr, setCr] = useState<ChallengeRating | ''>(crOf(c) ?? '')
+  const [xp, setXp] = useState(c.xp?.toString() ?? '')
 
   return (
     <form
@@ -357,7 +363,7 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
             maxHp: Math.max(1, Math.trunc(Number(maxHp)) || c.maxHp),
             ac: Math.trunc(Number(ac)) || 0,
             initiativeBonus: Math.trunc(Number(bonus)) || 0,
-            ...(c.kind === 'monster' ? { side, type: type || undefined } : { class: className || undefined }),
+            ...(c.kind === 'monster' ? { side, type: type || undefined, cr: cr || undefined, xp: readXp(xp) } : { class: className || undefined }),
           }),
         )
         onDone()
@@ -378,6 +384,7 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
         <NumberField label="Max HP" value={maxHp} onChange={setMaxHp} />
         <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
       </div>
+      {c.kind === 'monster' && <ChallengeFields cr={cr} onCr={setCr} xp={xp} onXp={setXp} />}
       <button type="submit">Save</button>
     </form>
   )

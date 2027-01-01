@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import {
   addGroup, deleteGroup, deleteMember, longRest, needsRest, newGroup, renameGroup, saveMember,
 } from '../domain/adventures'
+import { crOf } from '../domain/challenge'
 import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
 import { creatureTypeOf, titleCase } from '../domain/identity'
@@ -226,7 +227,7 @@ export function MonsterPanel({ data, setData }: SharedProps) {
               <Token c={{ ...m, kind: 'monster' }} />
               <span className="entry">
                 <strong>{m.name}</strong>
-                <small>{creatureTypeOf(m) && `${titleCase(creatureTypeOf(m)!)} · `}AC {m.ac} · HP {m.hp}</small>
+                <small>{creatureTypeOf(m) && `${titleCase(creatureTypeOf(m)!)} · `}AC {m.ac} · HP {m.hp}{crOf(m) && ` · CR ${crOf(m)}`}</small>
               </span>
               <button
                 className="remove"

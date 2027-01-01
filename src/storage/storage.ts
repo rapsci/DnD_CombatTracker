@@ -1,6 +1,6 @@
 import { newAdventure, newGroup } from '../domain/adventures'
 import {
-  CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type PartyMember, type Template,
+  CHALLENGE_RATINGS, CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type PartyMember, type Template,
 } from '../domain/types'
 
 export const STORAGE_KEY = 'dnd-combat-tracker'
@@ -26,10 +26,12 @@ const isTemplate = (v: unknown): v is Template & Obj =>
   isObj(v) && isStr(v.name) && (v.kind === 'pc' || v.kind === 'monster') &&
   isNum(v.maxHp) && isNum(v.ac) && isNum(v.initiativeBonus) &&
   isOptional(v.side, ['ally', 'enemy']) && isOptional(v.type, CREATURE_TYPES) && isOptional(v.class, CLASS_NAMES) &&
+  isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp) &&
   (v.note === undefined || isStr(v.note)) && (v.counters === undefined || listOf(v.counters, isCounter))
 
 const isMonster = (v: unknown) =>
-  isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init) && isOptional(v.type, CREATURE_TYPES)
+  isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init) && isOptional(v.type, CREATURE_TYPES) &&
+  isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp)
 
 const isCondition = (v: unknown) =>
   isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&

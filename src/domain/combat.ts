@@ -15,6 +15,7 @@ const unused = ({ used: _, ...counter }: Counter): Counter => counter
 export const toTemplate = (t: Template): Template => ({
   name: t.name, kind: t.kind, maxHp: t.maxHp, ac: t.ac, initiativeBonus: t.initiativeBonus,
   ...(t.side ? { side: t.side } : {}), ...(t.type ? { type: t.type } : {}), ...(t.class ? { class: t.class } : {}),
+  ...(t.cr ? { cr: t.cr } : {}), ...(t.xp !== undefined ? { xp: t.xp } : {}),
   ...(t.note ? { note: t.note } : {}), ...(t.counters ? { counters: t.counters.map(unused) } : {}),
 })
 
