@@ -1,4 +1,4 @@
-import { emptyCombat } from './combat'
+import { emptyCombat, exhaustionOf } from './combat'
 import { newId } from './id'
 import { saveMonster } from './monsters'
 import type { Adventure, AppData, PartyGroup, PartyMember } from './types'
@@ -52,10 +52,15 @@ export const deleteGroup = (adventure: Adventure, id: string): Adventure => ({
   parties: adventure.parties.filter((g) => g.id !== id),
 })
 
-/** Volle HP und 0 Temp HP werden weggelassen, so bleibt "voll" auch nach einem Level-up voll. */
-function withHp(member: PartyMember, hp: number, tempHp: number): PartyMember {
-  const { hp: _, tempHp: __, ...rest } = member
-  return { ...rest, ...(hp < member.maxHp ? { hp: Math.max(0, hp) } : {}), ...(tempHp > 0 ? { tempHp } : {}) }
+/** Volle HP und Nullen werden weggelassen, so bleibt "voll" auch nach einem Level-up voll. */
+function withState(member: PartyMember, hp: number, tempHp: number, exhaustion: number): PartyMember {
+  const { hp: _, tempHp: __, exhaustion: ___, ...rest } = member
+  return {
+    ...rest,
+    ...(hp < member.maxHp ? { hp: Math.max(0, hp) } : {}),
+    ...(tempHp > 0 ? { tempHp } : {}),
+    ...(exhaustion > 0 ? { exhaustion: Math.min(6, exhaustion) } : {}),
+  }
 }
 
 /**
@@ -65,23 +70,34 @@ function withHp(member: PartyMember, hp: number, tempHp: number): PartyMember {
 export const saveMember = (adventure: Adventure, groupId: string, member: PartyMember): Adventure =>
   updateGroup(adventure, groupId, (g) => {
     const old = g.members.find((p) => p.name === member.name)
-    const next = withHp({ ...member, id: old?.id ?? member.id }, member.hp ?? member.maxHp, old?.tempHp ?? 0)
+    const next = withState(
+      { ...member, id: old?.id ?? member.id },
+      member.hp ?? member.maxHp,
+      old?.tempHp ?? 0,
+      member.exhaustion ?? old?.exhaustion ?? 0,
+    )
     return { ...g, members: old ? g.members.map((p) => (p === old ? next : p)) : [...g.members, next] }
   })
 
-/** Überträgt HP und Temp HP aus dem Kampf zu den Charakteren. */
+/** Überträgt HP, Temp HP und Exhaustion aus dem Kampf zu den Charakteren. */
 export function syncParty(adventure: Adventure): Adventure {
   const fighting = new Map(adventure.combat.combatants.map((c) => [c.memberId, c]))
   const sync = (m: PartyMember) => {
     const c = fighting.get(m.id)
-    return c ? withHp(m, c.hp >= c.maxHp ? m.maxHp : c.hp, c.tempHp) : m
+    return c ? withState(m, c.hp >= c.maxHp ? m.maxHp : c.hp, c.tempHp, exhaustionOf(c)) : m
   }
   return { ...adventure, parties: adventure.parties.map((g) => ({ ...g, members: g.members.map(sync) })) }
 }
 
-/** Volle HP, keine Temp HP. */
+/** Volle HP, keine Temp HP, eine Stufe Exhaustion weniger. */
 export const longRest = (adventure: Adventure, groupId: string): Adventure =>
-  updateGroup(adventure, groupId, (g) => ({ ...g, members: g.members.map((m) => withHp(m, m.maxHp, 0)) }))
+  updateGroup(adventure, groupId, (g) => ({
+    ...g,
+    members: g.members.map((m) => withState(m, m.maxHp, 0, (m.exhaustion ?? 0) - 1)),
+  }))
+
+/** Ob ein Long rest bei diesem Charakter etwas ändert */
+export const needsRest = (m: PartyMember): boolean => m.hp !== undefined || !!m.tempHp || !!m.exhaustion
 
 export const deleteMember = (adventure: Adventure, groupId: string, memberId: string): Adventure =>
   updateGroup(adventure, groupId, (g) => ({ ...g, members: g.members.filter((p) => p.id !== memberId) }))

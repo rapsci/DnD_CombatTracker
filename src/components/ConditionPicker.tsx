@@ -1,14 +1,14 @@
 import { useId, useState } from 'react'
-import { expiryRound } from '../domain/combat'
+import { expiryRound, isConcentrating, type Duration } from '../domain/combat'
 import { conditionName, searchConditions } from '../domain/conditions'
-import type { Combat, Combatant, Condition } from '../domain/types'
+import type { Combat, Combatant } from '../domain/types'
 import { NumberField } from './NumberField'
 
 interface Props {
   state: Combat
   /** fehlt, wenn mehrere Ziele gewählt sind */
   target?: Combatant
-  onPick: (name: string, duration: Pick<Condition, 'rounds' | 'by' | 'at'>) => void
+  onPick: (name: string, duration: Duration) => void
 }
 
 export function ConditionPicker({ state, target, onPick }: Props) {
@@ -16,6 +16,8 @@ export function ConditionPicker({ state, target, onPick }: Props) {
   const [moment, setMoment] = useState<'start' | 'end'>('end')
   /** ID, leer = der eigene Zug des Ziels */
   const [by, setBy] = useState('')
+  /** ID dessen, an dessen Concentration der Effekt hängt, leer = an keiner */
+  const [heldBy, setHeldBy] = useState('')
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   // -1 = nichts gewählt, damit Enter im leeren Feld nichts setzt
@@ -29,13 +31,21 @@ export function ConditionPicker({ state, target, onPick }: Props) {
 
   const count = Math.floor(Number(rounds))
   const caster = state.combatants.find((c) => c.id === by)
+  const concentrating = state.combatants.filter(isConcentrating)
+  const holder = concentrating.find((c) => c.id === heldBy)
   const owner = caster ?? target
   const ends = owner ? expiryRound(state, owner.id, moment, count) : null
   const whose = owner ? `${owner.name}'s` : "each target's"
 
   const apply = (name: string) => {
-    onPick(name, { rounds: count, ...(caster ? { by } : {}), ...(moment === 'start' ? { at: moment } : {}) })
+    onPick(name, {
+      rounds: count,
+      ...(caster ? { by } : {}),
+      ...(moment === 'start' ? { at: moment } : {}),
+      ...(holder ? { heldBy } : {}),
+    })
     setText('')
+    setHeldBy('')
     setRounds('')
     setCursor(-1)
     setOpen(false)
@@ -101,6 +111,15 @@ export function ConditionPicker({ state, target, onPick }: Props) {
             </select>
           </label>
         </div>
+      )}
+      {concentrating.length > 0 && (
+        <label className="field">
+          <span>Ends with the concentration of</span>
+          <select value={holder ? heldBy : ''} onChange={(e) => setHeldBy(e.target.value)}>
+            <option value="">Nobody</option>
+            {concentrating.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
       )}
       {options.length > 0 && (
         <ul className="dropdown inline" id={listId} role="listbox">

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  addGroup, deleteGroup, deleteMember, longRest, newGroup, renameGroup, saveMember,
+  addGroup, deleteGroup, deleteMember, longRest, needsRest, newGroup, renameGroup, saveMember,
 } from '../domain/adventures'
 import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
@@ -92,6 +92,7 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
   const [hp, setHp] = useState('')
   /** null = nicht angefasst, dann gilt der Stand des Charakters mit diesem Namen */
   const [hpNow, setHpNow] = useState<string | null>(null)
+  const [exhaustion, setExhaustion] = useState<string | null>(null)
   const [ac, setAc] = useState('')
   const [bonus, setBonus] = useState('')
   const [className, setClassName] = useState<ClassName | ''>('')
@@ -104,11 +105,13 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
   // Im Kampf bestimmt die Karte die HP, eine Eingabe hier ginge mit der nächsten Änderung verloren
   const fighting = !!existing && !missing(existing)
   const shownHp = (fighting ? null : hpNow) ?? existing?.hp?.toString() ?? ''
+  const shownExhaustion = (fighting ? null : exhaustion) ?? existing?.exhaustion?.toString() ?? ''
 
   const edit = (p: PartyMember) => {
     setName(p.name)
     setHp(String(p.maxHp))
     setHpNow(null)
+    setExhaustion(null)
     setAc(String(p.ac))
     setBonus(String(p.initiativeBonus))
     setClassName(p.class ?? '')
@@ -124,11 +127,13 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
       ac: Math.trunc(Number(ac)) || 0, initiativeBonus: Math.trunc(Number(bonus)) || 0,
       ...(className ? { class: className } : {}),
       ...(shownHp.trim() ? { hp: Math.max(0, Math.trunc(Number(shownHp))) } : {}),
+      exhaustion: Math.trunc(Number(shownExhaustion)) || 0,
     }
     setAdventure((a) => saveMember(a, group.id, member))
     setName('')
     setHp('')
     setHpNow(null)
+    setExhaustion(null)
     setAc('')
     setBonus('')
     setClassName('')
@@ -150,6 +155,7 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
                       HP {p.hp === undefined ? p.maxHp : <b className="bad">{p.hp}/{p.maxHp}</b>}
                     </span>
                     {p.tempHp !== undefined && <span className="together"> +{p.tempHp} temp</span>}
+                    {p.exhaustion !== undefined && <span className="together"> · Exhaustion {p.exhaustion}</span>}
                   </small>
                 </span>
                 <button aria-label={`Edit ${p.name}`} onClick={() => edit(p)}>Edit</button>
@@ -172,16 +178,17 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
               Add whole group
             </button>
             <button
-              disabled={!group.members.every(missing) || !group.members.some((p) => p.hp !== undefined || p.tempHp)}
+              disabled={!group.members.every(missing) || !group.members.some(needsRest)}
               onClick={() =>
-                confirm(`Long rest: restore all HP of "${group.name}"?`) && setAdventure((a) => longRest(a, group.id))
+                confirm(`Long rest: restore all HP of "${group.name}" and lower exhaustion by 1?`) &&
+                setAdventure((a) => longRest(a, group.id))
               }
             >
               Long rest
             </button>
           </div>
           <small className="hint">
-            HP carry over from combat. {group.members.every(missing) ? '' : 'Long rest is available after the combat.'}
+            HP and exhaustion carry over from combat. {group.members.every(missing) ? '' : 'Long rest is available after the combat.'}
           </small>
         </>
       )}
@@ -194,8 +201,13 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
         <div className="row">
           <NumberField label="AC" value={ac} onChange={setAc} />
           <NumberField label="Max HP" value={hp} onChange={setHp} />
-          <NumberField label="HP now" value={shownHp} onChange={setHpNow} placeholder="Full" disabled={fighting} />
           <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
+        </div>
+        <div className="row">
+          <NumberField label="HP now" value={shownHp} onChange={setHpNow} placeholder="Full" disabled={fighting} />
+          <NumberField
+            label="Exhaustion" value={shownExhaustion} onChange={setExhaustion} placeholder="None" disabled={fighting}
+          />
         </div>
         <button type="submit">Save character</button>
       </form>

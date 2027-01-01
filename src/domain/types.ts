@@ -34,6 +34,8 @@ export interface Condition {
   by?: string
   /** zählt am Anfang statt am Ende des Zuges */
   at?: 'start'
+  /** ID des Wirkers; endet dessen Concentration, endet auch dieser Effekt */
+  heldBy?: string
   /** nur Exhaustion: 1–6 */
   level?: number
 }
@@ -97,6 +99,8 @@ export interface PartyMember extends Template {
   /** Stand nach dem letzten Kampf; fehlt = volle HP */
   hp?: number
   tempHp?: number
+  /** Stufe 1–6, bleibt nach dem Kampf; fehlt = keine */
+  exhaustion?: number
 }
 
 export interface SavedEncounter {

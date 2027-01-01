@@ -169,7 +169,7 @@ export function CombatantCard({ c, state, change, target }: Props) {
                 >
                   {k.name}
                   {k.level !== undefined && ` ${k.level}`}
-                  {k.rounds === undefined ? ' ∞' : ` (${k.rounds} rd${turnOf(k, state)})`} ✕
+                  {k.rounds === undefined ? ' ∞' : ` (${k.rounds} rd${turnOf(k, state)})`}{holderOf(k, state)} ✕
                 </button>
               ))}
             </div>
@@ -283,6 +283,12 @@ function turnOf({ by, at }: Condition, state: Combat): string {
   if (!by && !at) return ''
   const caster = state.combatants.find((c) => c.id === by)
   return `, ${at ?? 'end'} of ${caster ? `${caster.name}'s` : 'own'} turn`
+}
+
+/** Wessen Concentration den Effekt hält, z. B. ", Mira's concentration" */
+function holderOf({ heldBy }: Condition, state: Combat): string {
+  const holder = state.combatants.find((c) => c.id === heldBy)
+  return holder ? `, ${holder.name}'s concentration` : ''
 }
 
 /** Alles, was man auch bei zugeklappter Karte sehen muss. Nur spans, weil es in einem Button steht. */

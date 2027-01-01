@@ -3,7 +3,7 @@ import {
   addAdventure, addGroup, deleteAdventure, deleteGroup, deleteMember, longRest, newAdventure, newGroup, renameGroup,
   mergeData, saveMember, updateAdventure,
 } from './adventures'
-import { addCombatants, addMember, damage, emptyCombat, heal, setTempHp } from './combat'
+import { addCombatants, addMember, damage, emptyCombat, heal, removeCondition, setCondition, setTempHp } from './combat'
 import { applyCombat, undo } from './history'
 import type { AppData, PartyMember } from './types'
 
@@ -111,6 +111,29 @@ describe('HP between combats', () => {
     expect(hpOf(a)).toEqual([undefined, 1])
     a = applyCombat(a, (c) => damage(c, id, 6))
     expect(hpOf(a)).toEqual([15, undefined])
+  })
+
+  it('keep exhaustion, which a long rest lowers by one', () => {
+    const levelOf = (a: typeof start) => a.parties[0].members[0].exhaustion
+    const tire = (a: typeof start) => applyCombat(a, (c) => setCondition(c, id, 'Exhaustion'))
+    const tired = tire(tire(fighting))
+    expect([levelOf(tired), levelOf(undo(tired))]).toEqual([2, 1])
+    expect(levelOf(applyCombat(tired, (c) => removeCondition(c, id, 'Exhaustion')))).toBe(undefined)
+
+    const cleared = applyCombat(tired, () => emptyCombat)
+    const again = addMember(cleared.combat, cleared.parties[0].members[0]).combatants[0]
+    expect(again.conditions).toEqual([{ name: 'Exhaustion', level: 2 }])
+    const group = cleared.parties[0].id
+    const rested = longRest(cleared, group)
+    expect([levelOf(rested), levelOf(longRest(rested, group))]).toEqual([1, undefined])
+  })
+
+  it('keep exhaustion when the character is updated, unless it is changed', () => {
+    const group = start.parties[0].id
+    const tired = saveMember(start, group, { ...aria, exhaustion: 3 })
+    const levelAfter = (m: PartyMember) => saveMember(tired, group, m).parties[0].members[0].exhaustion
+    expect([levelAfter(aria), levelAfter({ ...aria, exhaustion: 0 }), levelAfter({ ...aria, exhaustion: 9 })])
+      .toEqual([3, undefined, 6])
   })
 
   it('adds nobody twice', () => {

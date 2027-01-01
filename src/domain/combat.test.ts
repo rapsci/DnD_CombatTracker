@@ -247,6 +247,53 @@ describe('concentration', () => {
   })
 })
 
+describe('effects held by concentration', () => {
+  /** A konzentriert sich und hält Bless auf B und C; C hat zusätzlich einen eigenen Effekt */
+  const blessed = () => {
+    let c = three()
+    const a = byName(c, 'A').id
+    c = setCondition(c, a, 'Concentration', { rounds: 2 })
+    for (const n of ['B', 'C']) c = setCondition(c, byName(c, n).id, 'Bless', { heldBy: a })
+    return { c: setCondition(c, byName(c, 'C').id, 'Prone'), a }
+  }
+  const effects = (c: Combat) => ['B', 'C'].map((n) => byName(c, n).conditions.map((k) => k.name))
+
+  it('stay while the caster keeps concentrating', () => {
+    const { c, a } = blessed()
+    expect(effects(keepConcentration(damage(c, a, 5), a))).toEqual([['Bless'], ['Bless', 'Prone']])
+  })
+
+  it('end on all targets however the concentration ends', () => {
+    const { c, a } = blessed()
+    const ends: Combat[] = [
+      removeCondition(c, a, 'Concentration'),
+      damage(c, a, 99),
+      setCondition(c, a, 'Stunned'),
+      setCondition(c, a, 'Concentration'),
+      removeCombatant(c, a),
+      // zwei Runden, gezählt am Ende des Zuges von A
+      [1, 2, 3, 4, 5].reduce(nextTurn, c),
+    ]
+    for (const ended of ends) expect(effects(ended)).toEqual([[], ['Prone']])
+  })
+
+  it('leave the effects of other casters alone', () => {
+    const { c, a } = blessed()
+    const b = byName(c, 'B').id
+    let both = setCondition(c, b, 'Concentration')
+    both = setCondition(both, a, 'Haste', { heldBy: b })
+    both = removeCondition(both, a, 'Concentration')
+    expect(byName(both, 'A').conditions).toEqual([{ name: 'Haste', heldBy: b }])
+  })
+
+  it('end concentration only when the condition incapacitates', () => {
+    const { c, a } = blessed()
+    const keeps = (name: string) => byName(setCondition(c, a, name), 'A').conditions.some((k) => k.name === 'Concentration')
+    expect(['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious'].filter(keeps)).toEqual([])
+    expect(keeps('Poisoned')).toBe(true)
+  })
+})
+
 describe('death saves', () => {
   const dying = () => {
     const c = addCombatants(emptyCombat, template('Hero', 'pc'))

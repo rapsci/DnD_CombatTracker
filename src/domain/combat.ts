@@ -27,8 +27,18 @@ function insertByInitiative(list: Combatant[], c: Combatant): Combatant[] {
 }
 
 const CONCENTRATION = 'Concentration'
+const EXHAUSTION = 'Exhaustion'
 
-const isConcentrating = (c: Combatant) => c.conditions.some((k) => k.name === CONCENTRATION)
+/** 0 = keine */
+export const exhaustionOf = (c: Combatant): number => {
+  const condition = c.conditions.find((k) => k.name === EXHAUSTION)
+  return condition ? (condition.level ?? 1) : 0
+}
+
+/** Wer davon betroffen ist, kann sich nicht konzentrieren. */
+const INCAPACITATING = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious']
+
+export const isConcentrating = (c: Combatant) => c.conditions.some((k) => k.name === CONCENTRATION)
 
 /** Leere Liste = kein offener Save, dann fällt das Feld weg. */
 function withSaves(c: Combatant, dcs: number[]): Combatant {
@@ -39,10 +49,25 @@ function withSaves(c: Combatant, dcs: number[]): Combatant {
 /** Endet Concentration, egal wodurch, verfallen auch ihre offenen Saves. */
 const settle = (c: Combatant) => (c.concentrationDcs && !isConcentrating(c) ? withSaves(c, []) : c)
 
-const update = (combat: Combat, id: string, fn: (c: Combatant) => Combatant): Combat => ({
+/** Entfernt überall die Effekte, für die die Bedingung gilt. */
+const dropEffects = (combat: Combat, ended: (k: Condition) => boolean): Combat => ({
   ...combat,
-  combatants: combat.combatants.map((c) => (c.id === id ? settle(fn(c)) : c)),
+  combatants: combat.combatants.map((c) =>
+    c.conditions.some(ended) ? settle({ ...c, conditions: c.conditions.filter((k) => !ended(k)) }) : c,
+  ),
 })
+
+/** Endet die Concentration eines Wirkers, egal wodurch, enden ihre Effekte auf allen Zielen. */
+function dropUnheld(combat: Combat): Combat {
+  const casters = new Set(combat.combatants.filter(isConcentrating).map((c) => c.id))
+  return dropEffects(combat, (k) => k.heldBy !== undefined && !casters.has(k.heldBy))
+}
+
+const update = (combat: Combat, id: string, fn: (c: Combatant) => Combatant): Combat =>
+  dropUnheld({
+    ...combat,
+    combatants: combat.combatants.map((c) => (c.id === id ? settle(fn(c)) : c)),
+  })
 
 /** "Goblin 3" -> "Goblin", wenn es zur Nummerierung gehört */
 function numberOf(name: string, base: string): number | null {
@@ -57,7 +82,7 @@ export function addCombatants(
   combat: Combat,
   template: Template,
   count = 1,
-  start: Pick<Partial<Combatant>, 'hp' | 'tempHp' | 'memberId'> = {},
+  start: Pick<Partial<Combatant>, 'hp' | 'tempHp' | 'memberId' | 'conditions'> = {},
 ): Combat {
   const base = template.name.trim()
   const used = combat.combatants.map((c) => numberOf(c.name, base)).filter((n): n is number => n !== null)
@@ -99,6 +124,7 @@ export const addMember = (combat: Combat, member: PartyMember): Combat =>
     ? combat
     : addCombatants(combat, member, 1, {
         memberId: member.id, hp: member.hp ?? member.maxHp, tempHp: member.tempHp ?? 0,
+        conditions: member.exhaustion ? [{ name: EXHAUSTION, level: member.exhaustion }] : [],
       })
 
 /** Ersetzt einen Combatant und sortiert ihn nur dann neu ein, wenn sich seine Initiative ändert. */
@@ -167,7 +193,7 @@ type Moment = 'start' | 'end'
 /** Zählt alle Effekte herunter, die an diesem Moment im Zug von ownerId hängen, egal auf wem sie liegen. */
 function tick(combat: Combat, ownerId: string, at: Moment): Combat {
   const counts = (c: Combatant, k: Condition) => (k.by ?? c.id) === ownerId && (k.at ?? 'end') === at
-  return {
+  return dropUnheld({
     ...combat,
     combatants: combat.combatants.map((c) =>
       settle({
@@ -177,7 +203,7 @@ function tick(combat: Combat, ownerId: string, at: Moment): Combat {
           .filter((k) => k.rounds === undefined || k.rounds > 0),
       }),
     ),
-  }
+  })
 }
 
 const startTurn = (combat: Combat, id: string): Combat =>
@@ -250,9 +276,9 @@ export function removeCombatant(combat: Combat, id: string): Combat {
     .map((c) => ({ ...c, conditions: c.conditions.map((k) => (k.by === id ? own(k) : k)) }))
   if (!combatants.length) return emptyCombat
   if (next.round > 0 && next.activeId === null) {
-    return { ...next, combatants, activeId: (combatants.find(takesTurns) ?? combatants[0]).id }
+    next = { ...next, activeId: (combatants.find(takesTurns) ?? combatants[0]).id }
   }
-  return { ...next, combatants }
+  return dropUnheld({ ...next, combatants })
 }
 
 /** Regel 2024: halber Schaden, mindestens 10, höchstens 30 */
@@ -331,14 +357,15 @@ export function editCombatant(combat: Combat, id: string, changes: Omit<Template
   return place(combat, next)
 }
 
-/** Setzt eine Condition oder ersetzt die vorhandene gleichen Namens. Exhaustion steigt dabei um eine Stufe. */
-export const setCondition = (
-  combat: Combat,
-  id: string,
-  name: string,
-  options: Pick<Condition, 'rounds' | 'by' | 'at'> = {},
-): Combat =>
-  update(combat, id, (c) => {
+/** Dauer eines Effekts */
+export type Duration = Pick<Condition, 'rounds' | 'by' | 'at' | 'heldBy'>
+
+/**
+ * Setzt eine Condition oder ersetzt die vorhandene gleichen Namens. Exhaustion steigt dabei um eine Stufe. Neue
+ * Concentration = neuer Zauber: Die offenen Saves und die Effekte des alten enden.
+ */
+export const setCondition = (combat: Combat, id: string, name: string, options: Duration = {}): Combat =>
+  update(name === CONCENTRATION ? dropEffects(combat, (k) => k.heldBy === id) : combat, id, (c) => {
     const current = c.conditions.find((k) => k.name === name)
     const condition = {
       name,
@@ -349,12 +376,13 @@ export const setCondition = (
             ...(options.at ? { at: options.at } : {}),
           }
         : {}),
-      ...(name === 'Exhaustion' ? { level: Math.min(6, (current?.level ?? 0) + 1) } : {}),
+      ...(options.heldBy && name !== CONCENTRATION ? { heldBy: options.heldBy } : {}),
+      ...(name === EXHAUSTION ? { level: Math.min(6, exhaustionOf(c) + 1) } : {}),
     }
+    const conditions = current ? c.conditions.map((k) => (k.name === name ? condition : k)) : [...c.conditions, condition]
     return {
-      // neue Concentration = neuer Zauber, die Saves des alten zählen nicht mehr
       ...(name === CONCENTRATION ? withSaves(c, []) : c),
-      conditions: current ? c.conditions.map((k) => (k.name === name ? condition : k)) : [...c.conditions, condition],
+      conditions: INCAPACITATING.includes(name) ? conditions.filter((k) => k.name !== CONCENTRATION) : conditions,
     }
   })
 

@@ -129,6 +129,19 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"note":"flees"', '"note":1'))).toThrow()
   })
 
+  it('keeps exhaustion and effects held by concentration', () => {
+    const fight = addCombatants(emptyCombat, wolf)
+    const id = fight.combatants[0].id
+    const data = withAdventure({
+      combat: setCondition(setCondition(fight, id, 'Concentration'), id, 'Haste', { heldBy: id }),
+      parties: [newGroup('Party', [{ ...aria, id: 'p1', exhaustion: 2 }])],
+    })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"exhaustion":2', '"exhaustion":"2"'))).toThrow()
+    expect(() => deserialize(text.replace(`"heldBy":"${id}"`, '"heldBy":1'))).toThrow()
+  })
+
   it('remembers when the last backup was made', () => {
     const storage = fake()
     const day = 24 * 60 * 60 * 1000

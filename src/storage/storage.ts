@@ -34,7 +34,7 @@ const isMonster = (v: unknown) =>
 const isCondition = (v: unknown) =>
   isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&
   isOptionalNum(v.rounds) && isOptionalNum(v.level) &&
-  (v.by === undefined || isStr(v.by)) && isOptional(v.at, ['start'])
+  (v.by === undefined || isStr(v.by)) && isOptional(v.at, ['start']) && (v.heldBy === undefined || isStr(v.heldBy))
 
 const isCombatant = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && (v.initiative === null || isNum(v.initiative)) &&
@@ -46,7 +46,8 @@ const isCombatant = (v: unknown) =>
 const isCombat = (v: unknown): v is Combat =>
   isObj(v) && listOf(v.combatants, isCombatant) && (v.activeId === null || isStr(v.activeId)) && isNum(v.round)
 
-const isMember = (v: unknown) => isTemplate(v) && isStr(v.id) && isOptionalNum(v.hp) && isOptionalNum(v.tempHp)
+const isMember = (v: unknown) =>
+  isTemplate(v) && isStr(v.id) && isOptionalNum(v.hp) && isOptionalNum(v.tempHp) && isOptionalNum(v.exhaustion)
 
 const isGroup = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.members, isMember)
 
