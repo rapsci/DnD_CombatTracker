@@ -40,7 +40,7 @@ interface Skull {
   /** Lage in der Szene */
   at: string
   bone: string
-  /** Öffnungen, durch die der Glutschein zu sehen ist */
+  /** Löcher, durch die man den Hintergrund sieht */
   gaps: string
 }
 
@@ -107,11 +107,17 @@ const RIGHT: Half = {
 const Side = ({ far, ground, skull }: Half) => (
   <svg viewBox="0 0 700 300">
     <path className="far" d={far} />
-    <g className="near" filter="url(#melt)">
+    {skull && (
+      // Erst nach dem Filter ausgestanzt, sonst liefen die Löcher wieder zu
+      <mask id="holes" maskUnits="userSpaceOnUse" x="-100" y="-200" width="900" height="600">
+        <path fill="#fff" d="M-100-200H800V400H-100Z" />
+        <path fill="#000" d={skull.gaps} transform={skull.at} />
+      </mask>
+    )}
+    <g className="near" filter="url(#melt)" mask={skull && 'url(#holes)'}>
       <path d={ground} />
       {skull && <path d={skull.bone} transform={skull.at} />}
     </g>
-    {skull && <path className="gaps" d={skull.gaps} transform={skull.at} />}
   </svg>
 )
 

@@ -99,7 +99,6 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .backdrop svg:last-child { right: 0; }
 .backdrop .far { fill: #19110c; }
 .backdrop .near { fill: #120c09; }
-.backdrop .gaps { fill: #2a1910; }
 
 /* Token wie auf der Battlemap: Ring = Seite, Füllung = Kreaturentyp */
 .player { --side: var(--player); --side-text: var(--player); }
