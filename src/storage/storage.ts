@@ -1,4 +1,4 @@
-import { newAdventure, newGroup } from '../domain/adventures'
+import { fillDeathSaves, newAdventure, newGroup } from '../domain/adventures'
 import { newEncounter } from '../domain/encounters'
 import { MAX_LEVEL } from '../domain/levels'
 import {
@@ -110,6 +110,11 @@ export function serialize(data: AppData): string {
 
 /** Wirft, wenn der Text kein gültiger Stand dieser App ist. */
 export function deserialize(text: string): AppData {
+  const data = parse(text)
+  return { ...data, adventures: data.adventures.map(fillDeathSaves) }
+}
+
+function parse(text: string): AppData {
   const v: unknown = JSON.parse(text)
   // eigene Monster fehlen bei frühen Ständen der Version 1
   if (isObj(v) && (v.monsters === undefined || listOf(v.monsters, isMonster))) {

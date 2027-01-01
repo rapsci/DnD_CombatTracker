@@ -120,7 +120,8 @@ export function saveMember(adventure: Adventure, groupId: string, member: PartyM
     member.hp ?? member.maxHp,
     old?.tempHp ?? 0,
     member.exhaustion ?? old?.exhaustion ?? 0,
-    old?.deathSaves,
+    // Wer hier erst auf 0 HP gesetzt wird, fängt mit den Death Saves an
+    old?.hp === 0 ? old.deathSaves : { successes: 0, failures: 0 },
   )
   return {
     ...updateGroup(adventure, groupId, (g) => ({
@@ -148,6 +149,22 @@ export function syncParty(adventure: Adventure, combat: Combat): Adventure {
     return c ? withFightState(m, c) : m
   }
   return { ...adventure, parties: adventure.parties.map((g) => ({ ...g, members: g.members.map(sync) })) }
+}
+
+/**
+ * Ältere Stände kennen die Death Saves nur im Kampf. Es zählt der zuletzt geöffnete Encounter (nur er hat ein Undo),
+ * sonst müssen sich alle einig sein.
+ */
+export function fillDeathSaves(adventure: Adventure): Adventure {
+  const fill = (m: PartyMember): PartyMember => {
+    if (m.hp !== 0 || m.deathSaves) return m
+    const fights = adventure.encounters.flatMap((e) =>
+      e.combat.combatants.filter((c) => c.memberId === m.id && c.hp === 0).map((c) => ({ c, last: e.history.length > 0 })))
+    const found = fights.find((f) => f.last)
+      ?? (new Set(fights.map((f) => deathState(f.c))).size === 1 ? fights[0] : undefined)
+    return found ? { ...m, deathSaves: found.c.deathSaves } : m
+  }
+  return { ...adventure, parties: adventure.parties.map((g) => ({ ...g, members: g.members.map(fill) })) }
 }
 
 /** Volle HP, keine Temp HP, eine Stufe Exhaustion weniger. */

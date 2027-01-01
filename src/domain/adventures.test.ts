@@ -181,7 +181,8 @@ describe('HP between combats', () => {
     expect(longRest(dead, party(dead).id).parties).toEqual(start.parties)
     const edited = (hp: number) => saveMember(dead, party(dead).id, { ...aria, hp })
     expect([state(edited(0)), state(edited(5)), party(edited(5)).members[0].deathSaves]).toEqual(['dead', null, undefined])
-    // Von Hand eingetragen oder aus einem älteren Stand
+    expect(state(saveMember(start, party(start).id, { ...aria, hp: 0 }))).toBe('dying')
+    // Aus einem älteren Stand
     expect(downState({ ...aria, hp: 0 })).toBe('down')
   })
 

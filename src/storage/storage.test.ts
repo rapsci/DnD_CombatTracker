@@ -170,6 +170,20 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"successes":3', '"successes":"3"'))).toThrow()
   })
 
+  it('takes missing death saves of older data from the combat', () => {
+    const down = { ...aria, id: 'p1', hp: 0 }
+    const fought = (failures: number, rest: Partial<Encounter> = {}) =>
+      ({ ...newEncounter('Ambush'), combat: addMember(emptyCombat, { ...down, deathSaves: { successes: 0, failures } }), ...rest })
+    const loaded = (...encounters: Encounter[]) => {
+      const data = withAdventure({ parties: [newGroup('Party', [down])] })
+      data.adventures[0].encounters = encounters
+      return deserialize(serialize(data)).adventures[0].parties[0].members[0].deathSaves?.failures
+    }
+    expect(loaded(fought(3, { finished: true }))).toBe(3)
+    expect(loaded(fought(3, { history: [emptyCombat] }), fought(1))).toBe(3)
+    expect([loaded(), loaded(fought(3), fought(1))]).toEqual([undefined, undefined])
+  })
+
   it('keeps what can be redone', () => {
     const data = withAdventure({ redo: [addCombatants(emptyCombat, wolf)] })
     const text = serialize(data)
