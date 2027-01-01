@@ -6,6 +6,7 @@ import {
   CLASS_NAMES, CREATURE_TYPES, type ClassName, type Combat, type Combatant, type Condition, type CreatureType,
 } from '../domain/types'
 import { ConditionPicker } from './ConditionPicker'
+import { NotesPanel } from './NotesPanel'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
@@ -27,9 +28,10 @@ export function CombatantCard({ c, state, change, target }: Props) {
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
-  const [panel, setPanel] = useState<'conditions' | 'edit' | null>(null)
+  const [panel, setPanel] = useState<'conditions' | 'edit' | 'notes' | null>(null)
   const [open, setOpen] = useState(false)
   const card = useRef<HTMLLIElement>(null)
+  const initiative = useRef<HTMLInputElement>(null)
   const bodyId = useId()
 
   const active = state.activeId === c.id
@@ -55,11 +57,10 @@ export function CombatantCard({ c, state, change, target }: Props) {
     if (value > 0) change((s) => fn(s, c.id, value))
     setAmount('')
   }
+  const typedRoll = draft === null || draft.trim() === '' ? null : Math.trunc(Number(draft))
+  const group = typedRoll === null ? [] : combat.sameKind(state, c.id)
   const commitRoll = () => {
-    if (draft !== null) {
-      const roll = draft.trim() === '' ? null : Math.trunc(Number(draft))
-      change((s) => combat.setRoll(s, c.id, roll))
-    }
+    if (draft !== null) change((s) => combat.setRoll(s, c.id, typedRoll))
     setDraft(null)
     setEditing(false)
   }
@@ -73,6 +74,7 @@ export function CombatantCard({ c, state, change, target }: Props) {
       <div className="card-head">
         <div className="init">
           <input
+            ref={initiative}
             className="initiative"
             type="number"
             aria-label={`Initiative roll of ${c.name}`}
@@ -107,6 +109,21 @@ export function CombatantCard({ c, state, change, target }: Props) {
       <div className="hpbar">
         <div style={{ width: `${c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 0}%` }} />
       </div>
+
+      {group.length > 1 && (
+        <div className="card-row">
+          <button
+            // hält den Fokus im Feld, sonst verschwindet der Button vor dem Klick
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              change((s) => combat.setRollForAll(s, c.id, typedRoll))
+              initiative.current?.blur()
+            }}
+          >
+            Use {typedRoll} for all {group.length} × {combat.baseName(c.name)}
+          </button>
+        </div>
+      )}
 
       {target && (
         <div className="card-row" role="group" aria-label={`Damage share of ${c.name}`}>
@@ -174,6 +191,26 @@ export function CombatantCard({ c, state, change, target }: Props) {
             </div>
           )}
 
+          {c.counters && (
+            <div className="saves counters">
+              {c.counters.map((k) => (
+                <div key={k.name} role="group" aria-label={`${k.name}, used`}>
+                  <span>{k.name} {k.eachTurn && <small>each turn</small>}</span>
+                  {Array.from({ length: k.max }, (_, i) => i + 1).map((n) => (
+                    <input
+                      key={n}
+                      type="checkbox"
+                      aria-label={`${k.name} use ${n}`}
+                      checked={(k.used ?? 0) >= n}
+                      onChange={(e) =>
+                        change((s) => combat.setCounterUsed(s, c.id, k.name, e.target.checked ? n : n - 1))}
+                    />
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="actions">
             <input
               className="amount"
@@ -213,6 +250,7 @@ export function CombatantCard({ c, state, change, target }: Props) {
               + Condition
             </button>
             <button aria-expanded={panel === 'edit'} onClick={() => setPanel(panel === 'edit' ? null : 'edit')}>Edit</button>
+            <button aria-expanded={panel === 'notes'} onClick={() => setPanel(panel === 'notes' ? null : 'notes')}>Notes</button>
             {combat.canMove(state, c.id, -1) && (
               <button aria-label="Move up (tie)" onClick={() => change((s) => combat.move(s, c.id, -1))}>↑</button>
             )}
@@ -229,6 +267,7 @@ export function CombatantCard({ c, state, change, target }: Props) {
               onPick={(name, duration) => change((s) => combat.setCondition(s, c.id, name, duration))}
             />
           )}
+          {panel === 'notes' && <NotesPanel c={c} change={change} />}
           {panel === 'edit' && <EditForm c={c} change={change} onDone={() => setPanel(null)} />}
         </div>
       )}
@@ -258,6 +297,7 @@ function Summary({ c, expanded }: { c: Combatant; expanded: boolean }) {
           <span className="role">{describe(c)}</span>
           {health !== 'healthy' && <b className="bad"> · {dying ? titleCase(dying) : down ? 'Down' : 'Bloodied'}</b>}
         </small>
+        {c.note && <small className="note">{c.note}</small>}
         {!expanded && dying === 'dying' && (
           <small>Death saves: {successes} passed, {failures} failed</small>
         )}

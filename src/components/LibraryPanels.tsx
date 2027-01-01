@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import {
   addGroup, deleteGroup, deleteMember, longRest, newGroup, renameGroup, saveMember,
 } from '../domain/adventures'
-import { addCombatants, addMember, isInCombat, toTemplate } from '../domain/combat'
+import { addCombatants, addMember, baseName, isInCombat, toTemplate } from '../domain/combat'
 import { newId } from '../domain/id'
 import { creatureTypeOf, titleCase } from '../domain/identity'
 import {
@@ -224,7 +224,7 @@ export function EncounterPanel({ adventure, setAdventure, change }: AdventurePro
     change((s) =>
       encounter.creatures.reduce((acc, t) => {
         const taken = acc.combatants.some((c) => c.name === t.name)
-        return addCombatants(acc, taken ? { ...t, name: t.name.replace(/ \d+$/, '') } : t)
+        return addCombatants(acc, taken ? { ...t, name: baseName(t.name) } : t)
       }, s),
     )
 

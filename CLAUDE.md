@@ -21,6 +21,8 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Party-HP: HP und Temp HP der Charaktere bleiben nach dem Kampf erhalten (`syncParty`, gilt auch für Undo). Zwischen den Kämpfen ändert man sie im Party-Reiter („HP now“), „Long rest“ füllt die ganze Gruppe auf.
 - Death Saves: bei 0 HP Dying, Stable oder Dead. Tote werden übersprungen, „Crit“ zählt zwei Fehlschläge, Restschaden ab Max HP tötet sofort.
 - Dauer von Effekten: zählt ohne Angabe am Ende des Zuges des Ziels, wahlweise am Anfang oder Ende des Zuges eines anderen (`by`, `at`). Die App zeigt vorher, in welcher Runde der Effekt endet.
+- Initiative: Beim Tippen bietet die Karte an, den Wurf für alle gleichen Monster derselben Seite zu übernehmen. Enter gilt nur für das eine.
+- Notizen und Zähler (z. B. Legendary Resistance) hängen am Combatant und werden im Encounter mitgespeichert, nicht bei eigenen Monstern.
 - Kopfzeile im Adventure: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add, Party und Library. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1

@@ -1,4 +1,4 @@
-import { sideOf } from './combat'
+import { baseName, sideOf } from './combat'
 import { SRD_MONSTERS } from './monsters'
 import type { Combatant, CreatureType, Template } from './types'
 
@@ -7,7 +7,7 @@ const TYPES = new Map(SRD_MONSTERS.map((m) => [m.name.toLowerCase(), m.type]))
 /** Gespeicherter Typ, sonst der des SRD-Monsters mit diesem Namen ("Goblin Warrior 2" zählt als "Goblin Warrior"). */
 export function creatureTypeOf(c: Pick<Template, 'name' | 'type'>): CreatureType | undefined {
   const name = c.name.toLowerCase()
-  return c.type ?? TYPES.get(name) ?? TYPES.get(name.replace(/ \d+$/, ''))
+  return c.type ?? TYPES.get(name) ?? TYPES.get(baseName(name))
 }
 
 /** "fighter" -> "Fighter" */

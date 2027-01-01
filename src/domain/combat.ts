@@ -1,15 +1,21 @@
 import { newId } from './id'
-import type { Combat, Combatant, Condition, PartyMember, Side, Template } from './types'
+import type { Combat, Combatant, Condition, Counter, PartyMember, Side, Template } from './types'
 
 export const emptyCombat: Combat = { combatants: [], activeId: null, round: 0 }
 
 export const sideOf = (c: Pick<Template, 'kind' | 'side'>): Side =>
   c.kind === 'pc' ? 'ally' : (c.side ?? 'enemy')
 
+/** "Goblin 3" -> "Goblin" */
+export const baseName = (name: string) => name.replace(/ \d+$/, '')
+
+const unused = ({ used: _, ...counter }: Counter): Counter => counter
+
 /** Nur die Vorlage, ohne den Stand aus Kampf oder Party */
-export const toTemplate = ({ name, kind, maxHp, ac, initiativeBonus, side, type, class: className }: Template): Template => ({
-  name, kind, maxHp, ac, initiativeBonus,
-  ...(side ? { side } : {}), ...(type ? { type } : {}), ...(className ? { class: className } : {}),
+export const toTemplate = (t: Template): Template => ({
+  name: t.name, kind: t.kind, maxHp: t.maxHp, ac: t.ac, initiativeBonus: t.initiativeBonus,
+  ...(t.side ? { side: t.side } : {}), ...(t.type ? { type: t.type } : {}), ...(t.class ? { class: t.class } : {}),
+  ...(t.note ? { note: t.note } : {}), ...(t.counters ? { counters: t.counters.map(unused) } : {}),
 })
 
 const score = (c: Combatant) => c.initiative ?? -Infinity
@@ -114,6 +120,20 @@ export function setRoll(combat: Combat, id: string, roll: number | null): Combat
   )
 }
 
+/** Alle gleichen Monster derselben Seite, auch er selbst. Ein Spielercharakter steht immer allein. */
+export function sameKind(combat: Combat, id: string): Combatant[] {
+  const target = combat.combatants.find((c) => c.id === id)
+  if (!target) return []
+  if (target.kind === 'pc') return [target]
+  return combat.combatants.filter(
+    (c) => c.kind === 'monster' && baseName(c.name) === baseName(target.name) && sideOf(c) === sideOf(target),
+  )
+}
+
+/** Ein Wurf für alle gleichen Monster. */
+export const setRollForAll = (combat: Combat, id: string, roll: number | null): Combat =>
+  sameKind(combat, id).reduce((acc, c) => setRoll(acc, c.id, roll), combat)
+
 /** Verschieben ist nur bei Gleichstand erlaubt. */
 export function canMove(combat: Combat, id: string, direction: -1 | 1): boolean {
   const i = combat.combatants.findIndex((c) => c.id === id)
@@ -160,6 +180,11 @@ function tick(combat: Combat, ownerId: string, at: Moment): Combat {
   }
 }
 
+const startTurn = (combat: Combat, id: string): Combat =>
+  update(tick(combat, id, 'start'), id, (c) =>
+    c.counters ? { ...c, counters: c.counters.map((k) => (k.eachTurn ? unused(k) : k)) } : c,
+  )
+
 /** Runde, in der ein jetzt gesetzter Effekt endet. null = Kampf läuft nicht. */
 export function expiryRound(combat: Combat, ownerId: string, at: Moment, rounds: number): number | null {
   const owner = combat.combatants.findIndex((c) => c.id === ownerId)
@@ -183,7 +208,7 @@ export function nextTurn(combat: Combat): Combat {
       i = 0
       round += 1
     }
-    next = tick(next, list[i].id, 'start')
+    next = startTurn(next, list[i].id)
     if (takesTurns(list[i])) return { ...next, round, activeId: list[i].id }
     // Auch beim Überspringen zählen, sonst liefen Effekte eines besiegten Wirkers nie ab
     next = tick(next, list[i].id, 'end')
@@ -330,3 +355,34 @@ export const setCondition = (
 
 export const removeCondition = (combat: Combat, id: string, name: string): Combat =>
   update(combat, id, (c) => ({ ...c, conditions: c.conditions.filter((k) => k.name !== name) }))
+
+/** Ein leerer Text löscht die Notiz. */
+export const setNote = (combat: Combat, id: string, text: string): Combat =>
+  update(combat, id, ({ note: _, ...c }) => (text.trim() ? { ...c, note: text.trim() } : c))
+
+function withCounters(c: Combatant, counters: Counter[]): Combatant {
+  const { counters: _, ...rest } = c
+  return counters.length ? { ...rest, counters } : rest
+}
+
+/** So viele Kästchen passen noch auf eine Karte. */
+export const MAX_USES = 10
+
+/** Gleicher Name ersetzt den alten Zähler. */
+export const addCounter = (combat: Combat, id: string, counter: Counter): Combat =>
+  update(combat, id, (c) =>
+    withCounters(c, [
+      ...(c.counters ?? []).filter((k) => k.name !== counter.name),
+      { ...counter, max: Math.max(1, Math.min(MAX_USES, counter.max)) },
+    ]),
+  )
+
+export const removeCounter = (combat: Combat, id: string, name: string): Combat =>
+  update(combat, id, (c) => withCounters(c, (c.counters ?? []).filter((k) => k.name !== name)))
+
+export const setCounterUsed = (combat: Combat, id: string, name: string, used: number): Combat =>
+  update(combat, id, (c) =>
+    withCounters(c, (c.counters ?? []).map((k) =>
+      k.name === name ? { ...k, used: Math.max(0, Math.min(k.max, used)) } : k,
+    )),
+  )

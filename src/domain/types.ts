@@ -41,6 +41,16 @@ export interface Condition {
 export type Kind = 'pc' | 'monster'
 export type Side = 'ally' | 'enemy'
 
+/** Begrenzte Einsätze, z. B. Legendary Resistance */
+export interface Counter {
+  name: string
+  max: number
+  /** fehlt = noch keiner verbraucht */
+  used?: number
+  /** füllt sich am Anfang des eigenen Zuges auf, z. B. Legendary Actions */
+  eachTurn?: true
+}
+
 /** Vorlage, aus der ein Combatant entsteht (Party-Mitglied, Encounter-Eintrag, Monster) */
 export interface Template {
   name: string
@@ -54,6 +64,8 @@ export interface Template {
   type?: CreatureType
   /** nur Spielercharaktere */
   class?: ClassName
+  note?: string
+  counters?: Counter[]
 }
 
 export interface Combatant extends Template {

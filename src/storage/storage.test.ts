@@ -114,6 +114,18 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"at":"start"', '"at":"noon"'))).toThrow()
   })
 
+  it('keeps notes and counters and rejects broken ones', () => {
+    const counters = [{ name: 'Legendary Actions', max: 3, used: 1, eachTurn: true as const }]
+    const data = withAdventure({
+      combat: addCombatants(emptyCombat, wolf),
+      encounters: [{ id: 'e1', name: 'Lair', creatures: [{ ...wolf, note: 'flees', counters }] }],
+    })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"max":3', '"max":"3"'))).toThrow()
+    expect(() => deserialize(text.replace('"note":"flees"', '"note":1'))).toThrow()
+  })
+
   it('keeps unreadable data aside', () => {
     const storage = fake({ [STORAGE_KEY]: 'garbage' })
     expect(load(storage).warning).toBeTruthy()

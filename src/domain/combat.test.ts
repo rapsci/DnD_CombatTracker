@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { newAdventure } from './adventures'
 import {
-  addCombatants, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat, expiryRound,
-  heal, keepConcentration, move, nextTurn, previousTurn, removeCombatant, removeCondition, setCondition, setDeathSaves,
-  setRoll, setTempHp, sideOf,
+  addCombatants, addCounter, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat,
+  expiryRound, heal, keepConcentration, move, nextTurn, previousTurn, removeCombatant, removeCondition, removeCounter,
+  sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, toTemplate,
 } from './combat'
 import { applyCombat, undo } from './history'
 import { hasMonster, mergeMonsters, saveMonster, searchMonsters } from './monsters'
@@ -52,6 +52,55 @@ describe('initiative', () => {
     expect(names(c)).toEqual(['D', 'A', 'B', 'C'])
     c = setRoll(c, id, null)
     expect([byName(c, 'D').roll, byName(c, 'D').initiative]).toEqual([undefined, null])
+  })
+})
+
+describe('one roll for a group', () => {
+  const group = () => {
+    let c = addCombatants(three(), template('Goblin'), 3)
+    c = addCombatants(c, { ...template('Goblin'), side: 'ally' })
+    return addCombatants(c, template('Goblin Boss'))
+  }
+
+  it('reaches all monsters of the same kind and side in order', () => {
+    const c = group()
+    const id = byName(c, 'Goblin 2').id
+    expect(sameKind(c, id).map((x) => x.name)).toEqual(['Goblin 1', 'Goblin 2', 'Goblin 3'])
+    const rolled = setRollForAll(c, id, 16)
+    expect(names(rolled)).toEqual(['A', 'Goblin 1', 'Goblin 2', 'Goblin 3', 'B', 'C', 'Goblin 4', 'Goblin Boss'])
+    expect(byName(rolled, 'Goblin 3')).toMatchObject({ roll: 16, initiative: 17 })
+  })
+
+  it('leaves player characters alone', () => {
+    const c = addCombatants(emptyCombat, template('Hero', 'pc'), 2)
+    expect(sameKind(c, c.combatants[0].id)).toHaveLength(1)
+  })
+})
+
+describe('notes and counters', () => {
+  it('count uses up to the maximum and refill each turn only where wanted', () => {
+    let c = nextTurn(three())
+    const id = byName(c, 'B').id
+    c = addCounter(c, id, { name: 'Legendary Resistance', max: 3 })
+    c = addCounter(c, id, { name: 'Legendary Actions', max: 99, eachTurn: true })
+    expect(byName(c, 'B').counters!.map((k) => k.max)).toEqual([3, 10])
+    c = setCounterUsed(setCounterUsed(c, id, 'Legendary Resistance', 5), id, 'Legendary Actions', 2)
+    expect(byName(c, 'B').counters!.map((k) => k.used)).toEqual([3, 2])
+    c = nextTurn(c)
+    expect([active(c), ...byName(c, 'B').counters!.map((k) => k.used)]).toEqual(['B', 3, undefined])
+    c = removeCounter(removeCounter(c, id, 'Legendary Resistance'), id, 'Legendary Actions')
+    expect(byName(c, 'B')).not.toHaveProperty('counters')
+  })
+
+  it('stay in a template without the uses', () => {
+    let c = three()
+    const id = byName(c, 'A').id
+    c = setNote(addCounter(c, id, { name: 'Breath', max: 1 }), id, ' flees at 5 HP ')
+    c = setCounterUsed(c, id, 'Breath', 1)
+    expect(toTemplate(byName(c, 'A'))).toEqual({
+      ...template('A'), note: 'flees at 5 HP', counters: [{ name: 'Breath', max: 1 }],
+    })
+    expect(byName(setNote(c, id, ' '), 'A')).not.toHaveProperty('note')
   })
 })
 

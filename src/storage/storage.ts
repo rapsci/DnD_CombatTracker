@@ -19,10 +19,14 @@ const isOptional = (v: unknown, allowed: readonly unknown[]) => v === undefined 
 
 const isOptionalNum = (v: unknown) => v === undefined || isNum(v)
 
+const isCounter = (v: unknown) =>
+  isObj(v) && isStr(v.name) && isNum(v.max) && isOptionalNum(v.used) && isOptional(v.eachTurn, [true])
+
 const isTemplate = (v: unknown): v is Template & Obj =>
   isObj(v) && isStr(v.name) && (v.kind === 'pc' || v.kind === 'monster') &&
   isNum(v.maxHp) && isNum(v.ac) && isNum(v.initiativeBonus) &&
-  isOptional(v.side, ['ally', 'enemy']) && isOptional(v.type, CREATURE_TYPES) && isOptional(v.class, CLASS_NAMES)
+  isOptional(v.side, ['ally', 'enemy']) && isOptional(v.type, CREATURE_TYPES) && isOptional(v.class, CLASS_NAMES) &&
+  (v.note === undefined || isStr(v.note)) && (v.counters === undefined || listOf(v.counters, isCounter))
 
 const isMonster = (v: unknown) =>
   isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init) && isOptional(v.type, CREATURE_TYPES)
