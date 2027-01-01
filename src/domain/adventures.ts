@@ -1,5 +1,6 @@
 import { emptyCombat } from './combat'
 import { newId } from './id'
+import { saveMonster } from './monsters'
 import type { Adventure, AppData, PartyGroup, PartyMember } from './types'
 
 export const newGroup = (name: string, members: PartyMember[] = []): PartyGroup => ({ id: newId(), name, members })
@@ -22,6 +23,15 @@ export const updateAdventure = (data: AppData, id: string, fn: (a: Adventure) =>
 export const deleteAdventure = (data: AppData, id: string): AppData => ({
   ...data,
   adventures: data.adventures.filter((a) => a.id !== id),
+})
+
+/** Nimmt importierte Adventures dazu. Gleiche ID ersetzt den eigenen Stand, gleiche Monsternamen ebenso. */
+export const mergeData = (data: AppData, imported: AppData): AppData => ({
+  adventures: [
+    ...data.adventures.map((a) => imported.adventures.find((x) => x.id === a.id) ?? a),
+    ...imported.adventures.filter((x) => !data.adventures.some((a) => a.id === x.id)),
+  ],
+  monsters: imported.monsters.reduce(saveMonster, data.monsters),
 })
 
 export const addGroup = (adventure: Adventure, group: PartyGroup): Adventure => ({

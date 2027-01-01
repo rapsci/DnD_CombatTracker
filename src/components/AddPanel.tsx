@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { hasMonster, mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster } from '../domain/monsters'
 import { CLASS_NAMES, CREATURE_TYPES, type ClassName, type CreatureType, type Kind, type Side, type Template } from '../domain/types'
 import { NumberField } from './NumberField'
@@ -10,9 +10,15 @@ interface Props {
   ownMonsters: Monster[]
   onAdd: (template: Template, count: number) => void
   onSaveMonster: (monster: Monster) => void
+  title?: string
+  submitLabel?: string
+  monstersOnly?: boolean
 }
 
-export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
+export function AddPanel({
+  ownMonsters, onAdd, onSaveMonster, title = 'Add combatant', submitLabel = 'Add to combat', monstersOnly = false,
+}: Props) {
+  const listId = useId()
   const [name, setName] = useState('')
   const [hp, setHp] = useState('')
   const [ac, setAc] = useState('')
@@ -126,15 +132,17 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
 
   return (
     <section className="panel">
-      <h2>Add combatant</h2>
+      <h2>{title}</h2>
       <form className="form" onSubmit={submit}>
-        <div className="row">
-          {(['monster', 'pc'] as const).map((k) => (
-            <button type="button" key={k} aria-pressed={kind === k} onClick={() => switchKind(k)}>
-              {k === 'pc' ? 'Player' : 'Monster'}
-            </button>
-          ))}
-        </div>
+        {!monstersOnly && (
+          <div className="row">
+            {(['monster', 'pc'] as const).map((k) => (
+              <button type="button" key={k} aria-pressed={kind === k} onClick={() => switchKind(k)}>
+                {k === 'pc' ? 'Player' : 'Monster'}
+              </button>
+            ))}
+          </div>
+        )}
         {kind === 'monster' && <SideToggle value={side} onChange={setSide} />}
         <label className="field combobox">
           <span>Name</span>
@@ -145,7 +153,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
             autoComplete="off"
             role="combobox"
             aria-expanded={hits.length > 0}
-            aria-controls="monster-hits"
+            aria-controls={listId}
             onChange={(e) => {
               setName(e.target.value)
               setOpen(true)
@@ -159,7 +167,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
             onKeyDown={onKeyDown}
           />
           {hits.length > 0 && (
-            <ul className="dropdown" id="monster-hits" role="listbox">
+            <ul className="dropdown" id={listId} role="listbox">
               {hits.map((m, i) => (
                 <li
                   key={m.name}
@@ -192,7 +200,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
           <NumberField label="Count" value={count} onChange={setCount} />
         </div>
         <div className="row">
-          <button type="submit" className="primary">Add to combat</button>
+          <button type="submit" className="primary">{submitLabel}</button>
         </div>
         {kind === 'monster' && (
           <div className="row">

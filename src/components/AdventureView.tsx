@@ -6,8 +6,9 @@ import { saveMonster } from '../domain/monsters'
 import type { Adventure, AppData, Combat } from '../domain/types'
 import { AddPanel } from './AddPanel'
 import { CombatantCard } from './CombatantCard'
+import { EncounterPanel } from './EncounterPanel'
 import { Icon } from './Icon'
-import { EncounterPanel, MonsterPanel, PartyPanel } from './LibraryPanels'
+import { MonsterPanel, PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
 import { useWide } from './useWide'
 
@@ -130,7 +131,9 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
             <PartyPanel adventure={adventure} setAdventure={setAdventure} change={change} />
           </div>
           <div className="group library">
-            <EncounterPanel adventure={adventure} setAdventure={setAdventure} change={change} />
+            <EncounterPanel
+              adventure={adventure} setAdventure={setAdventure} change={change} data={data} setData={setData}
+            />
             <MonsterPanel data={data} setData={setData} />
           </div>
         </aside>

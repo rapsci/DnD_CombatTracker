@@ -2,26 +2,24 @@ import { useRef, useState } from 'react'
 import {
   addGroup, deleteGroup, deleteMember, longRest, newGroup, renameGroup, saveMember,
 } from '../domain/adventures'
-import { addCombatants, addMember, baseName, isInCombat, toTemplate } from '../domain/combat'
+import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
 import { creatureTypeOf, titleCase } from '../domain/identity'
 import {
   CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type PartyGroup, type PartyMember,
-  type SavedEncounter,
 } from '../domain/types'
-import { deserialize, serialize } from '../storage/storage'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
 import { Token } from './Token'
 
-interface AdventureProps {
+export interface AdventureProps {
   adventure: Adventure
   setAdventure: (fn: (a: Adventure) => Adventure) => void
   change: (fn: (c: Combat) => Combat) => void
 }
 
 /** Für alles, was in allen Adventures gilt */
-interface SharedProps {
+export interface SharedProps {
   data: AppData
   setData: (fn: (d: AppData) => AppData) => void
 }
@@ -205,66 +203,6 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
   )
 }
 
-export function EncounterPanel({ adventure, setAdventure, change }: AdventureProps) {
-  const [name, setName] = useState('')
-  const monsters = adventure.combat.combatants.filter((c) => c.kind === 'monster')
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    const title = name.trim()
-    if (!title || !monsters.length) return
-    if (adventure.encounters.some((x) => x.name === title) && !confirm(`Overwrite "${title}"?`)) return
-    const encounter: SavedEncounter = { id: newId(), name: title, creatures: monsters.map(toTemplate) }
-    setAdventure((a) => ({ ...a, encounters: [...a.encounters.filter((x) => x.name !== title), encounter] }))
-    setName('')
-  }
-
-  // Einzeln hinzufügen, gespeicherte Namen ("Goblin 2") bleiben erhalten, solange sie frei sind
-  const loadEncounter = (encounter: SavedEncounter) =>
-    change((s) =>
-      encounter.creatures.reduce((acc, t) => {
-        const taken = acc.combatants.some((c) => c.name === t.name)
-        return addCombatants(acc, taken ? { ...t, name: baseName(t.name) } : t)
-      }, s),
-    )
-
-  return (
-    <section className="panel">
-      <h2>Encounters</h2>
-      {adventure.encounters.length > 0 && (
-        <ul className="list">
-          {adventure.encounters.map((x) => (
-            <li key={x.id}>
-              <span className="entry">
-                <strong>{x.name}</strong>
-                <small>{x.creatures.length} {x.creatures.length === 1 ? 'monster' : 'monsters'}</small>
-              </span>
-              <button onClick={() => loadEncounter(x)}>Load</button>
-              <button
-                className="remove"
-                aria-label={`Delete ${x.name}`}
-                onClick={() =>
-                  confirm(`Delete encounter "${x.name}"?`) &&
-                  setAdventure((a) => ({ ...a, encounters: a.encounters.filter((y) => y.id !== x.id) }))
-                }
-              >
-                ✕
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <form className="form" onSubmit={submit}>
-        <label className="field">
-          <span>Save the monsters now in combat as</span>
-          <input value={name} placeholder="e.g. Goblin ambush" onChange={(e) => setName(e.target.value)} />
-        </label>
-        <button type="submit" disabled={!monsters.length || !name.trim()}>Save encounter</button>
-      </form>
-    </section>
-  )
-}
-
 export function MonsterPanel({ data, setData }: SharedProps) {
   return (
     <section className="panel">
@@ -295,60 +233,6 @@ export function MonsterPanel({ data, setData }: SharedProps) {
       <small className="hint">
         Fill in "Add combatant" and press "Save monster". It then shows up in the search in all adventures. Same name
         updates.
-      </small>
-    </section>
-  )
-}
-
-export function BackupPanel({ data, setData }: SharedProps) {
-  const file = useRef<HTMLInputElement>(null)
-  const [message, setMessage] = useState('')
-
-  const exportFile = () => {
-    const url = URL.createObjectURL(new Blob([serialize(data)], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `combat-tracker-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-
-  const importFile = async (f: File) => {
-    try {
-      const imported = deserialize(await f.text())
-      if (!confirm('Replace all adventures and your monsters with this file?')) return
-      setData(() => imported)
-      setMessage('Imported.')
-    } catch {
-      setMessage('Could not read this file.')
-    }
-  }
-
-  return (
-    <section className="panel">
-      <h2>Backup</h2>
-      <div className="row">
-        <button onClick={exportFile}>Export</button>
-        <button onClick={() => file.current?.click()}>Import</button>
-      </div>
-      <input
-        ref={file}
-        type="file"
-        accept="application/json,.json"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) void importFile(f)
-          e.target.value = ''
-        }}
-      />
-      {message && <small role="status">{message}</small>}
-      <small className="hint">
-        Includes monster data from the SRD 5.2 by Wizards of the Coast LLC,{' '}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, via{' '}
-        <a href="https://open5e.com" target="_blank" rel="noreferrer">Open5e</a>. Icons made by Lorc and Delapouite,{' '}
-        <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>, via{' '}
-        <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a>.
       </small>
     </section>
   )

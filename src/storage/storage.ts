@@ -107,3 +107,22 @@ export function save(storage: Pick<Storage, 'setItem'>, data: AppData): boolean 
     return false
   }
 }
+
+const EXPORT_KEY = 'dnd-combat-tracker-last-export'
+
+/** Gilt nur für dieses Gerät und steht deshalb nicht in den Daten selbst. */
+export function markExport(storage: Pick<Storage, 'setItem'>, now: number): void {
+  try {
+    storage.setItem(EXPORT_KEY, String(now))
+  } catch { /* Speicher nicht verfügbar */ }
+}
+
+/** Volle Tage seit dem letzten Export; null = noch nie */
+export function daysSinceExport(storage: Pick<Storage, 'getItem'>, now: number): number | null {
+  try {
+    const last = Number(storage.getItem(EXPORT_KEY) || NaN)
+    return Number.isFinite(last) ? Math.max(0, Math.floor((now - last) / 86_400_000)) : null
+  } catch {
+    return null
+  }
+}

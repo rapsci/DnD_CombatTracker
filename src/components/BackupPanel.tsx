@@ -1,0 +1,102 @@
+import { useRef, useState } from 'react'
+import { mergeData } from '../domain/adventures'
+import type { AppData } from '../domain/types'
+import { daysSinceExport, deserialize, markExport } from '../storage/storage'
+import { download } from './download'
+import type { SharedProps } from './LibraryPanels'
+
+/** Ab so vielen Tagen erinnert die App an ein neues Backup. */
+const REMIND_AFTER = 14
+
+const list = (names: string[]) => names.map((n) => `"${n}"`).join(', ')
+
+export function BackupPanel({ data, setData }: SharedProps) {
+  const file = useRef<HTMLInputElement>(null)
+  const [message, setMessage] = useState('')
+  /** Gelesene Datei, wartet auf die Entscheidung */
+  const [pending, setPending] = useState<AppData | null>(null)
+  const days = daysSinceExport(localStorage, Date.now())
+  const overdue = data.adventures.length > 0 && (days === null || days >= REMIND_AFTER)
+
+  const exportAll = () => {
+    download(data)
+    markExport(localStorage, Date.now())
+    setMessage('Exported.')
+  }
+
+  const read = async (f: File) => {
+    setMessage('')
+    setPending(null)
+    try {
+      setPending(deserialize(await f.text()))
+    } catch {
+      setMessage('Could not read this file.')
+    }
+  }
+
+  const finish = (fn: (d: AppData) => AppData) => {
+    setData(fn)
+    setPending(null)
+    setMessage('Imported.')
+  }
+
+  const replaced = pending ? data.adventures.filter((a) => pending.adventures.some((x) => x.id === a.id)) : []
+
+  return (
+    <section className="panel">
+      <h2>Backup</h2>
+      <div className="row">
+        <button onClick={exportAll}>Export all</button>
+        <button onClick={() => file.current?.click()}>Import</button>
+      </div>
+      <input
+        ref={file}
+        type="file"
+        accept="application/json,.json"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) void read(f)
+          e.target.value = ''
+        }}
+      />
+      {pending && (
+        <div className="panel-inline" role="group" aria-label="Import">
+          <p>
+            This file contains {pending.adventures.length ? list(pending.adventures.map((a) => a.name)) : 'no adventures'}
+            {pending.monsters.length > 0 && ` and ${pending.monsters.length} own ${pending.monsters.length === 1 ? 'monster' : 'monsters'}`}.
+          </p>
+          {replaced.length > 0 && (
+            <p className="bad">Add overwrites your current {list(replaced.map((a) => a.name))}.</p>
+          )}
+          <div className="row">
+            <button className="primary" onClick={() => finish((d) => mergeData(d, pending))}>Add</button>
+            <button onClick={() => setPending(null)}>Cancel</button>
+          </div>
+          <button
+            className="remove"
+            onClick={() =>
+              confirm('Delete all current adventures and your monsters and use only this file?') && finish(() => pending)
+            }
+          >
+            Replace everything
+          </button>
+        </div>
+      )}
+      {message && <small role="status">{message}</small>}
+      {data.adventures.length > 0 && (
+        <small className={overdue ? 'bad' : undefined}>
+          {days === null ? 'No backup yet.' : `Last backup: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}.`}
+          {overdue && ' Your data only exists in this browser, so export it now and then.'}
+        </small>
+      )}
+      <small className="hint">
+        Includes monster data from the SRD 5.2 by Wizards of the Coast LLC,{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>, via{' '}
+        <a href="https://open5e.com" target="_blank" rel="noreferrer">Open5e</a>. Icons made by Lorc and Delapouite,{' '}
+        <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>, via{' '}
+        <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a>.
+      </small>
+    </section>
+  )
+}

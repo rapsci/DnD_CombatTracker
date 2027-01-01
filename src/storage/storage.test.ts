@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { newAdventure, newGroup } from '../domain/adventures'
 import { addCombatants, addMember, damage, emptyCombat, setCondition } from '../domain/combat'
 import type { Adventure, AppData } from '../domain/types'
-import { BACKUP_KEY, deserialize, emptyData, load, save, serialize, STORAGE_KEY } from './storage'
+import {
+  BACKUP_KEY, daysSinceExport, deserialize, emptyData, load, markExport, save, serialize, STORAGE_KEY,
+} from './storage'
 
 const fake = (initial: Record<string, string> = {}) => {
   const map = new Map(Object.entries(initial))
@@ -124,6 +126,15 @@ describe('storage', () => {
     expect(deserialize(text)).toEqual(data)
     expect(() => deserialize(text.replace('"max":3', '"max":"3"'))).toThrow()
     expect(() => deserialize(text.replace('"note":"flees"', '"note":1'))).toThrow()
+  })
+
+  it('remembers when the last backup was made', () => {
+    const storage = fake()
+    const day = 24 * 60 * 60 * 1000
+    expect(daysSinceExport(storage, 0)).toBe(null)
+    markExport(storage, 5 * day)
+    expect([5 * day, 5.9 * day, 19 * day, 0].map((now) => daysSinceExport(storage, now))).toEqual([0, 0, 14, 0])
+    expect(daysSinceExport(fake({ 'dnd-combat-tracker-last-export': 'x' }), 0)).toBe(null)
   })
 
   it('keeps unreadable data aside', () => {

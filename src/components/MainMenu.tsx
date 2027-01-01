@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { deleteAdventure, updateAdventure } from '../domain/adventures'
 import type { Adventure, AppData } from '../domain/types'
+import { BackupPanel } from './BackupPanel'
+import { download } from './download'
 import { Icon } from './Icon'
-import { BackupPanel } from './LibraryPanels'
 import { Token } from './Token'
 
 interface Props {
@@ -85,6 +86,12 @@ export function MainMenu({ data, setData, onOpen, onCreate, children }: Props) {
                 {managing === a.id && (
                   <div className="row">
                     <button aria-label={`Rename ${a.name}`} onClick={() => rename(a)}>Rename</button>
+                    <button
+                      aria-label={`Export ${a.name}`}
+                      onClick={() => download({ adventures: [a], monsters: [] }, a.name)}
+                    >
+                      Export
+                    </button>
                     <button
                       className="remove"
                       aria-label={`Delete ${a.name}`}

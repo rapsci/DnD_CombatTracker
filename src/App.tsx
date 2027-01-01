@@ -31,6 +31,8 @@ export function App() {
   }, [openId])
 
   const open = (id: string) => {
+    // Bittet den Browser, die Daten bei Platzmangel nicht von sich aus zu löschen
+    void navigator.storage?.persist?.().catch(() => {})
     window.history.pushState({ adventure: id }, '')
     setOpenId(id)
   }

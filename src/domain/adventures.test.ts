@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addAdventure, addGroup, deleteAdventure, deleteGroup, deleteMember, longRest, newAdventure, newGroup, renameGroup,
-  saveMember, updateAdventure,
+  mergeData, saveMember, updateAdventure,
 } from './adventures'
 import { addCombatants, addMember, damage, emptyCombat, heal, setTempHp } from './combat'
 import { applyCombat, undo } from './history'
@@ -29,6 +29,19 @@ describe('adventures', () => {
     expect(undone.adventures[0]).toEqual(strahd)
     expect(undone.adventures[1]).toBe(both.adventures[1])
     expect(undone.adventures[1].combat.combatants).toHaveLength(1)
+  })
+
+  it('merges an import: same id replaces, others stay or join', () => {
+    const eye = { name: 'Eye Tyrant', hp: 100, ac: 15, init: 3 }
+    const zed = { name: 'Zed', hp: 5, ac: 10, init: 0 }
+    const updated = { ...strahd, name: 'Strahd 2' }
+    const added = newAdventure('New')
+    const merged = mergeData(
+      { ...data, monsters: [eye, zed] },
+      { adventures: [added, updated], monsters: [{ ...eye, hp: 120 }] },
+    )
+    expect(merged.adventures).toEqual([updated, phandelver, added])
+    expect(merged.monsters).toEqual([{ ...eye, hp: 120 }, zed])
   })
 
   it('deletes only the chosen adventure', () => {

@@ -23,6 +23,8 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Dauer von Effekten: zählt ohne Angabe am Ende des Zuges des Ziels, wahlweise am Anfang oder Ende des Zuges eines anderen (`by`, `at`). Die App zeigt vorher, in welcher Runde der Effekt endet.
 - Initiative: Beim Tippen bietet die Karte an, den Wurf für alle gleichen Monster derselben Seite zu übernehmen. Enter gilt nur für das eine.
 - Notizen und Zähler (z. B. Legendary Resistance) hängen am Combatant und werden im Encounter mitgespeichert, nicht bei eigenen Monstern.
+- Encounters baut und ändert man im Library-Reiter ohne laufenden Kampf (jede Änderung ist sofort gespeichert) oder speichert sie aus dem Kampf.
+- Import fragt nach: „Add“ ergänzt (gleiche ID überschreibt das Adventure, die App nennt es vorher), „Replace everything“ ersetzt alles. Einzelne Adventures haben einen eigenen Export im selben Dateiformat.
 - Kopfzeile im Adventure: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add, Party und Library. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1

@@ -223,6 +223,8 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .list { display: grid; gap: 10px; }
 .list li { display: flex; gap: 8px; align-items: center; }
 .entry { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
+.steppers button { width: 44px; }
+.count { min-width: 1.6em; text-align: center; }
 .together { white-space: nowrap; }
 .entry strong { font: 700 1.05rem/1.2 var(--serif); }
 
