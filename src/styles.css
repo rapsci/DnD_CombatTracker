@@ -93,7 +93,7 @@ main, aside { padding: 16px 12px; min-width: 0; }
 
 .icon { display: block; width: 1.4em; aspect-ratio: 1; fill: currentColor; }
 
-/* Verzierung: abstrakte Schädel und Rippen, die aus der unteren Kante ragen. Dunkel vor schwachem Glutschein, damit es nicht ablenkt. */
+/* Verzierung: ein Skelett, das mit dem Boden an der unteren Kante verschmilzt. Dunkel vor schwachem Glutschein, damit es nicht ablenkt. */
 .backdrop { position: fixed; inset: auto 0 0; z-index: -1; height: max(50dvh, 22vw); overflow: hidden; pointer-events: none; background: linear-gradient(to top, #27170f, #1e140e 55%, transparent); }
 .backdrop svg { position: absolute; bottom: 0; width: 50.1%; overflow: visible; }
 .backdrop svg:last-child { right: 0; }
@@ -222,7 +222,7 @@ nav .icon { width: 24px; }
   /* Auf der Navigation stehend; die flachen Innenseiten der beiden Hälften überlappen sich */
   .backdrop { bottom: calc(62px + env(safe-area-inset-bottom)); height: 40dvh; }
   .backdrop svg { width: 80%; }
-  .backdrop .wide-only { display: none; }
+  .backdrop .wide-skull .skull { display: none; }
 }
 
 /* Schmale Handys: max. HP unter die aktuellen, damit der Name Platz hat */
