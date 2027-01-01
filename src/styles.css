@@ -187,6 +187,12 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .target-bar { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 2; display: grid; gap: 10px; margin: 0 -12px; padding: 12px; background: #2b1f16; border-top: 1px solid var(--gold); }
 
 .target-bar .hint, .hint-start { flex: 1; }
+/* Hinweis nach Undo: schwebt über der Zielleiste, am Handy auch über der Navigation */
+.undone { --bar: 64px; position: fixed; inset: auto 12px calc(62px + var(--bar) + 10px + env(safe-area-inset-bottom)); z-index: 3; display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 8px 8px 8px 14px; background: #3a2c22; border-radius: 4px; box-shadow: 0 8px 24px #000a; }
+.undone:empty { display: none; }
+.undone span { min-width: 0; overflow-wrap: anywhere; }
+/* offene Zielleiste ist höher */
+.app:has(.target-bar:not(.closed)) .undone { --bar: 178px; }
 /* Geschlossen ist die ganze Leiste ein Button */
 .target-bar.closed { display: flex; gap: 14px; align-items: center; min-height: 64px; padding: 8px 14px; border-radius: 0; border-top: 1px solid #7a5f33; background: #3d2c1f; text-align: left; }
 .closed small { font-weight: 400; }
@@ -292,6 +298,8 @@ nav .icon { width: 24px; }
   .brand { height: auto; font-size: 1.7rem; }
   .card { scroll-margin-bottom: 80px; }
   .target-bar { bottom: 0; }
+  /* mittig über der Kampfliste, rechts daneben liegen 390px Werkzeuge */
+  .undone { inset: auto auto calc(var(--bar) + 12px) calc(50% - 195px); translate: -50%; width: 400px; }
   .with-bar { min-height: calc(100dvh - 72px); margin-bottom: 0; }
   /* Werkzeuge bleiben neben einer langen Kampfliste stehen und scrollen für sich */
   .side { position: sticky; top: 72px; align-self: start; display: flex; flex-direction: column; height: calc(100dvh - 72px); }

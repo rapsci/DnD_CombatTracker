@@ -57,7 +57,8 @@ const isEncounter = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && 
 const hasCombatData = (v: Obj) => isCombat(v.combat) && listOf(v.history, isCombat) && listOf(v.encounters, isEncounter)
 
 const isAdventure = (v: unknown) =>
-  isObj(v) && isStr(v.id) && isStr(v.name) && hasCombatData(v) && listOf(v.parties, isGroup)
+  isObj(v) && isStr(v.id) && isStr(v.name) && hasCombatData(v) && listOf(v.parties, isGroup) &&
+  (v.redo === undefined || listOf(v.redo, isCombat))
 
 type DataV1 = Pick<Adventure, 'combat' | 'history' | 'encounters'> & { party: PartyMember[] }
 

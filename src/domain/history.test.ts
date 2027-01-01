@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import { newAdventure } from './adventures'
+import {
+  addCombatants, addCounter, damage, damageMany, editCombatant, emptyCombat, heal, keepConcentration, move, nextTurn,
+  previousTurn, removeCombatant, removeCondition, setCondition, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp,
+} from './combat'
+import { applyCombat, describeChange, redo, undo } from './history'
+import type { Combat } from './types'
+
+const template = (name: string) => ({ name, kind: 'monster' as const, maxHp: 10, ac: 12, initiativeBonus: 1 })
+
+/** Mira und zwei Goblins mit gleicher Initiative, Mira zuerst */
+function fight(): Combat {
+  let c = addCombatants(addCombatants(emptyCombat, { ...template('Mira'), kind: 'pc' }), template('Goblin'), 2)
+  for (const x of c.combatants) c = setRoll(c, x.id, x.name === 'Mira' ? 15 : 10)
+  return c
+}
+const idOf = (c: Combat, name: string) => c.combatants.find((x) => x.name === name)!.id
+
+describe('redo', () => {
+  const start = { ...newAdventure('Test'), combat: fight() }
+  const mira = idOf(start.combat, 'Mira')
+  const hit = applyCombat(applyCombat(start, (c) => damage(c, mira, 3)), (c) => damage(c, mira, 2))
+
+  it('brings back what undo took, step by step', () => {
+    const back = undo(undo(hit))
+    expect(back.combat).toEqual(start.combat)
+    expect(redo(back).combat).toEqual(hit.history[1])
+    expect(redo(redo(back))).toEqual(hit)
+    expect(redo(hit)).toBe(hit)
+    expect(undo(start)).toBe(start)
+  })
+
+  it('is gone after a new change, but not after one without effect', () => {
+    const back = undo(hit)
+    expect(applyCombat(back, (c) => damage(c, 'unknown', 1))).toBe(back)
+    expect(applyCombat(back, (c) => damage(c, mira, 1))).not.toHaveProperty('redo')
+  })
+})
+
+describe('description of a change', () => {
+  const c = fight()
+  const [mira, g1, g2] = ['Mira', 'Goblin 1', 'Goblin 2'].map((n) => idOf(c, n))
+  const running = nextTurn(c)
+  const caster = setCondition(setCondition(c, mira, 'Concentration'), g1, 'Hold', { heldBy: mira })
+  const all = [mira, g1, g2].map((id) => ({ id, half: false }))
+
+  it.each<[string, Combat, Combat]>([
+    ['Add Wolf', c, addCombatants(c, template('Wolf'))],
+    ['Add 2 combatants', c, addCombatants(c, template('Wolf'), 2)],
+    ['Remove Goblin 2', c, removeCombatant(c, g2)],
+    ['Remove Mira', running, removeCombatant(running, mira)],
+    ['Clear list', c, emptyCombat],
+    ['End combat', running, emptyCombat],
+    ['Start combat', c, running],
+    ['Next turn', running, nextTurn(running)],
+    ['Previous turn', nextTurn(running), previousTurn(nextTurn(running))],
+    ['Edit Mira', c, editCombatant(c, mira, { ...template('Mira'), initiativeBonus: 4 })],
+    ['Initiative of 2 combatants', c, setRollForAll(c, g1, 3)],
+    ['Change order', c, move(c, g2, -1)],
+    ['Damage Goblin 2', c, damage(c, g2, 3)],
+    ['Damage 3 combatants', c, damageMany(c, all, 3)],
+    ['Damage Mira', caster, damage(caster, mira, 99)],
+    ['Heal Mira', damage(c, mira, 5), heal(damage(c, mira, 5), mira, 2)],
+    ['Temp HP of Mira', c, setTempHp(c, mira, 5)],
+    ['Death saves of Mira', damage(c, mira, 10), setDeathSaves(damage(c, mira, 10), mira, 'failures', 1)],
+    ['Poisoned on 2 combatants', c, setCondition(setCondition(c, g1, 'Poisoned'), g2, 'Poisoned')],
+    ['Stunned on Mira', caster, setCondition(caster, mira, 'Stunned')],
+    ['End concentration of Mira', caster, removeCondition(caster, mira, 'Concentration')],
+    ['End Hold on Goblin 1', caster, removeCondition(caster, g1, 'Hold')],
+    ['Concentration save of Mira', damage(caster, mira, 1), keepConcentration(damage(caster, mira, 1), mira)],
+    ['Notes of Mira', c, setNote(c, mira, 'hidden')],
+    ['Notes of Goblin 1', c, addCounter(c, g1, { name: 'Recharge', max: 1 })],
+    ['Change', c, c],
+  ])('%s', (text, before, after) => {
+    expect(describeChange(before, after)).toBe(text)
+  })
+})

@@ -155,7 +155,7 @@ function GroupMembers({ group, adventure, setAdventure, change }: AdventureProps
                       HP {p.hp === undefined ? p.maxHp : <b className="bad">{p.hp}/{p.maxHp}</b>}
                     </span>
                     {p.tempHp !== undefined && <span className="together"> +{p.tempHp} temp</span>}
-                    {p.exhaustion !== undefined && <span className="together"> · Exhaustion {p.exhaustion}</span>}
+                    {p.exhaustion !== undefined && <> · <span className="together">Exhaustion {p.exhaustion}</span></>}
                   </small>
                 </span>
                 <button aria-label={`Edit ${p.name}`} onClick={() => edit(p)}>Edit</button>

@@ -1,16 +1,94 @@
 import { syncParty } from './adventures'
-import type { Adventure, Combat } from './types'
+import { nextTurn } from './combat'
+import type { Adventure, Combat, Combatant, Condition } from './types'
 
 export const HISTORY_LIMIT = 30
 
-/** Wendet eine Änderung am Kampf an und merkt sich den alten Stand. */
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Leere Liste = nichts zu wiederholen, dann fällt das Feld weg. */
+function withRedo(adventure: Adventure, redo: Combat[]): Adventure {
+  const { redo: _, ...rest } = adventure
+  return redo.length ? { ...rest, redo } : rest
+}
+
+/** Wendet eine Änderung am Kampf an und merkt sich den alten Stand. Zurückgenommenes ist danach nicht mehr wiederholbar. */
 export function applyCombat(adventure: Adventure, change: (combat: Combat) => Combat): Adventure {
   const combat = change(adventure.combat)
-  if (JSON.stringify(combat) === JSON.stringify(adventure.combat)) return adventure
-  return syncParty({ ...adventure, combat, history: [...adventure.history, adventure.combat].slice(-HISTORY_LIMIT) })
+  if (same(combat, adventure.combat)) return adventure
+  const history = [...adventure.history, adventure.combat].slice(-HISTORY_LIMIT)
+  return syncParty(withRedo({ ...adventure, combat, history }, []))
 }
 
 export function undo(adventure: Adventure): Adventure {
-  const previous = adventure.history.at(-1)
-  return previous ? syncParty({ ...adventure, combat: previous, history: adventure.history.slice(0, -1) }) : adventure
+  const { combat, history, redo = [] } = adventure
+  const previous = history.at(-1)
+  if (!previous) return adventure
+  return syncParty(withRedo({ ...adventure, combat: previous, history: history.slice(0, -1) }, [...redo, combat]))
+}
+
+export function redo(adventure: Adventure): Adventure {
+  const { combat, history, redo = [] } = adventure
+  const next = redo.at(-1)
+  if (!next) return adventure
+  return syncParty(withRedo({ ...adventure, combat: next, history: [...history, combat] }, redo.slice(0, -1)))
+}
+
+type Pair = [before: Combatant, after: Combatant]
+
+const who = (pairs: Pair[]) => (pairs.length === 1 ? pairs[0][1].name : `${pairs.length} combatants`)
+
+/** Der erste Effekt, den es in from so nicht gibt */
+const extra = (list: Condition[], from: Condition[]) => list.find((k) => !from.some((o) => same(o, k)))
+
+/** Felder, die nur das Bearbeiten ändert */
+const edited = ({ name, maxHp, ac, initiativeBonus, side, type, class: role }: Combatant) =>
+  [name, maxHp, ac, initiativeBonus, side, type, role]
+
+/** Vom Auffälligsten zum Nebensächlichen: Was zuerst auf jemanden passt, gibt der Änderung den Namen. */
+const KINDS: [matches: (...pair: Pair) => boolean, label: (pairs: Pair[]) => string][] = [
+  [(a, b) => !same(edited(a), edited(b)), (p) => `Edit ${who(p)}`],
+  [(a, b) => a.initiative !== b.initiative, (p) => `Initiative of ${who(p)}`],
+  [(a, b) => b.hp < a.hp, (p) => `Damage ${who(p)}`],
+  [(a, b) => b.hp > a.hp, (p) => `Heal ${who(p)}`],
+  [(a, b) => a.tempHp !== b.tempHp, (p) => `Temp HP of ${who(p)}`],
+  [(a, b) => !same(a.deathSaves, b.deathSaves), (p) => `Death saves of ${who(p)}`],
+  [
+    (a, b) => !!extra(b.conditions, a.conditions),
+    (p) => `${extra(p[0][1].conditions, p[0][0].conditions)!.name} on ${who(p)}`,
+  ],
+  // Verlorene Concentration nimmt Effekte bei anderen mit, der Name soll trotzdem die Ursache nennen
+  [
+    (a, b) => a.conditions.some((k) => k.name === 'Concentration') && !b.conditions.some((k) => k.name === 'Concentration'),
+    (p) => `End concentration of ${who(p)}`,
+  ],
+  [
+    (a, b) => !!extra(a.conditions, b.conditions),
+    (p) => `End ${extra(p[0][0].conditions, p[0][1].conditions)!.name} on ${who(p)}`,
+  ],
+  [(a, b) => !same(a.concentrationDcs, b.concentrationDcs), (p) => `Concentration save of ${who(p)}`],
+  [(a, b) => !same([a.note, a.counters], [b.note, b.counters]), (p) => `Notes of ${who(p)}`],
+]
+
+/** Benennt den Unterschied zweier aufeinanderfolgender Stände, z. B. "Damage Goblin 2". */
+export function describeChange(before: Combat, after: Combat): string {
+  const without = (list: Combatant[], other: Combatant[]) => list.filter((c) => !other.some((o) => o.id === c.id))
+  const added = without(after.combatants, before.combatants)
+  const removed = without(before.combatants, after.combatants)
+  if (removed.length > 1 && !after.combatants.length) return before.round ? 'End combat' : 'Clear list'
+  if (added.length) return `Add ${added.length === 1 ? added[0].name : `${added.length} combatants`}`
+  if (removed.length) return `Remove ${removed.length === 1 ? removed[0].name : `${removed.length} combatants`}`
+
+  if (before.round === 0 && after.round > 0) return 'Start combat'
+  if (before.activeId !== after.activeId || before.round !== after.round) {
+    const next = nextTurn(before)
+    return next.activeId === after.activeId && next.round === after.round ? 'Next turn' : 'Previous turn'
+  }
+
+  const pairs = after.combatants.map((c): Pair => [before.combatants.find((o) => o.id === c.id)!, c])
+  for (const [matches, label] of KINDS) {
+    const hits = pairs.filter((pair) => matches(...pair))
+    if (hits.length) return label(hits)
+  }
+  return same(pairs.map(([a]) => a.id), before.combatants.map((c) => c.id)) ? 'Change' : 'Change order'
 }

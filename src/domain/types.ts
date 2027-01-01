@@ -122,6 +122,8 @@ export interface Adventure {
   combat: Combat
   /** frühere Kampfstände für Undo, neuester zuletzt */
   history: Combat[]
+  /** mit Undo zurückgenommene Stände, zuletzt zurückgenommener zuletzt; fehlt = keine */
+  redo?: Combat[]
   parties: PartyGroup[]
   encounters: SavedEncounter[]
 }

@@ -26,7 +26,7 @@ describe('adventures', () => {
       updateAdventure(d, id, (a) => applyCombat(a, (c) => addCombatants(c, member('x', 'Aria'))))
     const both = fight(fight(data, strahd.id), phandelver.id)
     const undone = updateAdventure(both, strahd.id, undo)
-    expect(undone.adventures[0]).toEqual(strahd)
+    expect(undone.adventures[0]).toEqual({ ...strahd, redo: [both.adventures[0].combat] })
     expect(undone.adventures[1]).toBe(both.adventures[1])
     expect(undone.adventures[1].combat.combatants).toHaveLength(1)
   })

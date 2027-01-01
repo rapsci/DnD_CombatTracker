@@ -171,7 +171,7 @@ export function CombatantCard({ c, state, change, next, target }: Props) {
                 >
                   {k.name}
                   {k.level !== undefined && ` ${k.level}`}
-                  {k.rounds === undefined ? ' ∞' : ` (${k.rounds} rd${turnOf(k, state)})`}{holderOf(k, state)} ✕
+                  {k.rounds === undefined ? (k.heldBy ? '' : ' ∞') : ` (${k.rounds} rd${turnOf(k, state)})`}{holderOf(k, state)} ✕
                 </button>
               ))}
             </div>

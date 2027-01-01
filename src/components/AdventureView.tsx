@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { updateAdventure } from '../domain/adventures'
 import {
   addCombatants, baseName, emptyCombat, missingInitiative, nextTurn, previousTurn, standing, takesTurns, upNext,
 } from '../domain/combat'
-import { applyCombat, undo } from '../domain/history'
+import { applyCombat, describeChange, redo, undo } from '../domain/history'
 import { saveMonster } from '../domain/monsters'
 import type { Adventure, AppData, Combat, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
@@ -17,6 +17,9 @@ import { Token } from './Token'
 import { useShortcuts } from './useShortcuts'
 import { useWakeLock } from './useWakeLock'
 import { useWide } from './useWide'
+
+/** So lange bleibt der Hinweis nach Undo stehen, in Millisekunden */
+const NOTICE_TIME = 8000
 
 const TABS = [
   ['combat', 'Combat', 'fighter'],
@@ -65,6 +68,20 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
     setShares({ ...shares, ...Object.fromEntries(ids.map((id) => [id, share && (shares?.[id] ?? share)])) })
   }
 
+  /** Zählt jedes Undo und Redo, damit der Hinweis jedes Mal neu läuft. 0 = ausgeblendet */
+  const [notice, setNotice] = useState(0)
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => setNotice(0), NOTICE_TIME)
+    return () => clearTimeout(timer)
+  }, [notice])
+  const step = (fn: (a: Adventure) => Adventure) => {
+    setAdventure(fn)
+    setNotice((n) => n + 1)
+  }
+  const last = history.at(-1)
+  const undone = adventure.redo?.at(-1)
+
   const startOrNext = () => {
     if (!missing.length) return change(nextTurn)
     // Statt zu starten zum ersten fehlenden Wurf springen; am Handy ist die Liste evtl. gerade ausgeblendet
@@ -75,7 +92,9 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
   useShortcuts({
     n: () => canStart && startOrNext(),
     p: () => change(previousTurn),
-    'ctrl+z': () => setAdventure(undo),
+    'ctrl+z': () => step(undo),
+    'ctrl+y': () => step(redo),
+    'ctrl+shift+z': () => step(redo),
   })
 
   const end = () => {
@@ -104,7 +123,13 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
           )}
         </div>
         <div className="controls">
-          <button disabled={!history.length} title="Ctrl+Z" onClick={() => setAdventure(undo)}>Undo</button>
+          <button
+            disabled={!last}
+            title={last && `${describeChange(last, combat)} (Ctrl+Z)`}
+            onClick={() => step(undo)}
+          >
+            Undo
+          </button>
           <button disabled={!combat.round} title="Key P" onClick={() => change(previousTurn)}>Previous</button>
           {wide && endButton}
           {/* nicht disabled: Der Klick übernimmt noch den zuletzt getippten Wurf oder zeigt, welcher fehlt */}
@@ -121,6 +146,15 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
       </header>
 
       <div className="notices">{children}</div>
+
+      <div className="undone" role="status">
+        {notice > 0 && undone && (
+          <>
+            <span>Undone: <strong>{describeChange(combat, undone)}</strong></span>
+            <button title="Ctrl+Y" onClick={() => step(redo)}>Redo</button>
+          </>
+        )}
+      </div>
 
       <main className={size > 1 || shares ? 'with-bar' : undefined}>
         {combat.combatants.length === 0 ? (

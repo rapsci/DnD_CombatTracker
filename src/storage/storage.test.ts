@@ -142,6 +142,13 @@ describe('storage', () => {
     expect(() => deserialize(text.replace(`"heldBy":"${id}"`, '"heldBy":1'))).toThrow()
   })
 
+  it('keeps what can be redone', () => {
+    const data = withAdventure({ redo: [addCombatants(emptyCombat, wolf)] })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"redo":[', '"redo":[1,'))).toThrow()
+  })
+
   it('remembers when the last backup was made', () => {
     const storage = fake()
     const day = 24 * 60 * 60 * 1000
