@@ -3,7 +3,8 @@ import { newAdventure, newGroup } from '../domain/adventures'
 import { addCombatants, addMember, damage, emptyCombat, setCondition } from '../domain/combat'
 import type { Adventure, AppData } from '../domain/types'
 import {
-  BACKUP_KEY, daysSinceExport, deserialize, emptyData, load, markExport, save, serialize, STORAGE_KEY,
+  BACKUP_KEY, daysSinceExport, deserialize, emptyData, load, markExport, readForeign, save, serialize, STORAGE_KEY,
+  unreadableText,
 } from './storage'
 
 const fake = (initial: Record<string, string> = {}) => {
@@ -28,7 +29,7 @@ describe('storage', () => {
     })
     data.adventures.push(newAdventure('Phandelver'))
     const storage = fake()
-    expect(save(storage, data)).toBe(true)
+    expect(save(storage, data)).toBe(serialize(data))
     expect(load(storage)).toEqual({ data })
   })
 
@@ -141,6 +142,27 @@ describe('storage', () => {
     const storage = fake({ [STORAGE_KEY]: 'garbage' })
     expect(load(storage).warning).toBeTruthy()
     expect(storage.map.get(BACKUP_KEY)).toBe('garbage')
+    expect(unreadableText(storage)).toBe('garbage')
+    expect(unreadableText(fake())).toBe(null)
+  })
+
+  it('reports when the browser refuses to save', () => {
+    const full = { setItem: () => { throw new Error('quota') } }
+    expect(save(full, emptyData())).toBe(null)
+  })
+
+  it('notices what another window saved', () => {
+    const storage = fake()
+    const own = save(storage, withAdventure({}))
+    expect(readForeign(storage, own)).toBe(null)
+    const other = withAdventure({ combat: addCombatants(emptyCombat, wolf) })
+    const text = save(storage, other)
+    expect(readForeign(storage, own)).toEqual({ text, data: other })
+  })
+
+  it('keeps the own state when the other one is gone or unreadable', () => {
+    expect(readForeign(fake(), 'own')).toBe(null)
+    expect(readForeign(fake({ [STORAGE_KEY]: 'garbage' }), 'own')).toBe(null)
   })
 })
 

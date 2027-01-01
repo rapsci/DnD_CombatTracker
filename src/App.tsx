@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AdventureView } from './components/AdventureView'
 import { Backdrop } from './components/Backdrop'
 import { MainMenu } from './components/MainMenu'
 import { useAppUpdate } from './components/useAppUpdate'
 import { addAdventure, newAdventure } from './domain/adventures'
-import { load, save } from './storage/storage'
+import type { AppData } from './domain/types'
+import { load, readForeign, save, storedText } from './storage/storage'
 
 /** Offenes Adventure im Browserverlauf, damit "Zurück" am Handy ins Menü führt statt aus der App. */
 const adventureInHistory = (): string | null => window.history.state?.adventure ?? null
@@ -16,7 +17,35 @@ export function App() {
   const [openId, setOpenId] = useState<string | null>(null)
   const update = useAppUpdate()
 
-  useEffect(() => setSaved(save(localStorage, data)), [data])
+  /** Text im Speicher, den dieses Fenster kennt. Weicht er ab, hat ein anderes Fenster geschrieben. */
+  const known = useRef<string | null>(null)
+  /** Stand aus einem anderen Fenster; zurückschreiben würde die Fenster gegenseitig anstoßen */
+  const adopted = useRef<AppData | null>(null)
+
+  useEffect(() => {
+    const text = data === adopted.current ? known.current : save(localStorage, data)
+    // Schlägt es fehl, bleibt der alte Text bekannt, sonst sähe er aus wie der eines anderen Fensters
+    known.current = text ?? known.current ?? storedText(localStorage)
+    setSaved(text !== null)
+  }, [data])
+
+  useEffect(() => {
+    const sync = () => {
+      const foreign = readForeign(localStorage, known.current)
+      if (!foreign) return
+      known.current = foreign.text
+      adopted.current = foreign.data
+      setData(foreign.data)
+    }
+    // Am Handy gehen die Meldungen verloren, solange die App im Hintergrund liegt
+    const onVisible = () => document.visibilityState === 'visible' && sync()
+    window.addEventListener('storage', sync)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('storage', sync)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [])
 
   useEffect(() => {
     // Die App startet immer im Menü, auch nach dem Neuladen in einem Adventure

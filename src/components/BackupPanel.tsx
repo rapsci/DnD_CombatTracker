@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { mergeData } from '../domain/adventures'
 import type { AppData } from '../domain/types'
-import { daysSinceExport, deserialize, markExport } from '../storage/storage'
-import { download } from './download'
+import { daysSinceExport, deserialize, forgetUnreadable, markExport, unreadableText } from '../storage/storage'
+import { download, downloadText } from './download'
 import type { SharedProps } from './LibraryPanels'
 
 /** Ab so vielen Tagen erinnert die App an ein neues Backup. */
@@ -15,6 +15,7 @@ export function BackupPanel({ data, setData }: SharedProps) {
   const [message, setMessage] = useState('')
   /** Gelesene Datei, wartet auf die Entscheidung */
   const [pending, setPending] = useState<AppData | null>(null)
+  const [unreadable, setUnreadable] = useState(() => unreadableText(localStorage))
   const days = daysSinceExport(localStorage, Date.now())
   const overdue = data.adventures.length > 0 && (days === null || days >= REMIND_AFTER)
 
@@ -84,6 +85,24 @@ export function BackupPanel({ data, setData }: SharedProps) {
         </div>
       )}
       {message && <small role="status">{message}</small>}
+      {unreadable !== null && (
+        <div className="panel-inline" role="group" aria-label="Unreadable data">
+          <p className="bad">Some saved data could not be read. It was set aside and is not part of your adventures.</p>
+          <div className="row">
+            <button onClick={() => downloadText(unreadable, 'unreadable')}>Download</button>
+            <button
+              className="remove"
+              onClick={() => {
+                if (!confirm('Delete the unreadable data for good?')) return
+                forgetUnreadable(localStorage)
+                setUnreadable(null)
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        </div>
+      )}
       {data.adventures.length > 0 && (
         <small className={overdue ? 'bad' : undefined}>
           {days === null ? 'No backup yet.' : `Last backup: ${days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`}.`}

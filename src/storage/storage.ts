@@ -98,15 +98,48 @@ export function load(storage: Pick<Storage, 'getItem' | 'setItem'>): { data: App
   }
 }
 
-/** false, wenn der Browser das Speichern verweigert */
-export function save(storage: Pick<Storage, 'setItem'>, data: AppData): boolean {
+/** Liefert den geschriebenen Text; null, wenn der Browser das Speichern verweigert */
+export function save(storage: Pick<Storage, 'setItem'>, data: AppData): string | null {
   try {
-    storage.setItem(STORAGE_KEY, serialize(data))
-    return true
+    const text = serialize(data)
+    storage.setItem(STORAGE_KEY, text)
+    return text
   } catch {
-    return false
+    return null
   }
 }
+
+function read(storage: Pick<Storage, 'getItem'>, key: string): string | null {
+  try {
+    return storage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+export const storedText = (storage: Pick<Storage, 'getItem'>) => read(storage, STORAGE_KEY)
+
+/**
+ * Stand, den ein anderes Fenster gespeichert hat. known ist der Text, den dieses Fenster zuletzt gelesen oder
+ * geschrieben hat. null = nichts Neues, gelöscht oder unlesbar; dann gilt der eigene Stand weiter.
+ */
+export function readForeign(
+  storage: Pick<Storage, 'getItem'>,
+  known: string | null,
+): { text: string; data: AppData } | null {
+  const text = storedText(storage)
+  if (text === null || text === known) return null
+  try {
+    return { text, data: deserialize(text) }
+  } catch {
+    return null
+  }
+}
+
+/** Daten, die beim Laden unlesbar waren und deshalb beiseitegelegt wurden */
+export const unreadableText = (storage: Pick<Storage, 'getItem'>) => read(storage, BACKUP_KEY)
+
+export const forgetUnreadable = (storage: Pick<Storage, 'removeItem'>) => storage.removeItem(BACKUP_KEY)
 
 const EXPORT_KEY = 'dnd-combat-tracker-last-export'
 
