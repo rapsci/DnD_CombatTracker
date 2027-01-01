@@ -101,7 +101,7 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
               ))}
             </ul>
             {shares ? (
-              <TargetBar targets={targets} change={change} onDone={() => setShares(null)} />
+              <TargetBar state={combat} targets={targets} change={change} onDone={() => setShares(null)} />
             ) : (
               <button className="remove" onClick={() => change(() => emptyCombat)}>Clear combat</button>
             )}

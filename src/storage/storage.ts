@@ -29,7 +29,8 @@ const isMonster = (v: unknown) =>
 
 const isCondition = (v: unknown) =>
   isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&
-  isOptionalNum(v.rounds) && isOptionalNum(v.level)
+  isOptionalNum(v.rounds) && isOptionalNum(v.level) &&
+  (v.by === undefined || isStr(v.by)) && isOptional(v.at, ['start'])
 
 const isCombatant = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && (v.initiative === null || isNum(v.initiative)) &&

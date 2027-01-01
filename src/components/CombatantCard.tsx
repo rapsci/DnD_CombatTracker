@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import * as combat from '../domain/combat'
 import { isBuff } from '../domain/conditions'
-import { creatureTypeOf, describe, healthState, roleOf } from '../domain/identity'
-import { CLASS_NAMES, CREATURE_TYPES, type ClassName, type Combat, type Combatant, type CreatureType } from '../domain/types'
+import { creatureTypeOf, describe, healthState, roleOf, titleCase } from '../domain/identity'
+import {
+  CLASS_NAMES, CREATURE_TYPES, type ClassName, type Combat, type Combatant, type Condition, type CreatureType,
+} from '../domain/types'
 import { ConditionPicker } from './ConditionPicker'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
@@ -33,7 +35,7 @@ export function CombatantCard({ c, state, change, target }: Props) {
   const active = state.activeId === c.id
   const expanded = !target && (active || open)
   const health = healthState(c)
-  const down = health === 'down'
+  const dying = combat.deathState(c)
   const value = Math.floor(Number(amount))
 
   // Mit jedem Zug beginnt die Liste wieder aufgeräumt
@@ -49,7 +51,7 @@ export function CombatantCard({ c, state, change, target }: Props) {
     wasActive.current = active
   }, [active])
 
-  const apply = (fn: typeof combat.damage) => {
+  const apply = (fn: (s: Combat, id: string, n: number) => Combat) => {
     if (value > 0) change((s) => fn(s, c.id, value))
     setAmount('')
   }
@@ -147,13 +149,13 @@ export function CombatantCard({ c, state, change, target }: Props) {
                 >
                   {k.name}
                   {k.level !== undefined && ` ${k.level}`}
-                  {k.rounds === undefined ? ' ∞' : ` (${k.rounds} rd)`} ✕
+                  {k.rounds === undefined ? ' ∞' : ` (${k.rounds} rd${turnOf(k, state)})`} ✕
                 </button>
               ))}
             </div>
           )}
 
-          {c.kind === 'pc' && down && (
+          {dying && (
             <div className="saves">
               {(['successes', 'failures'] as const).map((key) => (
                 <div key={key}>
@@ -185,6 +187,15 @@ export function CombatantCard({ c, state, change, target }: Props) {
               onKeyDown={(e) => e.key === 'Enter' && apply(combat.damage)}
             />
             <button className="damage" onClick={() => apply(combat.damage)}>Damage</button>
+            {dying && dying !== 'dead' && (
+              <button
+                className="damage"
+                title="Critical hit at 0 HP: two failed death saves"
+                onClick={() => apply((s, id, n) => combat.damage(s, id, n, true))}
+              >
+                Crit
+              </button>
+            )}
             <button className="heal" onClick={() => apply(combat.heal)}>Heal</button>
             <button
               title="Set temporary HP to this amount"
@@ -213,8 +224,9 @@ export function CombatantCard({ c, state, change, target }: Props) {
 
           {panel === 'conditions' && (
             <ConditionPicker
-              active={c.conditions.map((k) => k.name)}
-              onPick={(name, rounds) => change((s) => combat.setCondition(s, c.id, name, { rounds }))}
+              state={state}
+              target={c}
+              onPick={(name, duration) => change((s) => combat.setCondition(s, c.id, name, duration))}
             />
           )}
           {panel === 'edit' && <EditForm c={c} change={change} onDone={() => setPanel(null)} />}
@@ -224,20 +236,29 @@ export function CombatantCard({ c, state, change, target }: Props) {
   )
 }
 
+/** Nur wenn der Effekt nicht wie üblich am Ende des eigenen Zuges zählt, z. B. ", start of Mira's turn" */
+function turnOf({ by, at }: Condition, state: Combat): string {
+  if (!by && !at) return ''
+  const caster = state.combatants.find((c) => c.id === by)
+  return `, ${at ?? 'end'} of ${caster ? `${caster.name}'s` : 'own'} turn`
+}
+
 /** Alles, was man auch bei zugeklappter Karte sehen muss. Nur spans, weil es in einem Button steht. */
 function Summary({ c, expanded }: { c: Combatant; expanded: boolean }) {
   const health = healthState(c)
+  const dying = combat.deathState(c)
+  const down = health === 'down'
   const { successes, failures } = c.deathSaves
   return (
     <>
-      <Token c={c} down={health === 'down'} />
+      <Token c={c} down={down} dead={dying ? dying === 'dead' : down} />
       <span className="who">
         <strong>{c.name}</strong>
         <small>
           <span className="role">{describe(c)}</span>
-          {health !== 'healthy' && <b className="bad"> · {health === 'down' ? 'Down' : 'Bloodied'}</b>}
+          {health !== 'healthy' && <b className="bad"> · {dying ? titleCase(dying) : down ? 'Down' : 'Bloodied'}</b>}
         </small>
-        {!expanded && c.kind === 'pc' && health === 'down' && (
+        {!expanded && dying === 'dying' && (
           <small>Death saves: {successes} passed, {failures} failed</small>
         )}
         {!expanded && c.conditions.length > 0 && (

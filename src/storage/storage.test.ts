@@ -104,6 +104,16 @@ describe('storage', () => {
     expect(() => deserialize(text.replaceAll('"tempHp":2', '"tempHp":"2"'))).toThrow()
   })
 
+  it('keeps whose turn ends an effect and rejects unknown moments', () => {
+    let combat = addCombatants(addCombatants(emptyCombat, aria), wolf)
+    const [a, w] = combat.combatants.map((c) => c.id)
+    combat = setCondition(combat, w, 'Stunned', { rounds: 1, by: a, at: 'start' })
+    const data = withAdventure({ combat })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"at":"start"', '"at":"noon"'))).toThrow()
+  })
+
   it('keeps unreadable data aside', () => {
     const storage = fake({ [STORAGE_KEY]: 'garbage' })
     expect(load(storage).warning).toBeTruthy()

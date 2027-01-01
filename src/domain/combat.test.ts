@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { newAdventure } from './adventures'
 import {
-  addCombatants, canMove, concentrationDc, damage, damageMany, editCombatant, emptyCombat, heal, keepConcentration,
-  move, nextTurn, previousTurn, removeCombatant, removeCondition, setCondition, setRoll, setTempHp, sideOf,
+  addCombatants, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat, expiryRound,
+  heal, keepConcentration, move, nextTurn, previousTurn, removeCombatant, removeCondition, setCondition, setDeathSaves,
+  setRoll, setTempHp, sideOf,
 } from './combat'
 import { applyCombat, undo } from './history'
 import { hasMonster, mergeMonsters, saveMonster, searchMonsters } from './monsters'
@@ -87,7 +88,7 @@ describe('turns', () => {
 
   it('skips defeated monsters but not player characters', () => {
     let c = addCombatants(three(), template('Hero', 'pc'))
-    c = damage(damage(c, byName(c, 'B').id, 99), byName(c, 'Hero').id, 99)
+    c = damage(damage(c, byName(c, 'B').id, 99), byName(c, 'Hero').id, 10)
     c = nextTurn(nextTurn(c))
     expect(active(c)).toBe('C')
     expect(active(nextTurn(c))).toBe('Hero')
@@ -183,6 +184,106 @@ describe('concentration', () => {
     expect(down).not.toHaveProperty('concentrationDcs')
     const other = three()
     expect(byName(damage(other, byName(other, 'A').id, 3), 'A')).not.toHaveProperty('concentrationDcs')
+  })
+})
+
+describe('death saves', () => {
+  const dying = () => {
+    const c = addCombatants(emptyCombat, template('Hero', 'pc'))
+    return { c: damage(c, c.combatants[0].id, 10), id: c.combatants[0].id }
+  }
+  const state = (c: Combat) => deathState(byName(c, 'Hero'))
+
+  it('end stable or dead after three', () => {
+    const { c, id } = dying()
+    expect(state(c)).toBe('dying')
+    const stable = setDeathSaves(setDeathSaves(c, id, 'failures', 2), id, 'successes', 3)
+    expect([state(stable), byName(stable, 'Hero').deathSaves.failures]).toEqual(['stable', 0])
+    expect(state(setDeathSaves(c, id, 'failures', 3))).toBe('dead')
+    expect(state(heal(stable, id, 1))).toBe(null)
+  })
+
+  it('start again when a stable character takes damage', () => {
+    const { c, id } = dying()
+    const hit = damage(setDeathSaves(c, id, 'successes', 3), id, 1)
+    expect(byName(hit, 'Hero').deathSaves).toEqual({ successes: 0, failures: 1 })
+  })
+
+  it('count a critical hit at 0 HP twice, but not before', () => {
+    const { c, id } = dying()
+    expect(byName(damage(c, id, 1, true), 'Hero').deathSaves.failures).toBe(2)
+    const healthy = heal(c, id, 5)
+    expect(byName(damage(healthy, id, 5, true), 'Hero').deathSaves.failures).toBe(0)
+  })
+
+  it('are skipped when the remaining damage reaches the HP maximum', () => {
+    const { c, id } = dying()
+    expect(state(damage(heal(c, id, 4), id, 13))).toBe('dying')
+    expect(state(damage(heal(c, id, 4), id, 14))).toBe('dead')
+    expect(state(damage(c, id, 10))).toBe('dead')
+  })
+
+  it('give the dead no more turns', () => {
+    let c = addCombatants(three(), template('Hero', 'pc'))
+    const id = byName(c, 'Hero').id
+    c = setRoll(c, id, 17)
+    c = nextTurn(damage(c, id, 50))
+    expect(active(nextTurn(c))).toBe('B')
+  })
+})
+
+describe('effects counted on another turn', () => {
+  /** Kampf läuft, A ist dran */
+  const running = () => nextTurn(three())
+  const rounds = (c: Combat, name: string) => byName(c, name).conditions[0]?.rounds
+
+  it('end at the start of the next turn of the caster', () => {
+    let c = running()
+    c = setCondition(c, byName(c, 'B').id, 'Stunned', { rounds: 1, by: byName(c, 'A').id, at: 'start' })
+    c = nextTurn(nextTurn(c))
+    expect([active(c), rounds(c, 'B')]).toEqual(['C', 1])
+    c = nextTurn(c)
+    expect([active(c), rounds(c, 'B')]).toEqual(['A', undefined])
+  })
+
+  it('count the running turn of the caster when they end with it', () => {
+    let c = running()
+    c = setCondition(c, byName(c, 'B').id, 'Stunned', { rounds: 2, by: byName(c, 'A').id })
+    c = nextTurn(c)
+    expect(rounds(c, 'B')).toBe(1)
+    c = nextTurn(nextTurn(c))
+    expect([active(c), rounds(c, 'B')]).toEqual(['A', 1])
+    expect(rounds(nextTurn(c), 'B')).toBe(undefined)
+  })
+
+  it('run on when the caster is defeated or removed', () => {
+    let c = running()
+    const b = byName(c, 'B').id
+    c = setCondition(c, byName(c, 'C').id, 'Stunned', { rounds: 1, by: b, at: 'start' })
+    expect(rounds(nextTurn(damage(c, b, 99)), 'C')).toBe(undefined)
+    c = removeCombatant(c, b)
+    expect(byName(c, 'C').conditions).toEqual([{ name: 'Stunned', rounds: 1 }])
+  })
+
+  it('predict the round they end in', () => {
+    const c = nextTurn(running())
+    const at = (name: string, moment: 'start' | 'end', n: number) => expiryRound(c, byName(c, name).id, moment, n)
+    expect([at('A', 'end', 1), at('B', 'end', 1), at('B', 'start', 1), at('C', 'start', 1)]).toEqual([2, 1, 2, 1])
+    for (const moment of ['start', 'end'] as const) {
+      for (const by of ['A', 'B', 'C']) {
+        let now = setCondition(c, byName(c, 'C').id, 'Stunned', {
+          rounds: 2, by: byName(c, by).id, ...(moment === 'start' ? { at: moment } : {}),
+        })
+        let last = now.round
+        while (byName(now, 'C').conditions.length) {
+          last = now.round
+          now = nextTurn(now)
+        }
+        // Am Zugende endet er noch in der alten Runde, am Zuganfang schon in der neuen
+        expect(moment === 'end' ? last : now.round).toBe(at(by, moment, 2))
+      }
+    }
+    expect(expiryRound(three(), 'x', 'end', 1)).toBe(null)
   })
 })
 

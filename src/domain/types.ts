@@ -28,8 +28,12 @@ export type ClassName = (typeof CLASS_NAMES)[number]
 export interface Condition {
   /** aus CONDITION_NAMES, BUFF_NAMES oder eigener Text */
   name: string
-  /** verbleibende Züge des Ziels; fehlt = unbegrenzt */
+  /** verbleibende Züge; fehlt = unbegrenzt */
   rounds?: number
+  /** ID des Combatants, dessen Züge zählen; fehlt = die eigenen */
+  by?: string
+  /** zählt am Anfang statt am Ende des Zuges */
+  at?: 'start'
   /** nur Exhaustion: 1–6 */
   level?: number
 }

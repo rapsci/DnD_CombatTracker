@@ -1,27 +1,40 @@
 import { useId, useState } from 'react'
+import { expiryRound } from '../domain/combat'
 import { conditionName, searchConditions } from '../domain/conditions'
+import type { Combat, Combatant, Condition } from '../domain/types'
 import { NumberField } from './NumberField'
 
 interface Props {
-  /** Namen, die schon gesetzt sind */
-  active?: string[]
-  onPick: (name: string, rounds: number) => void
+  state: Combat
+  /** fehlt, wenn mehrere Ziele gewählt sind */
+  target?: Combatant
+  onPick: (name: string, duration: Pick<Condition, 'rounds' | 'by' | 'at'>) => void
 }
 
-export function ConditionPicker({ active = [], onPick }: Props) {
+export function ConditionPicker({ state, target, onPick }: Props) {
   const [rounds, setRounds] = useState('')
+  const [moment, setMoment] = useState<'start' | 'end'>('end')
+  /** ID, leer = der eigene Zug des Ziels */
+  const [by, setBy] = useState('')
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   // -1 = nichts gewählt, damit Enter im leeren Feld nichts setzt
   const [cursor, setCursor] = useState(-1)
   const listId = useId()
 
+  const active = target ? target.conditions.map((k) => k.name) : []
   const hits = searchConditions(text, active)
   const own = conditionName(text, active)
   const options = open ? (own && !hits.includes(own) ? [...hits, own] : hits) : []
 
+  const count = Math.floor(Number(rounds))
+  const caster = state.combatants.find((c) => c.id === by)
+  const owner = caster ?? target
+  const ends = owner ? expiryRound(state, owner.id, moment, count) : null
+  const whose = owner ? `${owner.name}'s` : "each target's"
+
   const apply = (name: string) => {
-    onPick(name, Math.floor(Number(rounds)))
+    onPick(name, { rounds: count, ...(caster ? { by } : {}), ...(moment === 'start' ? { at: moment } : {}) })
     setText('')
     setRounds('')
     setCursor(-1)
@@ -69,6 +82,26 @@ export function ConditionPicker({ active = [], onPick }: Props) {
           />
         </label>
       </div>
+      {count > 0 && (
+        <div className="row">
+          <label className="field">
+            <span>Counts at the</span>
+            <select value={moment} onChange={(e) => setMoment(e.target.value as 'start' | 'end')}>
+              <option value="end">End</option>
+              <option value="start">Start</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>of the turn of</span>
+            <select value={caster ? by : ''} onChange={(e) => setBy(e.target.value)}>
+              <option value="">{target ? target.name : 'Each target'}</option>
+              {state.combatants.filter((c) => c !== target).map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
       {options.length > 0 && (
         <ul className="dropdown inline" id={listId} role="listbox">
           {options.map((name, i) => (
@@ -88,7 +121,11 @@ export function ConditionPicker({ active = [], onPick }: Props) {
           ))}
         </ul>
       )}
-      <small className="hint">Counts down at the end of the affected creature's turn.</small>
+      {count > 0 && (
+        <small className="hint">
+          {ends === null ? 'Counts down' : `Ends in round ${ends},`} at the {moment} of {whose} turn.
+        </small>
+      )}
     </div>
   )
 }

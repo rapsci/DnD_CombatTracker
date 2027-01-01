@@ -6,6 +6,7 @@ import { ConditionPicker } from './ConditionPicker'
 export type Share = 'full' | 'half'
 
 interface Props {
+  state: Combat
   targets: Target[]
   change: (fn: (c: Combat) => Combat) => void
   /** beendet den Zielmodus */
@@ -13,7 +14,7 @@ interface Props {
 }
 
 /** Wirkt auf alle gewählten Ziele in einem Schritt, ein Undo nimmt alles zurück. */
-export function TargetBar({ targets, change, onDone }: Props) {
+export function TargetBar({ state, targets, change, onDone }: Props) {
   const [amount, setAmount] = useState('')
   const [picking, setPicking] = useState(false)
   const value = Math.floor(Number(amount))
@@ -58,8 +59,9 @@ export function TargetBar({ targets, change, onDone }: Props) {
       </div>
       {picking && targets.length > 0 && (
         <ConditionPicker
-          onPick={(name, rounds) =>
-            apply((s) => targets.reduce((acc, t) => setCondition(acc, t.id, name, { rounds }), s))}
+          state={state}
+          onPick={(name, duration) =>
+            apply((s) => targets.reduce((acc, t) => setCondition(acc, t.id, name, duration), s))}
         />
       )}
     </div>

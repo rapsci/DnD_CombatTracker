@@ -1,5 +1,5 @@
 import { newId } from './id'
-import type { Combat, Combatant, PartyMember, Side, Template } from './types'
+import type { Combat, Combatant, Condition, PartyMember, Side, Template } from './types'
 
 export const emptyCombat: Combat = { combatants: [], activeId: null, round: 0 }
 
@@ -31,13 +31,11 @@ function withSaves(c: Combatant, dcs: number[]): Combatant {
 }
 
 /** Endet Concentration, egal wodurch, verfallen auch ihre offenen Saves. */
+const settle = (c: Combatant) => (c.concentrationDcs && !isConcentrating(c) ? withSaves(c, []) : c)
+
 const update = (combat: Combat, id: string, fn: (c: Combatant) => Combatant): Combat => ({
   ...combat,
-  combatants: combat.combatants.map((c) => {
-    if (c.id !== id) return c
-    const next = fn(c)
-    return next.concentrationDcs && !isConcentrating(next) ? withSaves(next, []) : next
-  }),
+  combatants: combat.combatants.map((c) => (c.id === id ? settle(fn(c)) : c)),
 })
 
 /** "Goblin 3" -> "Goblin", wenn es zur Nummerierung gehört */
@@ -132,35 +130,64 @@ export function move(combat: Combat, id: string, direction: -1 | 1): Combat {
   return { ...combat, combatants }
 }
 
-/** Monster mit 0 HP werden übersprungen; Spielercharaktere brauchen ihren Zug für Death Saves. */
-export const takesTurns = (c: Combatant) => c.kind === 'pc' || c.hp > 0
+export type DeathState = 'dying' | 'stable' | 'dead'
 
-/** Am Ende des eigenen Zuges zählt die Dauer der Conditions herunter. */
-const tickConditions = (c: Combatant): Combatant => ({
-  ...c,
-  conditions: c.conditions
-    .map((k) => (k.rounds === undefined ? k : { ...k, rounds: k.rounds - 1 }))
-    .filter((k) => k.rounds === undefined || k.rounds > 0),
-})
+/** Nur Spielercharaktere mit 0 HP würfeln Death Saves, sonst null. */
+export function deathState(c: Pick<Combatant, 'kind' | 'hp' | 'deathSaves'>): DeathState | null {
+  if (c.kind !== 'pc' || c.hp > 0) return null
+  if (c.deathSaves.failures >= 3) return 'dead'
+  return c.deathSaves.successes >= 3 ? 'stable' : 'dying'
+}
+
+/** Besiegte Monster und Tote werden übersprungen; Sterbende brauchen ihren Zug für Death Saves. */
+export const takesTurns = (c: Combatant) => (c.kind === 'pc' ? deathState(c) !== 'dead' : c.hp > 0)
+
+type Moment = 'start' | 'end'
+
+/** Zählt alle Effekte herunter, die an diesem Moment im Zug von ownerId hängen, egal auf wem sie liegen. */
+function tick(combat: Combat, ownerId: string, at: Moment): Combat {
+  const counts = (c: Combatant, k: Condition) => (k.by ?? c.id) === ownerId && (k.at ?? 'end') === at
+  return {
+    ...combat,
+    combatants: combat.combatants.map((c) =>
+      settle({
+        ...c,
+        conditions: c.conditions
+          .map((k) => (k.rounds !== undefined && counts(c, k) ? { ...k, rounds: k.rounds - 1 } : k))
+          .filter((k) => k.rounds === undefined || k.rounds > 0),
+      }),
+    ),
+  }
+}
+
+/** Runde, in der ein jetzt gesetzter Effekt endet. null = Kampf läuft nicht. */
+export function expiryRound(combat: Combat, ownerId: string, at: Moment, rounds: number): number | null {
+  const owner = combat.combatants.findIndex((c) => c.id === ownerId)
+  const active = combat.combatants.findIndex((c) => c.id === combat.activeId)
+  if (combat.round === 0 || owner === -1) return null
+  const stillThisRound = at === 'end' ? owner >= active : owner > active
+  return combat.round + rounds - (stillThisRound ? 1 : 0)
+}
 
 export function nextTurn(combat: Combat): Combat {
   const list = combat.combatants
   if (!list.some(takesTurns)) return combat
   if (combat.round === 0) return { ...combat, round: 1, activeId: list.find(takesTurns)!.id }
 
-  const current = list.findIndex((c) => c.id === combat.activeId)
-  let i = current
+  let i = list.findIndex((c) => c.id === combat.activeId)
   let round = combat.round
-  do {
+  let next = i === -1 ? combat : tick(combat, list[i].id, 'end')
+  for (;;) {
     i += 1
     if (i >= list.length) {
       i = 0
       round += 1
     }
-  } while (!takesTurns(list[i]))
-
-  const ticked = current === -1 ? combat : update(combat, list[current].id, tickConditions)
-  return { ...ticked, round, activeId: list[i].id }
+    next = tick(next, list[i].id, 'start')
+    if (takesTurns(list[i])) return { ...next, round, activeId: list[i].id }
+    // Auch beim Überspringen zählen, sonst liefen Effekte eines besiegten Wirkers nie ab
+    next = tick(next, list[i].id, 'end')
+  }
 }
 
 /** Nur zum Zurückblättern; abgelaufene Conditions stellt Undo wieder her. */
@@ -186,7 +213,11 @@ export function removeCombatant(combat: Combat, id: string): Combat {
     next = nextTurn(combat)
     if (next.activeId === id) next = { ...next, round: combat.round, activeId: null }
   }
-  const combatants = next.combatants.filter((c) => c.id !== id)
+  // Effekte des Entfernten zählen ab jetzt am Zug des Ziels, sonst blieben sie für immer
+  const own = ({ by: _, at: __, ...k }: Condition): Condition => k
+  const combatants = next.combatants
+    .filter((c) => c.id !== id)
+    .map((c) => ({ ...c, conditions: c.conditions.map((k) => (k.by === id ? own(k) : k)) }))
   if (!combatants.length) return emptyCombat
   if (next.round > 0 && next.activeId === null) {
     return { ...next, combatants, activeId: (combatants.find(takesTurns) ?? combatants[0]).id }
@@ -208,20 +239,27 @@ function strainConcentration(c: Combatant, amount: number): Combatant {
 export const keepConcentration = (combat: Combat, id: string): Combat =>
   update(combat, id, (c) => withSaves(c, (c.concentrationDcs ?? []).slice(1)))
 
-export function damage(combat: Combat, id: string, amount: number): Combat {
+/** hpLost = Schaden nach Abzug der Temp HP */
+function deathSavesAfter(c: Combatant, hpLost: number, crit: boolean): Combatant['deathSaves'] {
+  if (c.kind !== 'pc' || hpLost <= 0) return c.deathSaves
+  // Bleibt nach dem Fall auf 0 noch mindestens das HP-Maximum übrig, ist der Charakter sofort tot
+  if (hpLost - c.hp >= c.maxHp) return { successes: 0, failures: 3 }
+  if (c.hp > 0) return c.deathSaves
+  const before = deathState(c) === 'stable' ? { successes: 0, failures: 0 } : c.deathSaves
+  return { ...before, failures: Math.min(3, before.failures + (crit ? 2 : 1)) }
+}
+
+/** crit zählt nur bei Spielercharakteren mit 0 HP: zwei misslungene Death Saves statt einem. */
+export function damage(combat: Combat, id: string, amount: number, crit = false): Combat {
   if (amount <= 0) return combat
   return update(combat, id, (c) => {
     const absorbed = Math.min(c.tempHp, amount)
     const rest = amount - absorbed
-    // Schaden bei 0 HP ist für Spielercharaktere ein misslungener Death Save
-    const failed = c.kind === 'pc' && c.hp === 0 && rest > 0
     const hit = {
       ...c,
       tempHp: c.tempHp - absorbed,
       hp: Math.max(0, c.hp - rest),
-      deathSaves: failed
-        ? { ...c.deathSaves, failures: Math.min(3, c.deathSaves.failures + 1) }
-        : c.deathSaves,
+      deathSaves: deathSavesAfter(c, rest, crit),
     }
     return strainConcentration(hit, amount)
   })
@@ -249,7 +287,11 @@ export const setTempHp = (combat: Combat, id: string, tempHp: number): Combat =>
   update(combat, id, (c) => ({ ...c, tempHp: Math.max(0, tempHp) }))
 
 export const setDeathSaves = (combat: Combat, id: string, key: 'successes' | 'failures', value: number): Combat =>
-  update(combat, id, (c) => ({ ...c, deathSaves: { ...c.deathSaves, [key]: Math.max(0, Math.min(3, value)) } }))
+  update(combat, id, (c) => {
+    const next = { ...c, deathSaves: { ...c.deathSaves, [key]: Math.max(0, Math.min(3, value)) } }
+    // Wer stabil wird, fängt beim nächsten Mal wieder bei null an
+    return deathState(next) === 'stable' ? { ...next, deathSaves: { successes: 3, failures: 0 } } : next
+  })
 
 export function editCombatant(combat: Combat, id: string, changes: Omit<Template, 'kind'>): Combat {
   const target = combat.combatants.find((c) => c.id === id)
@@ -264,13 +306,19 @@ export const setCondition = (
   combat: Combat,
   id: string,
   name: string,
-  options: { rounds?: number } = {},
+  options: Pick<Condition, 'rounds' | 'by' | 'at'> = {},
 ): Combat =>
   update(combat, id, (c) => {
     const current = c.conditions.find((k) => k.name === name)
     const condition = {
       name,
-      ...(options.rounds && options.rounds > 0 ? { rounds: options.rounds } : {}),
+      ...(options.rounds && options.rounds > 0
+        ? {
+            rounds: options.rounds,
+            ...(options.by && options.by !== id ? { by: options.by } : {}),
+            ...(options.at ? { at: options.at } : {}),
+          }
+        : {}),
       ...(name === 'Exhaustion' ? { level: Math.min(6, (current?.level ?? 0) + 1) } : {}),
     }
     return {
