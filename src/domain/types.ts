@@ -62,6 +62,8 @@ export interface Combatant extends Template {
   tempHp: number
   conditions: Condition[]
   deathSaves: { successes: number; failures: number }
+  /** offene CON saves, einer pro Treffer; fehlt = keine */
+  concentrationDcs?: number[]
 }
 
 export interface Combat {

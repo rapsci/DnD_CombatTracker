@@ -50,8 +50,13 @@ describe('setting conditions', () => {
     expect(c.combatants[0].conditions).toEqual([{ name: 'Bless', rounds: 10 }])
   })
 
-  it('keeps exhaustion between 1 and 6', () => {
-    const level = (n: number) => setCondition(start, id, 'Exhaustion', { level: n }).combatants[0].conditions[0].level
-    expect([level(1), level(6), level(7)]).toEqual([1, 6, 6])
+  it('raises exhaustion by one level each time, up to 6', () => {
+    const levels = []
+    let c = start
+    for (let i = 0; i < 7; i++) {
+      c = setCondition(c, id, 'Exhaustion')
+      levels.push(c.combatants[0].conditions[0].level)
+    }
+    expect(levels).toEqual([1, 2, 3, 4, 5, 6, 6])
   })
 })

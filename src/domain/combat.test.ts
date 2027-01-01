@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { newAdventure } from './adventures'
 import {
-  addCombatants, canMove, damage, editCombatant, emptyCombat, heal, move, nextTurn, previousTurn, removeCombatant,
-  setCondition, setRoll, setTempHp, sideOf,
+  addCombatants, canMove, concentrationDc, damage, damageMany, editCombatant, emptyCombat, heal, keepConcentration,
+  move, nextTurn, previousTurn, removeCombatant, removeCondition, setCondition, setRoll, setTempHp, sideOf,
 } from './combat'
 import { applyCombat, undo } from './history'
 import { hasMonster, mergeMonsters, saveMonster, searchMonsters } from './monsters'
@@ -132,6 +132,57 @@ describe('hit points', () => {
     expect(byName(c, 'Hero').deathSaves.failures).toBe(1)
     c = heal(c, id, 1)
     expect(byName(c, 'Hero').deathSaves.failures).toBe(0)
+  })
+})
+
+describe('several targets', () => {
+  it('deals full or half damage, rounded down, and spares the others', () => {
+    const c = three()
+    const hit = damageMany(c, [{ id: byName(c, 'A').id, half: false }, { id: byName(c, 'B').id, half: true }], 7)
+    expect(hit.combatants.map((x) => x.hp)).toEqual([3, 7, 10])
+  })
+
+  it('ignores targets that are gone', () => {
+    const c = three()
+    expect(damageMany(c, [{ id: 'gone', half: false }], 7)).toEqual(c)
+  })
+})
+
+describe('concentration', () => {
+  const caster = () => {
+    const c = addCombatants(emptyCombat, { ...template('Mage'), maxHp: 100 })
+    return { c: setCondition(c, c.combatants[0].id, 'Concentration'), id: c.combatants[0].id }
+  }
+
+  it('sets the DC to half the damage between 10 and 30', () => {
+    expect([1, 21, 22, 29, 60, 90].map(concentrationDc)).toEqual([10, 10, 11, 14, 30, 30])
+  })
+
+  it('asks for one save per hit, also when temp HP absorb it', () => {
+    const { c, id } = caster()
+    let hit = damage(damage(setTempHp(c, id, 30), id, 28), id, 5)
+    expect(byName(hit, 'Mage').concentrationDcs).toEqual([14, 10])
+    hit = keepConcentration(hit, id)
+    expect(byName(hit, 'Mage').concentrationDcs).toEqual([10])
+    hit = keepConcentration(hit, id)
+    expect(byName(hit, 'Mage')).not.toHaveProperty('concentrationDcs')
+    expect(byName(hit, 'Mage').conditions).toEqual([{ name: 'Concentration' }])
+  })
+
+  it('drops open saves when concentration ends or starts anew', () => {
+    const { c, id } = caster()
+    const hit = damage(c, id, 5)
+    expect(byName(removeCondition(hit, id, 'Concentration'), 'Mage')).not.toHaveProperty('concentrationDcs')
+    expect(byName(setCondition(hit, id, 'Concentration'), 'Mage')).not.toHaveProperty('concentrationDcs')
+  })
+
+  it('ends at 0 HP and asks nobody else for a save', () => {
+    const { c, id } = caster()
+    const down = byName(damage(damage(c, id, 5), id, 200), 'Mage')
+    expect(down.conditions).toEqual([])
+    expect(down).not.toHaveProperty('concentrationDcs')
+    const other = three()
+    expect(byName(damage(other, byName(other, 'A').id, 3), 'A')).not.toHaveProperty('concentrationDcs')
   })
 })
 

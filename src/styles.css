@@ -166,6 +166,18 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .active .hp strong { font-size: 1.8rem; }
 .active .hpbar { height: 8px; border-radius: 4px; }
 
+/* Zeile unter dem Kartenkopf, auch bei zugeklappter Karte: Zielwahl oder offener Concentration-Save */
+.card-row { display: flex; gap: 8px; align-items: center; padding: 0 12px 10px; }
+.card-row button { flex: 1; }
+.concentration span { flex: 1; min-width: 0; }
+.concentration button { flex: none; min-width: 64px; }
+.list-head { display: flex; justify-content: flex-end; align-items: center; min-height: 44px; margin-bottom: 10px; }
+.list-head p { flex: 1; color: var(--muted); }
+/* Klebt am unteren Rand, am Handy über der Navigation */
+.target-bar { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 2; display: grid; gap: 10px; margin: 0 -12px; padding: 12px; background: #2b1f16; border-top: 1px solid var(--gold); }
+
+.target-bar .hint { flex: 1; }
+
 .card-body { display: grid; gap: 10px; padding: 4px 12px 12px; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .actions .amount { width: 72px; flex: 1 1 60px; }
@@ -253,6 +265,7 @@ nav .icon { width: 24px; }
   .controls .primary { min-width: 116px; }
   .brand { height: auto; font-size: 1.7rem; }
   .card { scroll-margin-bottom: 16px; }
+  .target-bar { bottom: 0; }
   /* Werkzeuge bleiben neben einer langen Kampfliste stehen und scrollen für sich */
   .side { position: sticky; top: 72px; align-self: start; display: flex; flex-direction: column; height: calc(100dvh - 72px); }
   aside { flex: 1; min-height: 0; overflow-y: auto; }

@@ -6,7 +6,7 @@ export const emptyCombat: Combat = { combatants: [], activeId: null, round: 0 }
 export const sideOf = (c: Pick<Template, 'kind' | 'side'>): Side =>
   c.kind === 'pc' ? 'ally' : (c.side ?? 'enemy')
 
-const score =(c: Combatant) => c.initiative ?? -Infinity
+const score = (c: Combatant) => c.initiative ?? -Infinity
 
 /** Fügt nach allen ein, die mindestens dieselbe Initiative haben. */
 function insertByInitiative(list: Combatant[], c: Combatant): Combatant[] {
@@ -14,9 +14,24 @@ function insertByInitiative(list: Combatant[], c: Combatant): Combatant[] {
   return at === -1 ? [...list, c] : [...list.slice(0, at), c, ...list.slice(at)]
 }
 
+const CONCENTRATION = 'Concentration'
+
+const isConcentrating = (c: Combatant) => c.conditions.some((k) => k.name === CONCENTRATION)
+
+/** Leere Liste = kein offener Save, dann fällt das Feld weg. */
+function withSaves(c: Combatant, dcs: number[]): Combatant {
+  const { concentrationDcs: _, ...rest } = c
+  return dcs.length ? { ...rest, concentrationDcs: dcs } : rest
+}
+
+/** Endet Concentration, egal wodurch, verfallen auch ihre offenen Saves. */
 const update = (combat: Combat, id: string, fn: (c: Combatant) => Combatant): Combat => ({
   ...combat,
-  combatants: combat.combatants.map((c) => (c.id === id ? fn(c) : c)),
+  combatants: combat.combatants.map((c) => {
+    if (c.id !== id) return c
+    const next = fn(c)
+    return next.concentrationDcs && !isConcentrating(next) ? withSaves(next, []) : next
+  }),
 })
 
 /** "Goblin 3" -> "Goblin", wenn es zur Nummerierung gehört */
@@ -160,6 +175,20 @@ export function removeCombatant(combat: Combat, id: string): Combat {
   return { ...next, combatants }
 }
 
+/** Regel 2024: halber Schaden, mindestens 10, höchstens 30 */
+export const concentrationDc = (amount: number) => Math.min(30, Math.max(10, Math.floor(amount / 2)))
+
+/** Jeder Treffer verlangt einen eigenen Save, auch wenn Temp HP ihn schlucken. Bei 0 HP endet Concentration. */
+function strainConcentration(c: Combatant, amount: number): Combatant {
+  if (!isConcentrating(c)) return c
+  if (c.hp === 0) return { ...c, conditions: c.conditions.filter((k) => k.name !== CONCENTRATION) }
+  return withSaves(c, [...(c.concentrationDcs ?? []), concentrationDc(amount)])
+}
+
+/** Der älteste offene Save ist geschafft. Verloren heißt removeCondition. */
+export const keepConcentration = (combat: Combat, id: string): Combat =>
+  update(combat, id, (c) => withSaves(c, (c.concentrationDcs ?? []).slice(1)))
+
 export function damage(combat: Combat, id: string, amount: number): Combat {
   if (amount <= 0) return combat
   return update(combat, id, (c) => {
@@ -167,7 +196,7 @@ export function damage(combat: Combat, id: string, amount: number): Combat {
     const rest = amount - absorbed
     // Schaden bei 0 HP ist für Spielercharaktere ein misslungener Death Save
     const failed = c.kind === 'pc' && c.hp === 0 && rest > 0
-    return {
+    const hit = {
       ...c,
       tempHp: c.tempHp - absorbed,
       hp: Math.max(0, c.hp - rest),
@@ -175,8 +204,18 @@ export function damage(combat: Combat, id: string, amount: number): Combat {
         ? { ...c.deathSaves, failures: Math.min(3, c.deathSaves.failures + 1) }
         : c.deathSaves,
     }
+    return strainConcentration(hit, amount)
   })
 }
+
+export interface Target {
+  id: string
+  /** nimmt nur den halben Schaden, abgerundet */
+  half: boolean
+}
+
+export const damageMany = (combat: Combat, targets: Target[], amount: number): Combat =>
+  targets.reduce((acc, t) => damage(acc, t.id, t.half ? Math.floor(amount / 2) : amount), combat)
 
 export function heal(combat: Combat, id: string, amount: number): Combat {
   if (amount <= 0) return combat
@@ -201,23 +240,24 @@ export function editCombatant(combat: Combat, id: string, changes: Omit<Template
   return place(combat, next)
 }
 
-/** Setzt eine Condition oder ersetzt die vorhandene gleichen Namens. */
+/** Setzt eine Condition oder ersetzt die vorhandene gleichen Namens. Exhaustion steigt dabei um eine Stufe. */
 export const setCondition = (
   combat: Combat,
   id: string,
   name: string,
-  options: { rounds?: number; level?: number } = {},
+  options: { rounds?: number } = {},
 ): Combat =>
   update(combat, id, (c) => {
+    const current = c.conditions.find((k) => k.name === name)
     const condition = {
       name,
       ...(options.rounds && options.rounds > 0 ? { rounds: options.rounds } : {}),
-      ...(name === 'Exhaustion' ? { level: Math.max(1, Math.min(6, options.level ?? 1)) } : {}),
+      ...(name === 'Exhaustion' ? { level: Math.min(6, (current?.level ?? 0) + 1) } : {}),
     }
-    const exists = c.conditions.some((k) => k.name === name)
     return {
-      ...c,
-      conditions: exists ? c.conditions.map((k) => (k.name === name ? condition : k)) : [...c.conditions, condition],
+      // neue Concentration = neuer Zauber, die Saves des alten zählen nicht mehr
+      ...(name === CONCENTRATION ? withSaves(c, []) : c),
+      conditions: current ? c.conditions.map((k) => (k.name === name ? condition : k)) : [...c.conditions, condition],
     }
   })
 

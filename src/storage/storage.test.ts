@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newAdventure, newGroup } from '../domain/adventures'
-import { addCombatants, emptyCombat, setCondition } from '../domain/combat'
+import { addCombatants, damage, emptyCombat, setCondition } from '../domain/combat'
 import type { Adventure, AppData } from '../domain/types'
 import { BACKUP_KEY, deserialize, emptyData, load, save, serialize, STORAGE_KEY } from './storage'
 
@@ -82,6 +82,17 @@ describe('storage', () => {
     const text = serialize(data)
     expect(deserialize(text)).toEqual(data)
     expect(() => deserialize(text.replace('"On fire"', '" "'))).toThrow()
+  })
+
+  it('keeps open concentration saves and rejects broken ones', () => {
+    let combat = addCombatants(emptyCombat, aria)
+    const id = combat.combatants[0].id
+    combat = damage(setCondition(combat, id, 'Concentration'), id, 3)
+    const data = withAdventure({ combat })
+    const text = serialize(data)
+    expect(text).toContain('"concentrationDcs":[10]')
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"concentrationDcs":[10]', '"concentrationDcs":["10"]'))).toThrow()
   })
 
   it('keeps unreadable data aside', () => {

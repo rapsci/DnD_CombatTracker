@@ -33,7 +33,8 @@ const isCombatant = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && (v.initiative === null || isNum(v.initiative)) &&
   (v.roll === undefined || isNum(v.roll)) &&
   isNum(v.hp) && isNum(v.tempHp) && listOf(v.conditions, isCondition) &&
-  isObj(v.deathSaves) && isNum(v.deathSaves.successes) && isNum(v.deathSaves.failures)
+  isObj(v.deathSaves) && isNum(v.deathSaves.successes) && isNum(v.deathSaves.failures) &&
+  (v.concentrationDcs === undefined || listOf(v.concentrationDcs, isNum))
 
 const isCombat = (v: unknown): v is Combat =>
   isObj(v) && listOf(v.combatants, isCombatant) && (v.activeId === null || isStr(v.activeId)) && isNum(v.round)

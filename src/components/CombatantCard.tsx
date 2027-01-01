@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import * as combat from '../domain/combat'
-import { conditionName, isBuff, searchConditions } from '../domain/conditions'
+import { isBuff } from '../domain/conditions'
 import { creatureTypeOf, describe, healthState, roleOf } from '../domain/identity'
 import { CLASS_NAMES, CREATURE_TYPES, type ClassName, type Combat, type Combatant, type CreatureType } from '../domain/types'
+import { ConditionPicker } from './ConditionPicker'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
+import type { Share } from './TargetBar'
 import { Token } from './Token'
 
 type Change = (fn: (c: Combat) => Combat) => void
@@ -14,9 +16,11 @@ interface Props {
   c: Combatant
   state: Combat
   change: Change
+  /** nur im Zielmodus: Anteil am Schaden, null = kein Ziel */
+  target?: { share: Share | null; onPick: (share: Share | null) => void }
 }
 
-export function CombatantCard({ c, state, change }: Props) {
+export function CombatantCard({ c, state, change, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
@@ -27,7 +31,7 @@ export function CombatantCard({ c, state, change }: Props) {
   const bodyId = useId()
 
   const active = state.activeId === c.id
-  const expanded = active || open
+  const expanded = !target && (active || open)
   const health = healthState(c)
   const down = health === 'down'
   const value = Math.floor(Number(amount))
@@ -89,8 +93,8 @@ export function CombatantCard({ c, state, change }: Props) {
             </small>
           )}
         </div>
-        {active ? (
-          <div className="summary"><Summary c={c} expanded /></div>
+        {active || target ? (
+          <div className="summary"><Summary c={c} expanded={expanded} /></div>
         ) : (
           <button className="summary" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
             <Summary c={c} expanded={open} />
@@ -101,6 +105,34 @@ export function CombatantCard({ c, state, change }: Props) {
       <div className="hpbar">
         <div style={{ width: `${c.maxHp > 0 ? (c.hp / c.maxHp) * 100 : 0}%` }} />
       </div>
+
+      {target && (
+        <div className="card-row" role="group" aria-label={`Damage share of ${c.name}`}>
+          {(['full', 'half'] as const).map((share) => (
+            <button
+              key={share}
+              aria-pressed={target.share === share}
+              onClick={() => target.onPick(target.share === share ? null : share)}
+            >
+              {share === 'full' ? 'Full' : 'Half'}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* auch bei zugeklappter Karte, sonst geht der Save unter */}
+      {!target && c.concentrationDcs && (
+        <div className="card-row concentration" role="group" aria-label={`Concentration of ${c.name}`}>
+          <span>
+            Concentration: <strong>CON save DC {c.concentrationDcs[0]}</strong>
+            {c.concentrationDcs.length > 1 && <small> (1 of {c.concentrationDcs.length})</small>}
+          </span>
+          <button onClick={() => change((s) => combat.keepConcentration(s, c.id))}>Kept</button>
+          <button className="damage" onClick={() => change((s) => combat.removeCondition(s, c.id, 'Concentration'))}>
+            Lost
+          </button>
+        </div>
+      )}
 
       {expanded && (
         <div className="card-body" id={bodyId}>
@@ -179,7 +211,12 @@ export function CombatantCard({ c, state, change }: Props) {
             <button className="remove" onClick={() => change((s) => combat.removeCombatant(s, c.id))}>Remove</button>
           </div>
 
-          {panel === 'conditions' && <ConditionPicker c={c} change={change} />}
+          {panel === 'conditions' && (
+            <ConditionPicker
+              active={c.conditions.map((k) => k.name)}
+              onPick={(name, rounds) => change((s) => combat.setCondition(s, c.id, name, { rounds }))}
+            />
+          )}
           {panel === 'edit' && <EditForm c={c} change={change} onDone={() => setPanel(null)} />}
         </div>
       )}
@@ -226,94 +263,6 @@ function Summary({ c, expanded }: { c: Combatant; expanded: boolean }) {
 }
 
 const signed = (n: number) => (n >= 0 ? `+${n}` : `${n}`)
-
-function ConditionPicker({ c, change }: { c: Combatant; change: Change }) {
-  const [rounds, setRounds] = useState('')
-  const [text, setText] = useState('')
-  const [open, setOpen] = useState(false)
-  // -1 = nichts gewählt, damit Enter im leeren Feld nichts setzt
-  const [cursor, setCursor] = useState(-1)
-  const listId = useId()
-
-  const active = c.conditions.map((k) => k.name)
-  const hits = searchConditions(text, active)
-  const own = conditionName(text, active)
-  const options = open ? (own && !hits.includes(own) ? [...hits, own] : hits) : []
-
-  const apply = (name: string) => {
-    // Exhaustion wird bei jeder Wahl eine Stufe höher
-    const level = (c.conditions.find((k) => k.name === name)?.level ?? 0) + 1
-    change((s) => combat.setCondition(s, c.id, name, { rounds: Math.floor(Number(rounds)), level }))
-    setText('')
-    setRounds('')
-    setCursor(-1)
-    setOpen(false)
-  }
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'ArrowDown' && !open) setOpen(true)
-    else if (!options.length) return
-    else if (e.key === 'ArrowDown') setCursor((cursor + 1) % options.length)
-    else if (e.key === 'ArrowUp') setCursor(cursor <= 0 ? options.length - 1 : cursor - 1)
-    else if (e.key === 'Enter' && options[cursor]) apply(options[cursor])
-    else if (e.key === 'Escape') setOpen(false)
-    else return
-    e.preventDefault()
-  }
-
-  return (
-    <div className="panel-inline">
-      <div className="row">
-        <NumberField label="Rounds" value={rounds} onChange={setRounds} placeholder="No entry = ∞" />
-        <label className="field">
-          <span>Condition or effect</span>
-          <input
-            value={text}
-            placeholder="Type to search"
-            maxLength={40}
-            autoComplete="off"
-            role="combobox"
-            aria-expanded={options.length > 0}
-            aria-controls={listId}
-            aria-activedescendant={options[cursor] ? `${listId}-${cursor}` : undefined}
-            onFocus={() => setOpen(true)}
-            onClick={() => setOpen(true)}
-            onChange={(e) => {
-              setText(e.target.value)
-              setOpen(true)
-              setCursor(e.target.value.trim() ? 0 : -1)
-            }}
-            onBlur={() => {
-              setOpen(false)
-              setCursor(text.trim() ? 0 : -1)
-            }}
-            onKeyDown={onKeyDown}
-          />
-        </label>
-      </div>
-      {options.length > 0 && (
-        <ul className="dropdown inline" id={listId} role="listbox">
-          {options.map((name, i) => (
-            <li
-              key={name}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === cursor}
-              ref={i === cursor ? (li) => li?.scrollIntoView({ block: 'nearest' }) : undefined}
-              // verhindert, dass onBlur die Liste vor dem Klick schließt
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => apply(name)}
-            >
-              <span>{hits.includes(name) ? name : `Add "${name}"`}</span>
-              {active.includes(name) && <small>active</small>}
-            </li>
-          ))}
-        </ul>
-      )}
-      <small className="hint">Counts down at the end of this creature's turn.</small>
-    </div>
-  )
-}
 
 function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone: () => void }) {
   const [name, setName] = useState(c.name)

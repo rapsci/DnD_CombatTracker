@@ -8,6 +8,7 @@ import { AddPanel } from './AddPanel'
 import { CombatantCard } from './CombatantCard'
 import { Icon } from './Icon'
 import { EncounterPanel, MonsterPanel, PartyPanel } from './LibraryPanels'
+import { TargetBar, type Share } from './TargetBar'
 import { useWide } from './useWide'
 
 const TABS = [
@@ -38,6 +39,14 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
   const canStart = combat.combatants.some(takesTurns)
   const active = combat.combatants.find((c) => c.id === combat.activeId)
   const size = combat.combatants.length
+
+  /** Zielmodus: Anteil am Schaden je Combatant. null = aus */
+  const [shares, setShares] = useState<Record<string, Share | null> | null>(null)
+  // Undo kann Combatants entfernen, die schon gewählt waren
+  const targets = combat.combatants.flatMap((c) => {
+    const share = shares?.[c.id]
+    return share ? [{ id: c.id, half: share === 'half' }] : []
+  })
 
   return (
     <div className="app" data-tab={tab}>
@@ -71,12 +80,31 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
           </div>
         ) : (
           <>
+            <div className="list-head">
+              {shares ? (
+                <p>Choose full or half damage for each target.</p>
+              ) : (
+                <button onClick={() => setShares({})}>Select targets</button>
+              )}
+            </div>
             <ul className="combatants">
               {combat.combatants.map((c) => (
-                <CombatantCard key={c.id} c={c} state={combat} change={change} />
+                <CombatantCard
+                  key={c.id}
+                  c={c}
+                  state={combat}
+                  change={change}
+                  target={shares
+                    ? { share: shares[c.id] ?? null, onPick: (share) => setShares({ ...shares, [c.id]: share }) }
+                    : undefined}
+                />
               ))}
             </ul>
-            <button className="remove" onClick={() => change(() => emptyCombat)}>Clear combat</button>
+            {shares ? (
+              <TargetBar targets={targets} change={change} onDone={() => setShares(null)} />
+            ) : (
+              <button className="remove" onClick={() => change(() => emptyCombat)}>Clear combat</button>
+            )}
           </>
         )}
       </main>
