@@ -36,20 +36,6 @@ const ICONS = {
   monster: 'lorc/evil-minion',
   dead: 'lorc/skull-crossed-bones',
   book: 'delapouite/spell-book',
-
-  // Kulisse am unteren Bildschirmrand (Backdrop.tsx)
-  serpent: 'lorc/sea-serpent',
-  deadTree: 'lorc/dead-wood',
-  spears: 'lorc/spears',
-  tombstone: 'lorc/tombstone',
-  greatsword: 'delapouite/two-handed-sword',
-  skeletalHand: 'delapouite/skeletal-hand',
-  banner: 'lorc/tattered-banner',
-  tower: 'lorc/stone-tower',
-  ruins: 'delapouite/castle-ruins',
-  archer: 'delapouite/archer',
-  pikeman: 'delapouite/pikeman',
-  cultist: 'lorc/cultist',
 }
 
 const icons = {}
