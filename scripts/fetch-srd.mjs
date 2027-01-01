@@ -64,6 +64,8 @@ const clean = (source) =>
     .replace('**4: Roll 1d20.**', '**1: Roll 1d20.**')
     .replace('**5: Add Modifiers.**', '**2: Add Modifiers.**')
     .replace('**6: Compare the Total', '**3: Compare the Total')
+    // Im PDF steht diese Zwischenzeile über den Preisen für Übernachtung und Essen, in der Quelle ganz oben
+    .replace(/(\| Inn Stay per Day \|  \| Meal \|  \|\n)(\| --- \|\n(?:\| (?:Ale|Bread|Cheese) .*\n){3})/, '$2$1')
     .replace(/[ \t]+$/gm, '')
 
 /**
