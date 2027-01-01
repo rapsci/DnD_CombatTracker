@@ -29,8 +29,14 @@ export function TargetBar({ state, targets, change, onDone }: Props) {
   return (
     <div className="target-bar" role="group" aria-label="Selected targets">
       <div className="group-head">
-        <strong>{targets.length} {targets.length === 1 ? 'target' : 'targets'}</strong>
-        <small className="hint">Half applies to damage only.</small>
+        {targets.length ? (
+          <>
+            <strong>{targets.length} {targets.length === 1 ? 'target' : 'targets'}</strong>
+            <small className="hint">Half applies to damage only.</small>
+          </>
+        ) : (
+          <strong className="hint-start">Tap Full or Half on each target</strong>
+        )}
         <button onClick={onDone}>Cancel</button>
       </div>
       <div className="actions">

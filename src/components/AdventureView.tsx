@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { flushSync } from 'react-dom'
 import { updateAdventure } from '../domain/adventures'
-import { addCombatants, emptyCombat, missingInitiative, nextTurn, previousTurn, takesTurns } from '../domain/combat'
+import {
+  addCombatants, baseName, emptyCombat, missingInitiative, nextTurn, previousTurn, takesTurns,
+} from '../domain/combat'
 import { applyCombat, undo } from '../domain/history'
 import { saveMonster } from '../domain/monsters'
 import type { Adventure, AppData, Combat } from '../domain/types'
@@ -11,6 +13,7 @@ import { EncounterPanel } from './EncounterPanel'
 import { Icon } from './Icon'
 import { MonsterPanel, PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
+import { Token } from './Token'
 import { useWakeLock } from './useWakeLock'
 import { useWide } from './useWide'
 
@@ -104,7 +107,7 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
 
       <div className="notices">{children}</div>
 
-      <main>
+      <main className={size > 1 || shares ? 'with-bar' : undefined}>
         {combat.combatants.length === 0 ? (
           <div className="empty">
             <Icon name="dragon" />
@@ -112,13 +115,6 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
           </div>
         ) : (
           <>
-            <div className="list-head">
-              {shares ? (
-                <p>Choose full or half damage for each target.</p>
-              ) : (
-                <button onClick={() => setShares({})}>Select targets</button>
-              )}
-            </div>
             <ul className="combatants">
               {combat.combatants.map((c) => (
                 <CombatantCard
@@ -132,10 +128,21 @@ export function AdventureView({ adventure, data, setData, onClose, children }: P
                 />
               ))}
             </ul>
+            {!shares && combat.round === 0 && (
+              <button className="remove" onClick={() => change(() => emptyCombat)}>Clear list</button>
+            )}
             {shares ? (
               <TargetBar state={combat} targets={targets} change={change} onDone={() => setShares(null)} />
-            ) : combat.round === 0 && (
-              <button className="remove" onClick={() => change(() => emptyCombat)}>Clear list</button>
+            ) : size > 1 && (
+              <button className="target-bar closed" onClick={() => setShares({})}>
+                <span className="stack">
+                  {combat.combatants.slice(0, 3).map((c) => <Token key={c.id} c={{ ...c, name: baseName(c.name) }} />)}
+                </span>
+                <span className="entry">
+                  <strong>Affect several targets</strong>
+                  <small>Damage, heal or add a condition</small>
+                </span>
+              </button>
             )}
           </>
         )}

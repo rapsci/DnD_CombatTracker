@@ -132,13 +132,13 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .card, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; corner-shape: scoop; }
 .panel { display: grid; gap: 14px; padding: 16px; }
 /* Abstand für die feste Kopfzeile und die Navigation beim Scrollen zum Zug */
-.card { position: relative; padding-left: 5px; scroll-margin: 80px 0 92px; }
+.card { position: relative; padding-left: 5px; scroll-margin: 80px 0 158px; }
 /* Streifen in der Farbe der Seite, genau zwischen den ausgesparten Ecken */
 .card::before { content: ''; position: absolute; inset: 9px auto 9px 0; width: 5px; background: var(--side); }
 .card-head { display: flex; gap: 10px; align-items: center; padding: 0 12px 0 10px; }
 .init { display: grid; justify-items: center; flex: none; padding: 8px 0; }
 .init small { font-size: 0.8rem; white-space: nowrap; }
-.initiative { scroll-margin: 90px 0 110px; width: 52px; padding: 0 2px; text-align: center; font-weight: 700; font-size: 1.25rem; appearance: textfield; }
+.initiative { scroll-margin: 90px 0 176px; width: 52px; padding: 0 2px; text-align: center; font-weight: 700; font-size: 1.25rem; appearance: textfield; }
 .initiative::-webkit-inner-spin-button { appearance: none; }
 .summary { flex: 1; min-width: 0; display: flex; gap: 12px; align-items: center; padding: 10px 0; background: none; text-align: left; font-weight: 400; }
 .who { flex: 1; display: grid; min-width: 0; }
@@ -177,12 +177,21 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .concentration span { flex: 1; min-width: 0; }
 .concentration strong { display: inline-block; }
 .concentration button { flex: none; min-width: 64px; }
-.list-head { display: flex; justify-content: flex-end; align-items: center; min-height: 44px; margin-bottom: 10px; }
-.list-head p { flex: 1; color: var(--muted); }
+/* Füllt den Schirm, damit die Leiste auch bei kurzer Liste ganz unten steht. 113px = Kopfzeile am Handy; der negative
+   Abstand gleicht aus, dass .app unten mehr Platz lässt, als die Navigation hoch ist. */
+.with-bar { display: flex; flex-direction: column; min-height: calc(100dvh - 113px - 62px - env(safe-area-inset-bottom)); margin-bottom: -22px; padding-bottom: 0; }
+.with-bar > .remove { align-self: flex-start; margin-bottom: 20px; }
+.with-bar > .target-bar { margin-top: auto; }
 /* Klebt am unteren Rand, am Handy über der Navigation */
 .target-bar { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 2; display: grid; gap: 10px; margin: 0 -12px; padding: 12px; background: #2b1f16; border-top: 1px solid var(--gold); }
 
-.target-bar .hint { flex: 1; }
+.target-bar .hint, .hint-start { flex: 1; }
+/* Geschlossen ist die ganze Leiste ein Button */
+.target-bar.closed { display: flex; gap: 14px; align-items: center; min-height: 64px; padding: 8px 14px; border-radius: 0; border-top: 1px solid #7a5f33; background: #3d2c1f; text-align: left; }
+.closed small { font-weight: 400; }
+.stack { display: flex; }
+.stack .token { --size: 36px; border-width: 2px; }
+.stack .token + .token { margin-left: -14px; }
 
 .card-body { display: grid; gap: 10px; padding: 4px 12px 12px; }
 .actions { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -280,8 +289,9 @@ nav .icon { width: 24px; }
   .controls { justify-self: end; gap: 8px; }
   .controls .primary { min-width: 116px; }
   .brand { height: auto; font-size: 1.7rem; }
-  .card { scroll-margin-bottom: 16px; }
+  .card { scroll-margin-bottom: 80px; }
   .target-bar { bottom: 0; }
+  .with-bar { min-height: calc(100dvh - 72px); margin-bottom: 0; }
   /* Werkzeuge bleiben neben einer langen Kampfliste stehen und scrollen für sich */
   .side { position: sticky; top: 72px; align-self: start; display: flex; flex-direction: column; height: calc(100dvh - 72px); }
   aside { flex: 1; min-height: 0; overflow-y: auto; }
