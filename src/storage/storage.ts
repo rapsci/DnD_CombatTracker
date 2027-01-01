@@ -35,10 +35,19 @@ const isTemplate = (v: unknown): v is Template & Obj =>
   isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp) &&
   isOptionalStr(v.basedOn) && isOptionalStr(v.note) && (v.counters === undefined || listOf(v.counters, isCounter))
 
+const isPair = (v: unknown, first: (x: unknown) => boolean, second: (x: unknown) => boolean) =>
+  Array.isArray(v) && v.length === 2 && first(v[0]) && second(v[1])
+
+const isStatBlock = (v: unknown) =>
+  isObj(v) && [v.line, v.ac, v.initiative, v.hp, v.speed].every(isStr) &&
+  listOf(v.abilities, (a) => isPair(a, isNum, isNum)) && listOf(v.details, (d) => isPair(d, isStr, isStr)) &&
+  listOf(v.sections, (s) =>
+    isObj(s) && isStr(s.name) && isOptionalStr(s.intro) && listOf(s.entries, (e) => isPair(e, isStr, isStr)))
+
 const isMonster = (v: unknown) =>
   isObj(v) && isStr(v.name) && isNum(v.hp) && isNum(v.ac) && isNum(v.init) && isOptional(v.type, CREATURE_TYPES) &&
   isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp) && isOptionalStr(v.basedOn) &&
-  (v.legendary === undefined || isLegendary(v.legendary))
+  (v.legendary === undefined || isLegendary(v.legendary)) && (v.stats === undefined || isStatBlock(v.stats))
 
 const isCondition = (v: unknown) =>
   isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&

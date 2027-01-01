@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newAdventure, newGroup } from '../domain/adventures'
 import { addCombatants, addMember, damage, emptyCombat, setCondition } from '../domain/combat'
 import { newEncounter } from '../domain/encounters'
+import type { StatBlock } from '../domain/srd'
 import type { Adventure, AppData, Encounter } from '../domain/types'
 import {
   BACKUP_KEY, backupOverdue, daysSinceExport, deserialize, emptyData, load, markExport, readForeign, save, serialize, STORAGE_KEY,
@@ -60,6 +61,20 @@ describe('storage', () => {
     expect(deserialize(text)).toEqual(data)
     expect(() => deserialize(text.replace('"basedOn":"Wolf"', '"basedOn":1'))).toThrow()
     expect(() => deserialize(text.replace('"legendary":{"actions":3}', '"legendary":{"actions":"3"}'))).toThrow()
+  })
+
+  it('keeps pasted stat blocks and rejects broken ones', () => {
+    const stats: StatBlock = {
+      line: 'Large Ooze, Unaligned', ac: '8', initiative: '−2 (8)', hp: '30 (4d10 + 8)', speed: '20 ft.',
+      abilities: [[14, 2], [6, -2], [15, 2], [1, -5], [6, -2], [1, -5]], details: [['CR', '1 (XP 200; PB +2)']],
+      sections: [{ name: 'Actions', entries: [['Slam', '_Hit:_ 5 Acid damage.']] }],
+    }
+    const data = { ...emptyData(), monsters: [{ name: 'Mud', hp: 30, ac: 8, init: -2, stats }] }
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"Slam",', ''))).toThrow()
+    expect(() => deserialize(text.replace('[14,2]', '[14,"2"]'))).toThrow()
+    expect(() => deserialize(text.replace('"sections"', '"parts"'))).toThrow()
   })
 
   it('loads data with and without a side and rejects unknown sides', () => {

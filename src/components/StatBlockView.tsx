@@ -32,7 +32,7 @@ export function StatBlockView({ block }: { block: StatBlock }) {
         <section key={name}>
           <h3>{name}</h3>
           {intro && <p className="line">{intro}</p>}
-          {entries.map(([title, text]) => <RichText key={title} lead={title} text={text} />)}
+          {entries.map(([title, text], i) => <RichText key={i} lead={title} text={text} />)}
         </section>
       ))}
     </div>

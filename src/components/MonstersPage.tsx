@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { crOf } from '../domain/challenge'
 import { creatureTypeOf, titleCase } from '../domain/identity'
-import { filterMonsters, mergeMonsters, SRD_MONSTERS, type MonsterFilter } from '../domain/monsters'
+import { filterMonsters, mergeMonsters, saveMonster, SRD_MONSTERS, type Monster, type MonsterFilter } from '../domain/monsters'
 import { CHALLENGE_RATINGS, CREATURE_TYPES } from '../domain/types'
+import { AddMonsterDialog } from './AddMonsterDialog'
 import { Browser } from './Browser'
 import { EntryView } from './EntryView'
 import type { SharedProps } from './LibraryPanels'
@@ -21,8 +22,15 @@ interface Props extends SharedProps {
 export function MonstersPage({ data, setData, entry, onSelect, onBack, children }: Props) {
   const [filter, setFilter] = useState<MonsterFilter>({})
   const [mine, setMine] = useState(false)
+  /** offener Dialog: neues Monster oder das eigene, das bearbeitet wird */
+  const [form, setForm] = useState<'new' | Monster | null>(null)
   const all = mergeMonsters(SRD_MONSTERS, data.monsters).sort((a, b) => a.name.localeCompare(b.name, 'en'))
   const own = data.monsters.find((m) => m.name === entry)
+
+  const save = (monster: Monster, replaced?: string) => {
+    setData((d) => ({ ...d, monsters: saveMonster(d.monsters.filter((m) => m.name !== replaced), monster) }))
+    onSelect(monster.name)
+  }
 
   const remove = () => {
     if (!own || !confirm(`Delete ${own.name} from your monsters?`)) return
@@ -34,7 +42,18 @@ export function MonstersPage({ data, setData, entry, onSelect, onBack, children 
     <div className="home">
       <div className="notices">{children}</div>
       <main className="page library">
-        <h1>Monsters</h1>
+        <div className="title">
+          <h1>Monsters</h1>
+          <button className="primary" onClick={() => setForm('new')}>+ Add monster</button>
+        </div>
+        {form && (
+          <AddMonsterDialog
+            start={form === 'new' ? undefined : form}
+            ownMonsters={data.monsters}
+            onSave={save}
+            onClose={() => setForm(null)}
+          />
+        )}
         <Browser
           title="Monsters"
           items={filterMonsters(mine ? data.monsters : all, filter)}
@@ -71,7 +90,7 @@ export function MonstersPage({ data, setData, entry, onSelect, onBack, children 
           empty={
             <p className="hint">
               {mine && !data.monsters.length
-                ? 'You have no monsters of your own yet. In an encounter, fill in "Add combatant" and press "Save monster".'
+                ? 'You have no monsters of your own yet. "Add monster" takes a pasted stat block, and in an encounter "Save monster" keeps what you typed in.'
                 : 'Nothing found.'}
             </p>
           }
@@ -80,7 +99,12 @@ export function MonstersPage({ data, setData, entry, onSelect, onBack, children 
           onBack={onBack}
         >
           {entry && <EntryView entry={{ kind: 'monster', name: entry }} ownMonsters={data.monsters} />}
-          {own && <button className="remove" onClick={remove}>Delete from my monsters</button>}
+          {own && (
+            <div className="actions">
+              <button onClick={() => setForm(own)}>Edit</button>
+              <button className="remove" onClick={remove}>Delete from my monsters</button>
+            </div>
+          )}
         </Browser>
       </main>
     </div>

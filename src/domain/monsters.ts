@@ -1,6 +1,7 @@
 import srd from '../data/monsters.json'
 import { searchByName } from './search'
 import { baseName } from './combat'
+import type { StatBlock } from './srd'
 import { CHALLENGE_RATINGS, type ChallengeRating, type Counter, type CreatureType, type Template } from './types'
 
 export interface Monster {
@@ -18,6 +19,8 @@ export interface Monster {
   legendary?: { resistance?: number; actions?: number }
   /** Name des Monsters, aus dem es unter neuem Namen entstand; dessen Karte gilt weiter */
   basedOn?: string
+  /** volle Karte eines eingefügten Monsters. Die aus dem SRD liegen in eigenen Dateien. */
+  stats?: StatBlock
 }
 
 /** Mitgelieferte Monster aus dem SRD 5.2.1 */
@@ -27,8 +30,10 @@ const sameName = (a: Monster, b: Monster) => a.name.toLowerCase() === b.name.toL
 
 /** Gleicher Name ersetzt den alten Eintrag. Was das Formular im Kampf nicht kennt, bleibt dabei erhalten. */
 export function saveMonster(own: Monster[], monster: Monster): Monster[] {
-  const { legendary, basedOn } = own.find((m) => sameName(m, monster)) ?? {}
-  const saved = { ...(legendary ? { legendary } : {}), ...(basedOn ? { basedOn } : {}), ...monster }
+  const { legendary, basedOn, stats } = own.find((m) => sameName(m, monster)) ?? {}
+  const saved = {
+    ...(legendary ? { legendary } : {}), ...(basedOn ? { basedOn } : {}), ...(stats ? { stats } : {}), ...monster,
+  }
   return [...own.filter((m) => !sameName(m, monster)), saved].sort((a, b) => a.name.localeCompare(b.name, 'en'))
 }
 
@@ -43,7 +48,7 @@ export const srdSourceOf = (m: Monster): Monster | undefined =>
   SRD.get(m.name.toLowerCase()) ?? SRD.get((m.basedOn ?? '').toLowerCase())
 
 /** Hat es eine volle Karte? */
-export const hasCard = (m: Monster): boolean => srdSourceOf(m) !== undefined
+export const hasCard = (m: Monster): boolean => m.stats !== undefined || srdSourceOf(m) !== undefined
 
 /**
  * Name des Monsters, dessen Karte zu diesem Combatant gehört, undefined = keine bekannt. "Goblin Warrior 2" findet
@@ -58,7 +63,7 @@ export function cardOf(c: Pick<Template, 'name' | 'kind' | 'basedOn'>, own: Mons
 
 /** Zähler, die der Kampf für dieses Monster von selbst anlegt */
 export function legendaryCounters(m: Monster): Counter[] {
-  const { resistance, actions } = m.legendary ?? srdSourceOf(m)?.legendary ?? {}
+  const { resistance, actions } = m.legendary ?? (m.stats ? undefined : srdSourceOf(m)?.legendary) ?? {}
   return [
     ...(resistance ? [{ name: 'Legendary Resistance', max: resistance }] : []),
     ...(actions ? [{ name: 'Legendary Actions', max: actions, eachTurn: true as const }] : []),

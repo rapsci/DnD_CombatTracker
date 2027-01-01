@@ -40,9 +40,10 @@ h2::before { content: ''; order: 1; width: 7px; height: 7px; rotate: 45deg; back
 h2::after { content: ''; order: 2; flex: 1; height: 1px; background: linear-gradient(90deg, var(--gold), transparent); }
 
 /* 16px verhindert das automatische Zoomen auf iOS */
-button, input, select { font: inherit; font-size: 1rem; color: inherit; min-height: 44px; border-radius: 4px; border: 0; }
-input, select { background: var(--well); padding: 0 10px; min-width: 0; width: 100%; }
-input::placeholder { color: #94866f; opacity: 1; }
+button, input, select, textarea { font: inherit; font-size: 1rem; color: inherit; min-height: 44px; border-radius: 4px; border: 0; }
+input, select, textarea { background: var(--well); padding: 0 10px; min-width: 0; width: 100%; }
+:is(input, textarea)::placeholder { color: #94866f; opacity: 1; }
+textarea { min-height: 120px; padding-block: 10px; resize: vertical; }
 button { background: var(--raised); padding: 0 12px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
 button:disabled, input:disabled, button[aria-disabled='true'] { opacity: 0.45; cursor: default; }
 button.primary { background: var(--blood); color: #fff3e2; }
@@ -342,6 +343,14 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .sheet-head button { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet-head .close { flex: none; margin-left: auto; }
 .sheet-body { overflow-y: auto; padding: 16px 14px calc(24px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+.sheet-body.form { align-content: start; }
+
+.title { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.sheet-head h2 { flex: 1; align-items: center; }
+.sheet-head h2::before, .sheet-head h2::after { display: none; }
+.problems { padding: 10px 12px; background: #3d241c; border-radius: 4px; }
+.problems ul { margin: 4px 0 0; padding-left: 20px; }
+.preview { margin-top: 10px; }
 
 /* Liste zum Nachschlagen: am Handy Liste oder Eintrag, am PC beides */
 .browse, .browse-head { display: grid; gap: 10px; align-content: start; min-width: 0; }
@@ -381,7 +390,7 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .app:not([data-tab='main']) main { display: none; }
   .browser:not(.chosen) .chosen-entry,
   .browser.chosen .browse,
-  .library:has(.chosen) :is(h1, .subnav) { display: none; }
+  .library:has(.chosen) :is(h1, .title, .subnav) { display: none; }
   /* Platz für die Reiter am unteren Rand */
   .home { padding-bottom: 62px; }
   /* Auf der Navigation stehend; die flachen Innenseiten der beiden Hälften überlappen sich */

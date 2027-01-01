@@ -125,6 +125,13 @@ const number = (text) => Number(text.replace(/[−–]/, '-').replace(',', ''))
 
 const DETAILS = ['Skills', 'Vulnerabilities', 'Resistances', 'Immunities', 'Gear', 'Senses', 'Languages', 'CR']
 
+/** Bei fünf Monstern fehlen in der Quelle einzelne Kursivstellen, ohne sie gäbe es dort keine Verweise auf die Zauber. */
+const marked = (text) =>
+  text.replace('Melee or _Ranged Attack Roll:_', '_Melee or Ranged Attack Roll:_')
+    .replace(/(?<!_)\b(Trigger|Response):(?!_)/g, '_$1:_')
+    .replace('casts Dominate Person', 'casts _Dominate Person_').replace('a Magic Missile spell', 'a _Magic Missile_ spell')
+    .replace(/^(\*\*(?:At Will|\d\/Day(?: Each)?):\*\* )([^_\n]+)$/gm, '$1_$2_')
+
 /** body = alles vor "Traits" oder "Actions", following = diese Abschnitte */
 function readStatBlock(name, body, following) {
   const fail = (what) => { throw new Error(`${name}: ${what}`) }
@@ -148,7 +155,7 @@ function readStatBlock(name, body, following) {
     let intro = ''
     for (const part of tidy(text).split(/\n+(?=\*\*_)/)) {
       const m = /^\*\*_(.+?)\.?_\*\*\s*([\s\S]*)$/.exec(part)
-      if (m) entries.push([m[1], m[2].trim()])
+      if (m) entries.push([m[1], marked(m[2].trim())])
       else intro = part.trim().replace(/^_([\s\S]*)_$/, '$1')
     }
     if (!entries.length) fail(`no entries in ${title}`)

@@ -45,14 +45,16 @@ function MonsterEntry({ name, own }: { name: string; own: Monster[] }) {
   const blocks = useSrd('statblocks')
   const monster = findMonster(name, own)
   if (!monster) return <Missing data={false} />
-  const source = srdSourceOf(monster)
-  const block = source && blocks?.[source.name]
+  const source = monster.stats ? undefined : srdSourceOf(monster)
+  const block = monster.stats ?? (source && blocks?.[source.name])
   const isOwn = own.includes(monster)
+  // Auf einer eingefügten Karte stehen die Werte schon, außer der DM hat sie danach geändert
+  const changed = !monster.stats || parseInt(monster.stats.ac) !== monster.ac || parseInt(monster.stats.hp) !== monster.hp
   const xp = xpOf(monster)
   const type = creatureTypeOf(monster)
   return (
     <>
-      {isOwn && (
+      {isOwn && changed && (
         <section className="own">
           <h3>Your values</h3>
           <Facts facts={[
@@ -61,10 +63,10 @@ function MonsterEntry({ name, own }: { name: string; own: Monster[] }) {
           ]} />
           {source
             ? <p className="hint">The stat block below is the original {source.name}.</p>
-            : <p className="hint">There is no stat block for this monster.</p>}
+            : <p className="hint">{monster.stats ? 'They apply instead of those in the stat block.' : 'There is no stat block for this monster.'}</p>}
         </section>
       )}
-      {source && (block ? <StatBlockView block={block} /> : <Missing data={blocks} />)}
+      {block ? <StatBlockView block={block} /> : source && <Missing data={blocks} />}
     </>
   )
 }

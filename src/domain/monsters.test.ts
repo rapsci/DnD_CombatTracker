@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   cardOf, filterMonsters, findMonster, hasCard, legendaryCounters, saveMonster, SRD_MONSTERS, type Monster,
 } from './monsters'
+import { parseStatBlock } from './statblock'
 
 const snag: Monster = { name: 'Snaggletooth', hp: 30, ac: 15, init: 2, type: 'fey', cr: '1', basedOn: 'Goblin Boss' }
 const cat: Monster = { name: 'House Cat King', hp: 9, ac: 12, init: 3 }
@@ -35,6 +36,21 @@ describe('legendaryCounters', () => {
     expect(legendaryCounters(srd('Adult Red Dragon'))).toEqual(counters)
     expect(legendaryCounters({ ...cat, name: 'Smolder', basedOn: 'Adult Red Dragon' })).toEqual(counters)
     expect(legendaryCounters(srd('Ogre'))).toEqual([])
+  })
+})
+
+describe('pasted stat blocks', () => {
+  const { monster } = parseStatBlock('Ogre\nLarge Giant, Chaotic Evil\nAC 12\nHP 99\nActions\nSlam. It hits.')
+
+  it('are kept when the values are saved in a combat', () => {
+    const [saved] = saveMonster([monster], { name: 'Ogre', hp: 120, ac: 13, init: 0 })
+    expect([saved.hp, saved.stats]).toEqual([120, monster.stats])
+  })
+
+  it('count as a card of their own, without the counters of the SRD monster', () => {
+    expect(hasCard({ ...monster, name: 'Mud Ogre' })).toBe(true)
+    expect(cardOf({ name: 'Mud Ogre 3', kind: 'monster' }, [{ ...monster, name: 'Mud Ogre' }])).toBe('Mud Ogre')
+    expect(legendaryCounters({ ...monster, name: 'Lich' })).toEqual([])
   })
 })
 
