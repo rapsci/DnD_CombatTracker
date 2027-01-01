@@ -120,6 +120,13 @@ describe('opening an encounter', () => {
     expect(fighter(openEncounter(longRest(dying, group(dying)), 'two'), 'two').deathSaves).toEqual({ successes: 0, failures: 0 })
   })
 
+  it('brings death saves from the last fight, but keeps its own when the party has none', () => {
+    const dead = hit(hit(two(), 'one', 20), 'one', 20)
+    expect(fighter(openEncounter(dead, 'two'), 'two')).toMatchObject({ hp: 0, deathSaves: { failures: 3 } })
+    const old = { ...dead, parties: dead.parties.map((g) => ({ ...g, members: g.members.map(({ deathSaves: _, ...m }) => m) })) }
+    expect(openEncounter(old, 'one')).toBe(old)
+  })
+
   it('leaves characters alone who were deleted from the party', () => {
     const a = { ...two(), parties: [] }
     expect(openEncounter(a, 'one')).toBe(a)

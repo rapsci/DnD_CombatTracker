@@ -161,6 +161,15 @@ describe('storage', () => {
     expect(() => deserialize(text.replace(`"heldBy":"${id}"`, '"heldBy":1'))).toThrow()
   })
 
+  it('keeps death saves of the party', () => {
+    const data = withAdventure({
+      parties: [newGroup('Party', [{ ...aria, id: 'p1', hp: 0, deathSaves: { successes: 3, failures: 1 } }])],
+    })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"successes":3', '"successes":"3"'))).toThrow()
+  })
+
   it('keeps what can be redone', () => {
     const data = withAdventure({ redo: [addCombatants(emptyCombat, wolf)] })
     const text = serialize(data)

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addAdventure, addGroup, addXp, deleteAdventure, deleteGroup, deleteMember, longRest, newAdventure, newGroup, renameGroup,
-  mergeData, saveMember, updateAdventure,
+  addAdventure, addGroup, addXp, deleteAdventure, deleteGroup, deleteMember, downState, longRest, newAdventure,
+  mergeData, newGroup, renameGroup, saveMember, updateAdventure,
 } from './adventures'
-import { addCombatants, addMember, damage, emptyCombat, heal, removeCondition, setCondition, setTempHp } from './combat'
+import {
+  addCombatants, addMember, damage, deathState, emptyCombat, heal, removeCondition, setCondition, setDeathSaves, setTempHp,
+} from './combat'
 import { addEncounter, newEncounter } from './encounters'
 import { applyCombat, undo } from './history'
 import type { Adventure, AppData, Combat, PartyMember } from './types'
@@ -164,6 +166,23 @@ describe('HP between combats', () => {
     const levelAfter = (m: PartyMember) => saveMember(tired, group, m).parties[0].members[0].exhaustion
     expect([levelAfter(aria), levelAfter({ ...aria, exhaustion: 0 }), levelAfter({ ...aria, exhaustion: 9 })])
       .toEqual([3, undefined, 6])
+  })
+
+  it('tell who is dying, stable or dead, also through undo, and in the next combat', () => {
+    const party = (a: typeof start) => a.parties[0]
+    const state = (a: typeof start) => downState(party(a).members[0])
+    const dying = fight(fighting, (c) => damage(c, id, 20))
+    const stable = fight(dying, (c) => setDeathSaves(c, id, 'successes', 3))
+    const dead = fight(stable, (c) => damage(c, id, 20))
+    expect([fighting, dying, stable, dead, back(dead)].map(state)).toEqual([null, 'dying', 'stable', 'dead', 'stable'])
+    expect(deathState(addMember(emptyCombat, party(dead).members[0]).combatants[0])).toBe('dead')
+
+    expect(state(fight(stable, (c) => heal(c, id, 1)))).toBe(null)
+    expect(longRest(dead, party(dead).id).parties).toEqual(start.parties)
+    const edited = (hp: number) => saveMember(dead, party(dead).id, { ...aria, hp })
+    expect([state(edited(0)), state(edited(5)), party(edited(5)).members[0].deathSaves]).toEqual(['dead', null, undefined])
+    // Von Hand eingetragen oder aus einem älteren Stand
+    expect(downState({ ...aria, hp: 0 })).toBe('down')
   })
 
   it('leave level and XP alone', () => {

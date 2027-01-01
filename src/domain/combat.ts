@@ -83,7 +83,7 @@ export function addCombatants(
   combat: Combat,
   template: Template,
   count = 1,
-  start: Pick<Partial<Combatant>, 'hp' | 'tempHp' | 'memberId' | 'conditions'> = {},
+  start: Pick<Partial<Combatant>, 'hp' | 'tempHp' | 'memberId' | 'conditions' | 'deathSaves'> = {},
 ): Combat {
   const base = template.name.trim()
   const used = combat.combatants.map((c) => numberOf(c.name, base)).filter((n): n is number => n !== null)
@@ -126,6 +126,7 @@ export const addMember = (combat: Combat, member: PartyMember): Combat =>
     : addCombatants(combat, member, 1, {
         memberId: member.id, hp: member.hp ?? member.maxHp, tempHp: member.tempHp ?? 0,
         conditions: member.exhaustion ? [{ name: EXHAUSTION, level: member.exhaustion }] : [],
+        ...(member.deathSaves ? { deathSaves: member.deathSaves } : {}),
       })
 
 /** Ersetzt einen Combatant und sortiert ihn nur dann neu ein, wenn sich seine Initiative ändert. */
@@ -365,15 +366,21 @@ export function heal(combat: Combat, id: string, amount: number): Combat {
 export const setTempHp = (combat: Combat, id: string, tempHp: number): Combat =>
   update(combat, id, (c) => ({ ...c, tempHp: Math.max(0, tempHp) }))
 
+interface Status extends Pick<PartyMember, 'deathSaves'> {
+  hp: number
+  tempHp: number
+  exhaustion: number
+}
+
 /** Übernimmt den Stand eines Charakters, der sich außerhalb dieses Kampfes geändert hat. */
-export const setStatus = (combat: Combat, id: string, status: { hp: number; tempHp: number; exhaustion: number }): Combat =>
+export const setStatus = (combat: Combat, id: string, status: Status): Combat =>
   update(combat, id, (c) => {
     const hp = Math.min(c.maxHp, status.hp)
     return {
       ...c,
       hp,
       tempHp: status.tempHp,
-      deathSaves: hp > 0 ? { successes: 0, failures: 0 } : c.deathSaves,
+      deathSaves: hp > 0 ? { successes: 0, failures: 0 } : (status.deathSaves ?? c.deathSaves),
       conditions: [
         ...c.conditions.filter((k) => k.name !== EXHAUSTION && (hp > 0 || k.name !== CONCENTRATION)),
         ...(status.exhaustion > 0 ? [{ name: EXHAUSTION, level: status.exhaustion }] : []),

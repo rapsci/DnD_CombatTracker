@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  addGroup, addXp, deleteGroup, deleteMember, longRest, needsRest, newGroup, renameGroup, saveMember,
+  addGroup, addXp, deleteGroup, deleteMember, downState, longRest, needsRest, newGroup, renameGroup, saveMember,
 } from '../domain/adventures'
 import { crOf } from '../domain/challenge'
 import { addMember, isInCombat } from '../domain/combat'
@@ -96,6 +96,8 @@ const LEVELS = Array.from({ length: MAX_LEVEL }, (_, i) => String(i + 1))
 /** Stand und Ziel, z. B. "2,900 / 6,500 XP"; auf dem höchsten Level und ohne Level nur der Stand */
 const progressText = (p: PartyMember) =>
   `${number(totalXpOf(p))}${p.level && p.level < MAX_LEVEL ? ` / ${number(xpForLevel(p.level + 1))}` : ''} XP`
+
+const DOWN_TEXT = { dead: 'Dead', stable: 'Unconscious, stable', dying: 'Unconscious, dying', down: 'Down' }
 
 /** XP außerhalb eines Kampfes, z. B. für eine Quest */
 function GroupXp({ group, setAdventure }: Pick<PartyProps, 'setAdventure'> & { group: PartyGroup }) {
@@ -223,7 +225,7 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
           <ul className="list">
             {group.members.map((p) => (
               <li key={p.id}>
-                <Token c={p} />
+                <Token c={p} down={p.hp === 0} dead={downState(p) === 'dead'} />
                 <span className="entry">
                   <strong>{p.name}</strong>
                   <small>
@@ -231,6 +233,7 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
                     <span className="together">
                       HP {p.hp === undefined ? p.maxHp : <b className="bad">{p.hp}/{p.maxHp}</b>}
                     </span>
+                    {downState(p) && <> · <b className="bad together">{DOWN_TEXT[downState(p)!]}</b></>}
                     {p.tempHp !== undefined && <span className="together"> +{p.tempHp} temp</span>}
                     {p.exhaustion !== undefined && <> · <span className="together">Exhaustion {p.exhaustion}</span></>}
                   </small>

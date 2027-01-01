@@ -49,8 +49,13 @@ function adoptParty(combat: Combat, parties: PartyGroup[]): Combat {
     const m = c.memberId === undefined ? undefined : members.get(c.memberId)
     if (!m) return acc
     const known = withFightState(m, c)
-    if (known.hp === m.hp && known.tempHp === m.tempHp && known.exhaustion === m.exhaustion) return acc
-    return setStatus(acc, c.id, { hp: m.hp ?? c.maxHp, tempHp: m.tempHp ?? 0, exhaustion: m.exhaustion ?? 0 })
+    // Kennt die Party die Death Saves nicht, gelten die aus dem Kampf
+    const sameSaves = !m.deathSaves ||
+      (known.deathSaves?.successes === m.deathSaves.successes && known.deathSaves.failures === m.deathSaves.failures)
+    if (known.hp === m.hp && known.tempHp === m.tempHp && known.exhaustion === m.exhaustion && sameSaves) return acc
+    return setStatus(acc, c.id, {
+      hp: m.hp ?? c.maxHp, tempHp: m.tempHp ?? 0, exhaustion: m.exhaustion ?? 0, deathSaves: m.deathSaves,
+    })
   }, combat)
 }
 

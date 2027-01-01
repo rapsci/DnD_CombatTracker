@@ -114,6 +114,8 @@ export interface PartyMember extends Template {
   tempHp?: number
   /** Stufe 1–6, bleibt nach dem Kampf; fehlt = keine */
   exhaustion?: number
+  /** nur bei 0 HP; fehlt dort bei älteren Ständen und von Hand eingetragenen 0 HP, siehe downState */
+  deathSaves?: Combatant['deathSaves']
   /** 1–20; fehlt = nicht eingetragen */
   level?: number
   /**

@@ -1,4 +1,4 @@
-import { exhaustionOf } from './combat'
+import { deathState, exhaustionOf, type DeathState } from './combat'
 import { newId } from './id'
 import { MAX_LEVEL, xpForLevel } from './levels'
 import { saveMonster } from './monsters'
@@ -54,11 +54,14 @@ export const deleteGroup = (adventure: Adventure, id: string): Adventure => ({
 })
 
 /** Volle HP und Nullen werden weggelassen, so bleibt "voll" auch nach einem Level-up voll. */
-function withState(member: PartyMember, hp: number, tempHp: number, exhaustion: number): PartyMember {
-  const { hp: _, tempHp: __, exhaustion: ___, ...rest } = member
+function withState(
+  member: PartyMember, hp: number, tempHp: number, exhaustion: number, saves?: PartyMember['deathSaves'],
+): PartyMember {
+  const { hp: _, tempHp: __, exhaustion: ___, deathSaves: ____, ...rest } = member
   return {
     ...rest,
     ...(hp < member.maxHp ? { hp: Math.max(0, hp) } : {}),
+    ...(hp <= 0 && saves ? { deathSaves: saves } : {}),
     ...(tempHp > 0 ? { tempHp } : {}),
     ...(exhaustion > 0 ? { exhaustion: Math.min(6, exhaustion) } : {}),
   }
@@ -117,6 +120,7 @@ export function saveMember(adventure: Adventure, groupId: string, member: PartyM
     member.hp ?? member.maxHp,
     old?.tempHp ?? 0,
     member.exhaustion ?? old?.exhaustion ?? 0,
+    old?.deathSaves,
   )
   return {
     ...updateGroup(adventure, groupId, (g) => ({
@@ -130,9 +134,13 @@ export function saveMember(adventure: Adventure, groupId: string, member: PartyM
 
 /** Der Charakter mit dem Stand, den er im Kampf hat */
 export const withFightState = (m: PartyMember, c: Combatant): PartyMember =>
-  withState(m, c.hp >= c.maxHp ? m.maxHp : c.hp, c.tempHp, exhaustionOf(c))
+  withState(m, c.hp >= c.maxHp ? m.maxHp : c.hp, c.tempHp, exhaustionOf(c), c.deathSaves)
 
-/** Überträgt HP, Temp HP und Exhaustion aus dem Kampf zu den Charakteren. */
+/** Zustand bei 0 HP, sonst null. "down" = Death Saves unbekannt */
+export const downState = (m: PartyMember): DeathState | 'down' | null =>
+  m.hp !== 0 ? null : m.deathSaves ? deathState({ kind: 'pc', hp: 0, deathSaves: m.deathSaves }) : 'down'
+
+/** Überträgt HP, Temp HP, Exhaustion und Death Saves aus dem Kampf zu den Charakteren. */
 export function syncParty(adventure: Adventure, combat: Combat): Adventure {
   const fighting = new Map(combat.combatants.map((c) => [c.memberId, c]))
   const sync = (m: PartyMember) => {

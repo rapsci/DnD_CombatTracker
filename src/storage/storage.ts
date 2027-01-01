@@ -41,11 +41,13 @@ const isCondition = (v: unknown) =>
   isOptionalNum(v.rounds) && isOptionalNum(v.level) &&
   (v.by === undefined || isStr(v.by)) && isOptional(v.at, ['start']) && (v.heldBy === undefined || isStr(v.heldBy))
 
+const isDeathSaves = (v: unknown) => isObj(v) && isNum(v.successes) && isNum(v.failures)
+
 const isCombatant = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && (v.initiative === null || isNum(v.initiative)) &&
   isOptionalNum(v.roll) && (v.memberId === undefined || isStr(v.memberId)) &&
   isNum(v.hp) && isNum(v.tempHp) && listOf(v.conditions, isCondition) &&
-  isObj(v.deathSaves) && isNum(v.deathSaves.successes) && isNum(v.deathSaves.failures) &&
+  isDeathSaves(v.deathSaves) &&
   (v.concentrationDcs === undefined || listOf(v.concentrationDcs, isNum))
 
 const isDefeated = (v: unknown) =>
@@ -59,6 +61,7 @@ const isLevel = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v 
 
 const isMember = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && isOptionalNum(v.hp) && isOptionalNum(v.tempHp) && isOptionalNum(v.exhaustion) &&
+  (v.deathSaves === undefined || isDeathSaves(v.deathSaves)) &&
   (v.level === undefined || isLevel(v.level)) && isOptionalNum(v.totalXp)
 
 const isGroup = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.members, isMember)
