@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { updateAdventure } from '../domain/adventures'
+import { allMembers, updateAdventure, updateMember } from '../domain/adventures'
 import { rewardOf } from '../domain/challenge'
 import {
   addCombatants, baseName, emptyCombat, enemiesDown, missingInitiative, nextTurn, previousTurn, standing, takesTurns, upNext,
@@ -11,9 +11,11 @@ import { applyCombat, describeChange, redo, undo } from '../domain/history'
 import { difficultyOf, memberOf, type Difficulty } from '../domain/levels'
 import { lootOf } from '../domain/loot'
 import { cardOf, defensesOf, saveMonster } from '../domain/monsters'
-import type { Adventure, AppData, Combat, Encounter, Side } from '../domain/types'
+import type { Adventure, AppData, Combat, Encounter, PartyMember, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
+import { CharacterSheet } from './CharacterSheet'
 import { CombatantCard, initiativeId } from './CombatantCard'
+import { DialogFrame } from './DialogFrame'
 import { EntryView } from './EntryView'
 import { Icon } from './Icon'
 import { Lookup } from './Lookup'
@@ -71,18 +73,34 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
   const size = combat.combatants.length
   const difficulty = combat.round ? null : difficultyOf(adventure, combat)
 
-  /** Monster im Reiter "Stat block". Er folgt dem Zug; ist ein Charakter dran, bleibt das letzte Monster stehen. */
-  const [card, setCard] = useState<string | null>(null)
+  /**
+   * Was im Reiter "Stat block" steht: Name eines Monsters oder ID eines Charakters. Er folgt dem Zug der Monster; ist ein
+   * Charakter dran, bleibt das letzte stehen, sein Bogen kommt nur auf Wunsch.
+   */
+  const [card, setCard] = useState<{ monster: string } | { member: string } | null>(null)
   const openLookup = useContext(Lookup)
   const activeCard = active && cardOf(active, data.monsters)
   useEffect(() => {
-    if (activeCard) setCard(activeCard)
+    if (activeCard) setCard({ monster: activeCard })
   }, [activeCard, combat.activeId])
   const showCard = (name: string) => {
     if (!wide) return openLookup({ kind: 'monster', name })
-    setCard(name)
+    setCard({ monster: name })
     setTab('card')
   }
+  const changeMember = (id: string, fn: (m: PartyMember) => PartyMember) => setAdventure((a) => updateMember(a, id, fn))
+  /** Am Handy öffnet er sich als Dialog */
+  const showSheet = (id: string) => {
+    setCard({ member: id })
+    if (wide) setTab('card')
+  }
+  const shown = card && 'member' in card ? allMembers(adventure).find((m) => m.id === card.member) : undefined
+  const sheet = shown && (
+    <>
+      <h2>{shown.name}</h2>
+      <CharacterSheet key={shown.id} member={shown} change={(fn) => changeMember(shown.id, fn)} />
+    </>
+  )
 
   /** Zielmodus: Anteil am Schaden je Combatant. null = aus */
   const [shares, setShares] = useState<Record<string, Share | null> | null>(null)
@@ -215,15 +233,17 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
             <ul className="combatants">
               {combat.combatants.map((c) => {
                 const name = cardOf(c, data.monsters)
+                const member = memberOf(adventure, c)
                 return (
                   <CombatantCard
                     key={c.id}
                     c={c}
                     state={combat}
-                    level={memberOf(adventure, c)?.level}
+                    member={member}
+                    changeMember={(fn) => member && changeMember(member.id, fn)}
                     change={change}
                     next={c === next}
-                    onCard={name ? () => showCard(name) : undefined}
+                    onCard={member ? () => showSheet(member.id) : name ? () => showCard(name) : undefined}
                     defenses={defensesOf(c, data.monsters)}
                     target={shares
                       ? { share: shares[c.id] ?? null, onPick: (share) => setShares({ ...shares, [c.id]: share }) }
@@ -295,14 +315,15 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
           {wide && (
             <div className="group card-view">
               <section className="panel">
-                {card
-                  ? <EntryView entry={{ kind: 'monster', name: card }} ownMonsters={data.monsters} />
-                  : <p className="hint">Shows the stat block of the monster whose turn it is. "Stats" on a card opens it here, too.</p>}
+                {sheet ?? (card && 'monster' in card
+                  ? <EntryView entry={{ kind: 'monster', name: card.monster }} ownMonsters={data.monsters} />
+                  : <p className="hint">Shows the stat block of the monster whose turn it is. "Stats" or "Sheet" on a card opens it here, too.</p>)}
               </section>
             </div>
           )}
         </aside>
       </div>
+      {!wide && shown && <DialogFrame label={shown.name} onClose={() => setCard(null)}>{sheet}</DialogFrame>}
     </div>
   )
 }

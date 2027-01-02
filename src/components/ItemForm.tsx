@@ -1,10 +1,9 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { newId } from '../domain/id'
 import { clampAmount, countOf, readCost } from '../domain/loot'
-import { searchByName } from '../domain/search'
 import { refOf, SRD_INDEX } from '../domain/srd'
 import type { LootItem } from '../domain/types'
-import { Icon } from './Icon'
+import { EntryField, type KnownEntry } from './EntryField'
 import { NumberField } from './NumberField'
 import { useSrd } from './useSrd'
 
@@ -14,11 +13,10 @@ export const MAX_NOTE = 500
 type Entry = NonNullable<LootItem['entry']>
 
 /** Alles, was es im SRD zu finden oder zu kaufen gibt */
-const KNOWN: (Entry & { info: string })[] = [
+const KNOWN: (KnownEntry & Entry)[] = [
   ...SRD_INDEX.items.map(([name, info]) => ({ kind: 'item' as const, name, info })),
   ...SRD_INDEX.gear.map(([name, info]) => ({ kind: 'gear' as const, name, info })),
 ]
-const MAX_HITS = 8
 
 interface Props {
   /** zum Bearbeiten, fehlt beim Anlegen */
@@ -31,16 +29,12 @@ interface Props {
 
 /** Ein Gegenstand: aus dem SRD gewählt oder frei benannt */
 export function ItemForm({ start, onSave, onCancel, onDraft }: Props) {
-  const listId = useId()
   const [name, setName] = useState(start?.name ?? '')
   const [entry, setEntry] = useState(start?.entry)
   const [count, setCount] = useState(start ? String(countOf(start)) : '1')
   const [worth, setWorth] = useState(start?.worth === undefined ? '' : String(start.worth / 100))
   const [note, setNote] = useState(start?.note ?? '')
-  const [open, setOpen] = useState(false)
-  const [cursor, setCursor] = useState(0)
   const gear = useSrd('gear')
-  const hits = open && name.trim().length > 1 ? searchByName(KNOWN, name).slice(0, MAX_HITS) : []
 
   /** Preis in Kupfer, nur Ausrüstung hat einen festen */
   const costOf = (e: Entry | undefined) =>
@@ -51,14 +45,11 @@ export function ItemForm({ start, onSave, onCancel, onDraft }: Props) {
     setName(picked)
     setEntry({ kind, name: picked })
     setWorth(cost === undefined ? '' : String(cost / 100))
-    setOpen(false)
   }
 
   const type = (text: string) => {
     setName(text)
     onDraft?.(text.trim() !== '')
-    setOpen(true)
-    setCursor(0)
     // Ein neuer Name für etwas Gewähltes behält dessen Beschreibung, erst ein leeres Feld fängt von vorn an
     if (!text.trim()) setEntry(undefined)
   }
@@ -86,53 +77,12 @@ export function ItemForm({ start, onSave, onCancel, onDraft }: Props) {
     onDraft?.(false)
   }
 
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!hits.length) return
-    if (e.key === 'ArrowDown') setCursor((cursor + 1) % hits.length)
-    else if (e.key === 'ArrowUp') setCursor((cursor - 1 + hits.length) % hits.length)
-    else if (e.key === 'Enter') pick(hits[cursor] ?? hits[0])
-    else if (e.key === 'Escape') setOpen(false)
-    else return
-    e.preventDefault()
-  }
-
   return (
     <form className="form" onSubmit={submit}>
-      <label className="field combobox">
-        <span>Item</span>
-        <input
-          value={name}
-          maxLength={MAX_NAME}
-          placeholder="Type to search or name your own"
-          autoComplete="off"
-          role="combobox"
-          aria-expanded={hits.length > 0}
-          aria-controls={listId}
-          onChange={(e) => type(e.target.value)}
-          onBlur={() => setOpen(false)}
-          onKeyDown={onKeyDown}
-        />
-        {hits.length > 0 && (
-          <ul className="dropdown" id={listId} role="listbox">
-            {hits.map((hit, i) => (
-              <li
-                key={`${hit.kind}/${hit.name}`}
-                role="option"
-                aria-selected={i === cursor}
-                // verhindert, dass onBlur die Liste vor dem Klick schließt
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={(e) => {
-                  e.preventDefault()
-                  pick(hit)
-                }}
-              >
-                <span className="symbol"><Icon name={hit.kind} /></span>
-                <span className="entry"><strong>{hit.name}</strong><small>{hit.info}</small></span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </label>
+      <EntryField
+        label="Item" value={name} onText={type} onPick={pick} known={KNOWN} maxLength={MAX_NAME}
+        placeholder="Type to search or name your own"
+      />
       {entry && entry.name !== name.trim() && (
         <div className="given">
           <small>Uses the description of {entry.name}.</small>

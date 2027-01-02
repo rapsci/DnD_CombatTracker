@@ -1,5 +1,6 @@
 import index from '../data/srd-index.json'
 import { SRD_MONSTERS } from './monsters'
+import type { ClassName } from './types'
 
 /** Volle Karte eines Monsters. Texte sind einfaches Markdown, siehe richtext.ts. */
 export interface StatBlock {
@@ -66,7 +67,14 @@ export interface Ref {
 
 /** Name und kurze Angabe dazu, z. B. "Level 3 Evocation". Die Texte liegen in eigenen Dateien, siehe storage/srd.ts. */
 type Names = [name: string, info: string][]
-export const SRD_INDEX = index as { spells: Names; items: Names; gear: Names; rules: Names }
+export const SRD_INDEX = index as unknown as {
+  spells: Names; items: Names; gear: Names; rules: Names
+  /** Fähigkeiten der Klassen. rule = Schlüssel unter rules, der Name mancher trägt dort die Klasse als Zusatz */
+  features: [rule: string, role: ClassName, level: number, subclass?: string][]
+}
+
+export const CLASS_FEATURES = SRD_INDEX.features.map(([rule, role, level, subclass]) =>
+  ({ name: rule.replace(/ \(\w+ features\)$/, ''), rule, role, level, subclass }))
 
 const keys = (names: string[]) => new Map(names.map((name) => [name.toLowerCase(), name]))
 const NAMES: Record<Ref['kind'], Map<string, string>> = {

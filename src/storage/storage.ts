@@ -2,6 +2,7 @@ import { applyExhaustion, fillDeathSaves, newAdventure, newGroup } from '../doma
 import { newEncounter } from '../domain/encounters'
 import { MAX_LEVEL } from '../domain/levels'
 import { COINS, MAX_AMOUNT } from '../domain/loot'
+import { SKILLS } from '../domain/sheet'
 import { ABILITIES } from '../domain/srd'
 import {
   CHALLENGE_RATINGS, CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type Encounter,
@@ -82,11 +83,36 @@ const isLevel = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v 
 const isPassive = (v: unknown) =>
   isObj(v) && isOptionalNum(v.perception) && isOptionalNum(v.insight) && isOptionalNum(v.investigation)
 
+/** Dateien können von überall kommen: nur ganze Zahlen ab 0, mit denen sich noch genau rechnen lässt */
+const isAmount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAX_AMOUNT
+const isOptionalAmount = (v: unknown) => v === undefined || isAmount(v)
+const isOptionalList = (v: unknown, check: (item: unknown) => boolean) => v === undefined || listOf(v, check)
+
+const isAttack = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.name) && (v.bonus === undefined || (isNum(v.bonus) && isAmount(Math.abs(v.bonus as number)))) &&
+  isOptionalStr(v.damage) && isOptionalStr(v.note) && isOptionalStr(v.entry)
+
+const isSpell = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.name) && isAmount(v.level) && (v.level as number) <= 9 && isOptionalStr(v.entry) &&
+  isOptional(v.unprepared, [true])
+
+const isSheet = (v: unknown) =>
+  isObj(v) && [v.species, v.background, v.speed, v.senses, v.languages].every(isOptionalStr) &&
+  (v.abilities === undefined || (listOf(v.abilities, isAmount) && (v.abilities as unknown[]).length === ABILITIES.length)) &&
+  isOptional(v.byModifier, [true]) && isOptionalAmount(v.restHp) &&
+  isOptionalList(v.saves, (a) => ABILITIES.some((x) => x === a)) &&
+  isOptionalList(v.skills, (s) => isObj(s) && SKILLS.some(([name]) => name === s.name) && isOptional(s.expertise, [true])) &&
+  isOptionalList(v.attacks, isAttack) && isOptionalList(v.spells, isSpell) &&
+  isOptionalList(v.features, (f) => isObj(f) && isStr(f.id) && isStr(f.name) && isOptionalStr(f.text) && isOptionalStr(f.entry)) &&
+  isOptionalList(v.uses, (u) => isObj(u) && isStr(u.name) && isAmount(u.max) && isOptional(u.short, ['all', 1])) &&
+  isOptionalList(v.spent, (s) => isObj(s) && isStr(s.name) && isAmount(s.used))
+
 const isMember = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && isOptionalNum(v.hp) && isOptionalNum(v.tempHp) && isOptionalNum(v.exhaustion) &&
   (v.deathSaves === undefined || isDeathSaves(v.deathSaves)) &&
   (v.level === undefined || isLevel(v.level)) && isOptionalNum(v.totalXp) &&
-  (v.passive === undefined || isPassive(v.passive)) && isOptionalNum(v.spellDc)
+  (v.passive === undefined || isPassive(v.passive)) && isOptionalNum(v.spellDc) &&
+  isOptional(v.inspired, [true]) && (v.sheet === undefined || isSheet(v.sheet))
 
 const isGroup = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.members, isMember)
 
@@ -99,10 +125,6 @@ const isEncounter = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.name) && hasCombat(v) &&
   isOptional(v.finished, [true]) && isOptional(v.xpForAll, [true]) &&
   (v.awarded === undefined || isAward(v.awarded))
-
-/** Dateien können von überall kommen: nur ganze Zahlen ab 0, mit denen sich noch genau rechnen lässt */
-const isAmount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAX_AMOUNT
-const isOptionalAmount = (v: unknown) => v === undefined || isAmount(v)
 
 const isLootItem = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.name) && isOptionalAmount(v.count) && v.count !== 0 && isOptionalAmount(v.worth) &&
@@ -133,8 +155,6 @@ const isNpc = (v: unknown) =>
 const isNote = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.title) && isStr(v.text) &&
   (v.date === undefined || (isStr(v.date) && /^\d{4}-\d{2}-\d{2}$/.test(v.date as string)))
-
-const isOptionalList = (v: unknown, check: (item: unknown) => boolean) => v === undefined || listOf(v, check)
 
 const isAdventure = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.parties, isGroup) && listOf(v.encounters, isEncounter) &&

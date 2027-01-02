@@ -112,7 +112,7 @@ async function open5e(name) {
 }
 
 const CHAPTERS = [
-  'animals', 'equipment', 'gameplay-toolbox', 'magic-items', 'monsters', 'monsters-A-Z', 'playing-the-game',
+  'animals', 'classes', 'equipment', 'gameplay-toolbox', 'magic-items', 'monsters', 'monsters-A-Z', 'playing-the-game',
   'rules-glossary', 'spells',
 ]
 const [creatures, openSpells, ...texts] = await Promise.all([
@@ -354,6 +354,40 @@ function readHazards() {
   return entries.filter((e) => e.text.trim() && !EXAMPLES.includes(e.name))
 }
 
+/** Steht bei jeder Klasse und sagt ohne das Kapitel über die Charaktererschaffung nichts */
+const EMPTY_FEATURE = /^(?:Ability Score Improvement|\w+ Subclass)$/
+/** Auswahl zu einer Fähigkeit, steht in der Quelle als eigener Abschnitt weiter hinten */
+const OPTIONS_OF = { 'Metamagic Options': 'Metamagic', 'Eldritch Invocation Options': 'Eldritch Invocations' }
+
+/** Jede Fähigkeit jeder Klasse. Was eine Klasse auf mehreren Levels bekommt, steht zusammen unter dem ersten. */
+function readFeatures() {
+  const entries = []
+  let role = ''
+  let subclass
+  /** Eintrag, zu dem die folgenden Abschnitte gehören; null = nichts davon übernehmen */
+  let open = null
+  for (const { level, title, body } of sectionsOf(chapter.classes)) {
+    if (level === 2) role = title
+    const feature = level === 4 && /^Level (\d+): (.+)$/.exec(title)
+    if (level <= 3) {
+      subclass = /^\w+ Subclass: (.+)$/.exec(title)?.[1]
+      open = entries.find((e) => e.role === role && e.name === OPTIONS_OF[title]) ?? null
+      if (open) open.text += `\n\n${tidy(body)}`
+    } else if (feature) {
+      const [, from, name] = feature
+      const known = entries.find((e) => e.role === role && e.name === name)
+      open = null
+      if (EMPTY_FEATURE.test(name)) continue
+      if (known) append(known, `Level ${from}`, body)
+      else entries.push({ name, group: `${role} features`, role, level: Number(from), subclass, text: tidy(body) })
+      open = known ?? entries.at(-1)
+    } else if (open) append(open, title, body)
+  }
+  return entries
+}
+const features = readFeatures()
+check(new Set(features.map((f) => f.role)).size === 12, 'Not every class has features')
+
 const until = (text, heading) => text.slice(0, text.search(heading)).trim()
 const tableUnder = (title) => new RegExp(`^\\*\\*${title}\\*\\*\\n+((?:\\|.*\\n?)+)`, 'm')
 /** Was eigene Einträge hat, steht nicht noch einmal in den Regeln */
@@ -370,6 +404,8 @@ const allRules = [
   ...readRules(equipmentText, () => 'Equipment').filter((e) => e.name !== 'Adventuring Gear')
     .map((e) => (e.name === 'Tools' ? { ...e, text: until(e.text, /^### Artisan's Tools/m) } : e)),
   ...readRules(until(chapter['magic-items'], /^## Magic Items A/m), () => 'Magic items'),
+  // zuletzt, damit die Regeln davor ihren Namen ohne Zusatz behalten
+  ...features,
 ]
 /** Der Name ist zugleich der Schlüssel. Kommt er noch einmal vor, steht der Bereich dahinter. */
 const taken = new Set()
@@ -437,6 +473,10 @@ const index = {
   items: items.map((x) => [x.name, `${x.kind}, ${x.rarity.join(' / ')}`]),
   gear: gear.map((g) => [g.name, g.group]),
   rules: rules.map((r) => [r.name, r.group]),
+  // Dieselben Einträge stehen auch unter rules, am Ende und in derselben Reihenfolge
+  features: features.map((f, i) => [
+    rules[rules.length - features.length + i].name, f.role.toLowerCase(), f.level, ...(f.subclass ? [f.subclass] : []),
+  ]),
 }
 
 // ---------- Schreiben ----------
@@ -458,4 +498,4 @@ await Promise.all([
   write('srd/rules.json', lines(rules)),
   write('srd-index.json', `{\n${Object.entries(index).map(([key, list]) => `"${key}":${lines(list).trim()}`).join(',\n')}\n}\n`),
 ])
-console.log(`${monsters.length} monsters, ${spells.length} spells, ${items.length} magic items, ${gear.length} gear, ${rules.length} rules`)
+console.log(`${monsters.length} monsters, ${spells.length} spells, ${items.length} magic items, ${gear.length} gear, ${rules.length} rules, ${features.length} of them class features`)

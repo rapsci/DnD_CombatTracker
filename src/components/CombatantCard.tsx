@@ -3,12 +3,14 @@ import { crOf } from '../domain/challenge'
 import * as combat from '../domain/combat'
 import { effectRef, isBuff } from '../domain/conditions'
 import { creatureTypeOf, describe, healthState, roleOf, titleCase } from '../domain/identity'
+import { setUsed, toggleInspired, usesOf } from '../domain/sheet'
 import type { StatBlock } from '../domain/srd'
 import {
   CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type Combat, type Combatant, type Condition, type Counter,
-  type CreatureType,
+  type CreatureType, type PartyMember,
 } from '../domain/types'
 import { ChallengeFields, readXp } from './ChallengeFields'
+import type { ChangeMember } from './CharacterSheet'
 import { ConditionPicker } from './ConditionPicker'
 import { ConditionRules } from './ConditionRules'
 import { NotesPanel } from './NotesPanel'
@@ -16,21 +18,22 @@ import { NumberField } from './NumberField'
 import { RichLine } from './RichText'
 import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
-
 import { saveText, signed } from './text'
 import { Token } from './Token'
+import { UseTokens } from './UseTokens'
 
 type Change = (fn: (c: Combat) => Combat) => void
 
 interface Props {
   c: Combatant
   state: Combat
-  /** nur Charaktere aus der Party, kommt immer von dort */
-  level?: number
+  /** nur Charaktere aus der Party. Level, Tokens und Inspiration liegen dort, nie im Kampf */
+  member?: PartyMember
+  changeMember: ChangeMember
   change: Change
   /** nach dem laufenden Zug dran */
   next: boolean
-  /** zeigt den Stat Block; fehlt, wenn es keinen gibt */
+  /** zeigt den Stat Block oder den Bogen; fehlt, wenn es keinen gibt */
   onCard?: () => void
   /** Resistances, Immunities und Vulnerabilities */
   defenses: StatBlock['details']
@@ -40,7 +43,7 @@ interface Props {
 
 export const initiativeId = (id: string) => `initiative-${id}`
 
-export function CombatantCard({ c, state, level, change, next, onCard, defenses, target }: Props) {
+export function CombatantCard({ c, state, member, changeMember, change, next, onCard, defenses, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
@@ -116,10 +119,10 @@ export function CombatantCard({ c, state, level, change, next, onCard, defenses,
           )}
         </div>
         {active || target ? (
-          <div className="summary"><Summary c={c} level={level} expanded={expanded} next={next} /></div>
+          <div className="summary"><Summary c={c} member={member} expanded={expanded} next={next} /></div>
         ) : (
           <button className="summary" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
-            <Summary c={c} level={level} expanded={open} next={next} />
+            <Summary c={c} member={member} expanded={open} next={next} />
           </button>
         )}
       </div>
@@ -239,6 +242,15 @@ export function CombatantCard({ c, state, level, change, next, onCard, defenses,
             </div>
           )}
 
+          {member && (
+            <div className="powers">
+              <button className="inspired" aria-pressed={!!member.inspired} onClick={() => changeMember(toggleInspired)}>
+                {member.inspired ? 'Has Heroic Inspiration' : 'No Heroic Inspiration'}
+              </button>
+              <UseTokens compact member={member} uses={usesOf(member)} onUsed={(name, used) => changeMember((m) => setUsed(m, name, used))} />
+            </div>
+          )}
+
           {c.counters && (
             <div className="saves counters">
               {c.counters.map((k) => (
@@ -312,7 +324,9 @@ export function CombatantCard({ c, state, level, change, next, onCard, defenses,
           )}
 
           <div className="actions secondary">
-            {onCard && <button title="Show the stat block" onClick={onCard}>Stats</button>}
+            {onCard && (
+              <button title={member ? 'Show the character sheet' : 'Show the stat block'} onClick={onCard}>{member ? 'Sheet' : 'Stats'}</button>
+            )}
             <button aria-expanded={panel === 'conditions'} onClick={() => setPanel(panel === 'conditions' ? null : 'conditions')}>
               + Condition
             </button>
@@ -346,7 +360,7 @@ export function CombatantCard({ c, state, level, change, next, onCard, defenses,
               onPick={(name, duration) => change((s) => combat.setCondition(s, c.id, name, duration))}
             />
           )}
-          {panel === 'notes' && <NotesPanel c={c} change={change} />}
+          {panel === 'notes' && <NotesPanel c={c} change={change} noteOnly={!!member} />}
           {panel === 'edit' && <EditForm c={c} change={change} onDone={() => setPanel(null)} />}
         </div>
       )}
@@ -377,7 +391,7 @@ function holderOf({ heldBy }: Condition, state: Combat): string {
 }
 
 /** Alles, was man auch bei zugeklappter Karte sehen muss. Nur spans, weil es in einem Button steht. */
-function Summary({ c, level, expanded, next }: { c: Combatant; level?: number; expanded: boolean; next: boolean }) {
+function Summary({ c, member, expanded, next }: { c: Combatant; member?: PartyMember; expanded: boolean; next: boolean }) {
   const health = healthState(c)
   const dying = combat.deathState(c)
   const down = health === 'down'
@@ -390,7 +404,7 @@ function Summary({ c, level, expanded, next }: { c: Combatant; level?: number; e
         <strong>{c.name}</strong>
         <small>
           <span className="role">{describe(c)}</span>
-          {level && <> · <span className="together">Level {level}</span></>}
+          {member?.level && <> · <span className="together">Level {member.level}</span></>}
           {cr && <> · <span className="together">CR {cr}</span></>}
           {health !== 'healthy' && <b className="bad"> · {dying ? titleCase(dying) : down ? 'Down' : 'Bloodied'}</b>}
           {next && <b className="next"> · Up next</b>}
@@ -399,8 +413,9 @@ function Summary({ c, level, expanded, next }: { c: Combatant; level?: number; e
         {!expanded && dying === 'dying' && (
           <small>Death saves: {successes} passed, {failures} failed</small>
         )}
-        {!expanded && (c.conditions.length > 0 || c.reacted) && (
+        {!expanded && (c.conditions.length > 0 || c.reacted || member?.inspired) && (
           <span className="tags">
+            {member?.inspired && <span className="tag buff">Inspired</span>}
             {c.reacted && <span className="tag">Reaction used</span>}
             {c.conditions.map((k) => (
               <span key={k.name} className={isBuff(k.name) ? 'tag buff' : 'tag'}>
@@ -463,7 +478,7 @@ function EditForm({ c, change, onDone }: { c: Combatant; change: Change; onDone:
       <div className="row">
         <NumberField label="AC" value={ac} onChange={setAc} />
         <NumberField label="Max HP" value={maxHp} onChange={setMaxHp} />
-        <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
+        <NumberField label="Init bonus" value={bonus} onChange={setBonus} signed />
       </div>
       {c.kind === 'monster' && <ChallengeFields cr={cr} onCr={setCr} xp={xp} onXp={setXp} />}
       <button type="submit">Save</button>

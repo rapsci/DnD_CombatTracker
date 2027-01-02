@@ -3,7 +3,7 @@ import { newAdventure, newGroup } from '../domain/adventures'
 import { addCombatants, addMember, damage, emptyCombat, setCondition } from '../domain/combat'
 import { newEncounter } from '../domain/encounters'
 import type { StatBlock } from '../domain/srd'
-import type { Adventure, AppData, Encounter, Loot } from '../domain/types'
+import type { Adventure, AppData, Encounter, Loot, Sheet } from '../domain/types'
 import {
   BACKUP_KEY, backupOverdue, daysSinceExport, deserialize, emptyData, load, markExport, readForeign, save, serialize, STORAGE_KEY,
   unreadableText,
@@ -39,6 +39,28 @@ describe('storage', () => {
     const storage = fake()
     expect(save(storage, data)).toBe(serialize(data))
     expect(load(storage)).toEqual({ data })
+  })
+
+  it('keeps character sheets and rejects broken ones', () => {
+    const sheet: Sheet = {
+      species: 'Elf', speed: '30 feet', abilities: [10, 14, 12, 17, 13, 8], saves: ['INT', 'WIS'],
+      skills: [{ name: 'Arcana' }, { name: 'History', expertise: true }],
+      attacks: [{ id: 'a', name: 'Quarterstaff', bonus: -1, damage: '1d6', note: 'Topple', entry: 'Quarterstaff' }],
+      spells: [{ id: 's', name: 'Shield', level: 1, entry: 'Shield', unprepared: true }],
+      features: [{ id: 'f', name: 'Ritual Adept', text: 'Casts rituals', entry: 'Ritual Adept' }], byModifier: true, restHp: 4,
+      uses: [{ name: 'Wand', max: 3, short: 1 }], spent: [{ name: '__proto__', used: 1 }],
+    }
+    const withSheet = (s: unknown) =>
+      serialize(withAdventure({ parties: [newGroup('Heroes', [{ ...aria, id: 'p1', inspired: true, sheet: s as Sheet }])] }))
+    expect(deserialize(withSheet(sheet)).adventures[0].parties[0].members[0]).toMatchObject({ inspired: true, sheet })
+    const broken: unknown[] = [
+      [], { abilities: [10] }, { abilities: [1, 2, 3, 4, 5, '6'] }, { saves: ['LUCK'] }, { skills: [{ name: 'Cooking' }] },
+      { attacks: [{ id: 'a', name: 'X', bonus: '5' }] }, { attacks: [{ name: 'X' }] }, { spells: [{ id: 's', name: 'X', level: 10 }] },
+      { features: [{ id: 'f', name: {} }] }, { uses: [{ name: 'X', max: -1 }] }, { uses: [{ name: 'X', max: 1e300 }] },
+      { uses: [{ name: 'X', max: 1, short: 2 }] }, { spent: { Rage: 1 } }, { speed: 30 },
+      { byModifier: 1 }, { restHp: -4 }, { features: [{ id: 'f', name: 'X', entry: 1 }] },
+    ]
+    for (const s of broken) expect(() => deserialize(withSheet(s)), JSON.stringify(s)).toThrow()
   })
 
   it('rejects foreign or broken files', () => {

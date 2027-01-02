@@ -114,7 +114,7 @@ export function AddMonsterDialog({ start, ownMonsters, onSave, onClose }: Props)
           <div className="row">
             <NumberField label="AC" value={ac} onChange={setAc} />
             <NumberField label="HP" value={hp} onChange={setHp} />
-            <NumberField label="Init bonus" value={init} onChange={setInit} />
+            <NumberField label="Init bonus" value={init} onChange={setInit} signed />
           </div>
           <SelectField label="Creature type" value={type} onChange={setType} options={CREATURE_TYPES} none="Not set" />
           <ChallengeFields cr={cr} onCr={setCr} xp={xp} onXp={setXp} />

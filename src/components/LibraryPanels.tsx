@@ -1,7 +1,7 @@
 import { Fragment, useContext, useRef, useState } from 'react'
 import {
-  addGroup, addXp, canRecover, deleteGroup, deleteMember, downState, isDead, longRest, needsRest, newGroup, renameGroup, saveMember,
-  shortRest, updateAdventure,
+  addGroup, addXp, canRecover, deleteGroup, deleteMember, downState, isDead, longRest, needsRest, needsShortRest, newGroup,
+  renameGroup, saveMember, shortRest, updateAdventure, updateMember, type Healed,
 } from '../domain/adventures'
 import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
@@ -9,18 +9,23 @@ import { titleCase } from '../domain/identity'
 import { levelUpOf, MAX_LEVEL, totalXpOf, xpAtLevel, xpForLevel } from '../domain/levels'
 import { lootOf } from '../domain/loot'
 import {
+  computedPassive, computedSpellDc, gainsAt, hitDiceOf, recoveryCost, recoveryOf, shortRefills, type Gain, type Recovered,
+} from '../domain/sheet'
+import {
   CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type Encounter, type PartyGroup, type PartyMember,
 } from '../domain/types'
+import { CharacterSheet } from './CharacterSheet'
 import { NumberField } from './NumberField'
 import { Remove } from './Remove'
 import { SelectField } from './SelectField'
 import { number, scoresOf } from './text'
 import { Token } from './Token'
+import { useReveal } from './useReveal'
 
 interface PartyProps {
   adventure: Adventure
   setAdventure: (fn: (a: Adventure) => Adventure) => void
-  /** Charakter, dessen Gruppe zuerst offen ist */
+  /** Charakter, dessen Bogen zuerst offen ist */
   member?: string
   /** nur im offenen Encounter, in der Übersicht gibt es keinen */
   fight?: { encounter: Encounter; change: (fn: (c: Combat) => Combat) => void }
@@ -82,7 +87,7 @@ export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProp
           </div>
           {/* key leert das Formular beim Wechsel, sonst landet ein Charakter in der falschen Gruppe */}
           <GroupMembers
-            key={group.id} group={group} setAdventure={setAdventure} fight={fight}
+            key={group.id} group={group} setAdventure={setAdventure} member={member} fight={fight}
             onDelete={(p) =>
               remove(
                 p.name, (d) => updateAdventure(d, adventure.id, (a) => deleteMember(a, group.id, p.id)),
@@ -161,46 +166,112 @@ function GroupXp({ group, setAdventure }: Pick<PartyProps, 'setAdventure'> & { g
   )
 }
 
-/** Trägt ein, was die Spieler mit ihren Hit Dice erwürfelt haben */
+/** z. B. "Level 1 slots 3 → 4, Level 2 slots 2" */
+const gainsText = (gains: Gain[]) =>
+  gains.map(({ name, from, to, slot }) =>
+    `${name} ${from && from !== to ? `${from} → ` : ''}${to}${slot ? ` (now level ${slot})` : ''}`).join(', ')
+
+/** Trägt ein, was die Spieler mit ihren Hit Dice erwürfelt haben, und sagt, welche Tokens zurückkommen */
 function ShortRest({ members, onApply, onCancel }: {
   members: PartyMember[]
-  onApply: (healed: { id: string; hp: number }[]) => void
+  onApply: (healed: Healed[]) => void
   onCancel: () => void
 }) {
-  const [rolled, setRolled] = useState<{ id: string; text: string }[]>([])
-  const textOf = (id: string) => rolled.find((r) => r.id === id)?.text ?? ''
-  const healed = rolled.map(({ id, text }) => ({ id, hp: Math.trunc(Number(text)) || 0 })).filter((h) => h.hp > 0)
+  interface Typed { hp?: string; dice?: string; slots?: Recovered[] }
+  const [rolled, setRolled] = useState<(Typed & { id: string })[]>([])
+  const typed = (id: string): Typed => rolled.find((r) => r.id === id) ?? {}
+  const type = (id: string, change: Typed) =>
+    setRolled([...rolled.filter((r) => r.id !== id), { id, ...typed(id), ...change }])
+  const read = (text = '') => Math.max(0, Math.trunc(Number(text)) || 0)
+  /** Steht auf dem Bogen eine feste Zahl, ist sie schon eingetragen */
+  const hpOf = (m: PartyMember) => typed(m.id).hp ?? m.sheet?.restHp?.toString() ?? ''
+  const wounded = members.filter(canRecover)
+  const healed = members.map((m): Healed => ({
+    id: m.id, hp: canRecover(m) ? read(hpOf(m)) : 0, dice: read(typed(m.id).dice), slots: typed(m.id).slots,
+  })).filter((h) => h.hp || h.dice || h.slots?.some((s) => s.count))
+  const readers = members.flatMap((m) => {
+    const recovery = recoveryOf(m)
+    return recovery ? [{ m, ...recovery }] : []
+  })
+  /** Einer mehr, und wenn das nicht mehr geht, wieder keiner */
+  const addSlot = (m: PartyMember, name: string, used: number, levels: number) => {
+    const slots = typed(m.id).slots ?? []
+    const count = (slots.find((s) => s.name === name)?.count ?? 0) + 1
+    const others = slots.filter((s) => s.name !== name)
+    const next = [...others, { name, count }]
+    type(m.id, { slots: count <= used && recoveryCost(m, next) <= levels ? next : others })
+  }
+  const refilled = members.filter((m) => shortRefills(m).length)
   return (
     <form
       className="panel-inline"
       onSubmit={(e) => {
         e.preventDefault()
-        if (healed.length) onApply(healed)
+        if (healed.length || refilled.length) onApply(healed)
       }}
     >
-      <small>HP regained from Hit Point Dice</small>
-      <div className="row rest-fields">
-        {members.map((m) => (
-          <NumberField
-            key={m.id} label={`${m.name} (${m.hp}/${m.maxHp})`} value={textOf(m.id)} placeholder="0"
-            onChange={(text) => setRolled([...rolled.filter((r) => r.id !== m.id), { id: m.id, text }])}
-          />
-        ))}
-      </div>
+      {wounded.length > 0 && <small>{wounded.every((m) => m.sheet?.restHp) ? 'HP regained' : 'HP regained from Hit Point Dice'}</small>}
+      {wounded.map((m) => {
+        const dice = hitDiceOf(m)
+        return (
+          <div key={m.id} className="row">
+            <NumberField
+              label={`${m.name} (${m.hp}/${m.maxHp})`} value={hpOf(m)} placeholder="0" onChange={(hp) => type(m.id, { hp })}
+            />
+            {dice && (
+              <NumberField
+                label={`Dice used (${dice.max - dice.used} left)`} value={typed(m.id).dice ?? ''} placeholder="0"
+                disabled={dice.used >= dice.max} onChange={(d) => type(m.id, { dice: d })}
+              />
+            )}
+          </div>
+        )
+      })}
+      {readers.map(({ m, levels, slots }) => (
+        <div key={m.id} className="form" role="group" aria-label={`Arcane Recovery of ${m.name}`}>
+          <small>
+            {m.name} can use the Arcane Recovery token to get spell slots back
+            {levels > 1 && `, up to ${levels} levels in total`}. Once per long rest.
+          </small>
+          <div className="chips">
+            {slots.map((u) => {
+              const back = typed(m.id).slots?.find((s) => s.name === u.name)?.count ?? 0
+              return (
+                <button key={u.name} type="button" className="chip" aria-pressed={back > 0} onClick={() => addSlot(m, u.name, u.used, levels)}>
+                  {u.name}{back > 0 && ` +${back}`}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      ))}
+      {refilled.length > 0 && (
+        <div>
+          <small>Power tokens that come back</small>
+          {refilled.map((m) => (
+            <p key={m.id}>
+              {m.name}: {shortRefills(m).map((u) => `${u.name} +${u.short === 'all' ? u.used : 1}`).join(', ')}
+            </p>
+          ))}
+        </div>
+      )}
       <div className="row">
-        <button type="submit" className="primary" disabled={!healed.length}>Apply short rest</button>
+        <button type="submit" className="primary" disabled={!healed.length && !refilled.length}>Apply short rest</button>
         <button type="button" onClick={onCancel}>Cancel</button>
       </div>
     </form>
   )
 }
 
-interface MembersProps extends Omit<PartyProps, 'adventure' | 'member'> {
+interface MembersProps extends Omit<PartyProps, 'adventure'> {
   group: PartyGroup
   onDelete: (m: PartyMember) => void
 }
 
-function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
+function GroupMembers({ group, setAdventure, member: focus, fight, onDelete }: MembersProps) {
+  /** ID des Charakters, dessen Bogen offen ist */
+  const [open, setOpen] = useState(group.members.find((m) => m.id === focus)?.id ?? null)
+  const focused = useReveal<HTMLLIElement>(focus !== undefined)
   /** ID des Charakters, der gerade bearbeitet wird; null = das Formular legt einen neuen an */
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -222,7 +293,7 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
   const missing = (p: PartyMember) => !fight || !isInCombat(fight.encounter.combat, p)
   const add = (members: PartyMember[]) => fight?.change((s) => members.reduce(addMember, s))
 
-  const canRest = group.members.every(missing) && group.members.some(canRecover)
+  const canRest = group.members.every(missing) && group.members.some(needsShortRest)
 
   const edited = group.members.find((p) => p.id === editing)
   const sameName = group.members.find((p) => p.name === name.trim())
@@ -239,10 +310,16 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
   const shownXp = (shownLevel ? xp : null)
     ?? (existing && xpAtLevel(existing, shownLevel ? Number(shownLevel) : undefined))?.toString() ?? ''
 
+  /** Was ein höheres Level an Tokens bringt */
+  const gains = existing?.level && Number(shownLevel) > existing.level
+    ? gainsAt({ ...existing, class: className || existing.class }, Number(shownLevel)) : []
+
+  /** Steht im leeren Feld: der Wert aus dem Bogen, er gilt dann auch */
+  const computed = (key: Score) => existing && (key === 'spellDc' ? computedSpellDc(existing) : computedPassive(existing, key))
   const shownScore = (key: Score) =>
     scores[key] ?? (key === 'spellDc' ? existing?.spellDc : existing?.passive?.[key])?.toString() ?? ''
   const scoreField = (key: Score, label: string) => (
-    <NumberField key={key} label={label} value={shownScore(key)} onChange={(value) => setScores({ ...scores, [key]: value })} placeholder="–" />
+    <NumberField key={key} label={label} value={shownScore(key)} onChange={(value) => setScores({ ...scores, [key]: value })} placeholder={computed(key)?.toString() ?? '–'} />
   )
 
   /** Bei einem Aufstieg steht das neue Level schon im Formular */
@@ -295,6 +372,8 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
       ...(Object.keys(passive).length ? { passive } : {}), ...(spellDc ? { spellDc } : {}),
     }
     setAdventure((a) => saveMember(a, group.id, member, fight?.encounter.id))
+    // Gleich weiter mit dem Bogen
+    if (!existing) setOpen(member.id)
     clear()
   }
 
@@ -304,9 +383,9 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
         <div className="roster">
           <ul className="list">
             {group.members.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} ref={p.id === focus ? focused : undefined}>
                 <Token c={p} down={p.hp === 0} dead={isDead(p)} />
-                <span className="entry">
+                <button className="entry" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>
                   <strong>{p.name}</strong>
                   <small>
                     {p.level ? <b className="level">Level {p.level}</b> : 'No level yet'} · {p.class && `${titleCase(p.class)} · `}AC {p.ac} ·{' '}
@@ -325,7 +404,11 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
                       ))}
                     </small>
                   )}
-                </span>
+                  <small>
+                    {p.inspired && <><b className="good">Inspired</b> · </>}
+                    <span className="link">{open === p.id ? 'Hide sheet' : 'Show sheet'}</span>
+                  </small>
+                </button>
                 {levelUpOf(p) ? (
                   <button
                     className="primary"
@@ -340,6 +423,9 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
                 )}
                 {fight && <button disabled={!missing(p)} onClick={() => add([p])}>Add</button>}
                 <button className="remove" aria-label={`Delete ${p.name}`} onClick={() => onDelete(p)}>✕</button>
+                {open === p.id && (
+                  <CharacterSheet member={p} change={(fn) => setAdventure((a) => updateMember(a, p.id, fn))} />
+                )}
               </li>
             ))}
           </ul>
@@ -350,7 +436,7 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
           )}
           <div className="row">
             <button
-              aria-expanded={resting && canRest} disabled={!canRest} title="Enter the HP the players rolled"
+              aria-expanded={resting && canRest} disabled={!canRest} title="Enter the HP the players rolled and refill power tokens"
               onClick={() => setResting(!resting)}
             >
               Short rest
@@ -358,7 +444,7 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
             <button
               disabled={!group.members.every(missing) || !group.members.some(needsRest)}
               onClick={() =>
-                confirm(`Long rest: restore all HP of "${group.name}" and lower exhaustion by 1?${group.members.some(isDead) ? ' The dead stay dead.' : ''}`) &&
+                confirm(`Long rest: restore all HP and power tokens of "${group.name}" and lower exhaustion by 1?${group.members.some(isDead) ? ' The dead stay dead.' : ''}`) &&
                 setAdventure((a) => longRest(a, group.id))
               }
             >
@@ -367,7 +453,7 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
           </div>
           {resting && canRest && (
             <ShortRest
-              members={group.members.filter(canRecover)} onCancel={() => setResting(false)}
+              members={group.members.filter(needsShortRest)} onCancel={() => setResting(false)}
               onApply={(healed) => {
                 setAdventure((a) => shortRest(a, group.id, healed))
                 setResting(false)
@@ -375,7 +461,7 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
             />
           )}
           <small className="hint">
-            HP and exhaustion carry over from combat. {group.members.every(missing) ? '' : 'Resting is available after the combat or while it is paused.'}
+            HP, exhaustion and power tokens carry over from combat. {group.members.every(missing) ? '' : 'Resting is available after the combat or while it is paused.'}
           </small>
           <GroupXp group={group} setAdventure={setAdventure} />
         </div>
@@ -390,10 +476,13 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
           <SelectField label="Class" value={className} onChange={setClassName} options={CLASS_NAMES} none="Not set" />
           <SelectField label="Level" value={shownLevel} onChange={setLevel} options={LEVELS} none="Not set" />
         </div>
+        {gains.length > 0 && (
+          <p className="gains" role="status"><small>Power tokens at level {shownLevel}:</small> {gainsText(gains)}</p>
+        )}
         <div className="row">
           <NumberField label="AC" value={ac} onChange={setAc} />
           <NumberField label="Max HP" value={hp} onChange={setHp} />
-          <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
+          <NumberField label="Init bonus" value={bonus} onChange={setBonus} signed />
         </div>
         <div className="row">
           <NumberField label="HP now" value={shownHp} onChange={setHpNow} placeholder="Full" disabled={fighting} />
@@ -406,7 +495,7 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
           />
         </div>
         <div className="form" role="group" aria-label="Passive scores and spell save DC">
-          <small>Passive scores and spell save DC</small>
+          <small>Passive scores and spell save DC. Left empty, they follow the sheet.</small>
           <div className="row scores">{SCORES.map(([key, label]) => scoreField(key, label))}{scoreField('spellDc', 'Spell DC')}</div>
         </div>
         <div className="row">

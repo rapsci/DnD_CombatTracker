@@ -127,6 +127,71 @@ export interface PassiveScores {
   investigation?: number
 }
 
+/** Begrenzte Einsätze eines Charakters, im Starter-Set "Power Tokens" */
+export interface OwnUse {
+  /** wie ein Token der Klasse = ersetzt dessen Anzahl, sonst ein eigener, z. B. eines Zauberstabs */
+  name: string
+  /** 0 = hat er nicht */
+  max: number
+  /** was ein Short rest auffüllt; fehlt = nur ein Long rest */
+  short?: 'all' | 1
+}
+
+export interface Attack {
+  id: string
+  name: string
+  /** auf den Angriffswurf */
+  bonus?: number
+  /** z. B. "1d8 + 3 Slashing" */
+  damage?: string
+  note?: string
+  /** Waffe im SRD, deren Beschreibung gilt */
+  entry?: string
+}
+
+export interface KnownSpell {
+  id: string
+  name: string
+  /** 0 = Cantrip */
+  level: number
+  /** Zauber im SRD; fehlt = eigener */
+  entry?: string
+  /** steht im Zauberbuch, ist heute aber nicht vorbereitet */
+  unprepared?: true
+}
+
+export interface Feature {
+  id: string
+  name: string
+  text?: string
+  /** Regel im SRD, die ihn erklärt */
+  entry?: string
+}
+
+/** Was ein Charakter kann. Gehört ihm in der Party und geht nie in den Kampf, sonst läge es in allen Undo-Ständen. */
+export interface Sheet {
+  species?: string
+  background?: string
+  speed?: string
+  senses?: string
+  languages?: string
+  /** Werte in der Reihenfolge von ABILITIES */
+  abilities?: number[]
+  /** Eingetragen wurden nur Modifikatoren, wie im Starter-Set. Die Werte in abilities stehen dann nur für sie. */
+  byModifier?: true
+  /** feste HP bei einem Short rest, wie im Starter-Set; fehlt = Hit Point Dice werden gewürfelt */
+  restHp?: number
+  /** fehlt = die der Klasse */
+  saves?: Ability[]
+  skills?: { name: string; expertise?: true }[]
+  attacks?: Attack[]
+  spells?: KnownSpell[]
+  features?: Feature[]
+  uses?: OwnUse[]
+  /** Verbrauchtes. Eine Liste, damit Namen aus importierten Dateien nie Schlüssel eines Objekts werden. */
+  spent?: { name: string; used: number }[]
+}
+
 export interface PartyMember extends Template {
   id: string
   passive?: PassiveScores
@@ -146,6 +211,9 @@ export interface PartyMember extends Template {
    * verdienten, siehe xpAtLevel. xp gehört den Monstern.
    */
   totalXp?: number
+  /** hat Heroic Inspiration */
+  inspired?: true
+  sheet?: Sheet
 }
 
 /** Ein Kampf von der Vorbereitung bis zum Ende */

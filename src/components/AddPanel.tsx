@@ -159,7 +159,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
         <div className="row">
           <NumberField label="AC" value={ac} onChange={setAc} />
           <NumberField label="HP" value={hp} onChange={setHp} />
-          <NumberField label="Init bonus" value={bonus} onChange={setBonus} />
+          <NumberField label="Init bonus" value={bonus} onChange={setBonus} signed />
           <NumberField label="Count" value={count} onChange={setCount} />
         </div>
         {kind === 'monster' && <ChallengeFields cr={cr} onCr={setCr} xp={xp} onXp={setXp} />}

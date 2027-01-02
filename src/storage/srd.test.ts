@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { defensesIn, limitedUses } from '../domain/limits'
 import { SRD_MONSTERS } from '../domain/monsters'
 import { parseInline, parseText, type Block, type Inline } from '../domain/richtext'
-import { modifierOf, refOf, SRD_INDEX, titleOf } from '../domain/srd'
+import { ruleOf, usesOf } from '../domain/sheet'
+import { CLASS_FEATURES, modifierOf, refOf, SRD_INDEX, titleOf } from '../domain/srd'
+import { CLASS_NAMES } from '../domain/types'
 import { loadSrd } from './srd'
 
 const [statblocks, spells, items, gear, rules] = await Promise.all([
@@ -44,6 +46,19 @@ describe('SRD data', () => {
     expect(index('items')).toEqual(names(items))
     expect(index('gear')).toEqual(names(gear))
     expect(index('rules')).toEqual(names(rules))
+  })
+
+  it('explains every token a class has, and only classes link to their features', () => {
+    for (const role of CLASS_NAMES) {
+      const m = { id: 'm', name: 'X', kind: 'pc' as const, maxHp: 1, ac: 10, initiativeBonus: 0, class: role, level: 20 }
+      for (const use of usesOf(m)) expect(ruleOf(m, use.name), `${role}: ${use.name}`).toBeDefined()
+    }
+    const features = new Set(CLASS_FEATURES.map((f) => f.rule))
+    expect(rules.filter((r) => features.has(r.name)).map((r) => r.name)).toEqual(CLASS_FEATURES.map((f) => f.rule))
+    const others = [...spells, ...items, ...gear, ...rules].filter((x) => !features.has(x.name))
+    const wrong = others.flatMap((x) => parseText(x.text, x.name).flatMap(inlines)
+      .flatMap((part) => (part.kind === 'link' && part.ref.kind === 'rule' && features.has(part.ref.name) ? [`${x.name}: ${part.text}`] : [])))
+    expect(wrong).toEqual([])
   })
 
   it('links every spell a monster casts', () => {

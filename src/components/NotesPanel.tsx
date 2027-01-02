@@ -14,10 +14,12 @@ const REFILLS: Record<'never' | 'turn' | 'four' | 'five' | 'six', [label: string
 interface Props {
   c: Combatant
   change: (fn: (c: Combat) => Combat) => void
+  /** Charaktere der Party haben ihre Tokens auf dem Bogen, eine zweite Art im Kampf wäre verwirrend */
+  noteOnly?: boolean
 }
 
 /** Notiz und Zähler anlegen; abgehakt werden die Zähler auf der Karte. */
-export function NotesPanel({ c, change }: Props) {
+export function NotesPanel({ c, change, noteOnly }: Props) {
   const [note, setText] = useState(c.note ?? '')
   const [name, setName] = useState('')
   const [uses, setUses] = useState('3')
@@ -46,7 +48,7 @@ export function NotesPanel({ c, change }: Props) {
           onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
         />
       </label>
-      <form className="form" onSubmit={submit}>
+      {!noteOnly && <form className="form" onSubmit={submit}>
         <div className="row counter-fields">
           <label className="field">
             <span>Limited uses</span>
@@ -68,7 +70,7 @@ export function NotesPanel({ c, change }: Props) {
           </label>
           <button type="submit" disabled={!ready}>Add uses</button>
         </div>
-      </form>
+      </form>}
       {c.counters && (
         <div className="chips">
           {c.counters.map((k) => (

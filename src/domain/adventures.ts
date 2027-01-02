@@ -3,6 +3,7 @@ import { newId } from './id'
 import { MAX_LEVEL, xpForLevel } from './levels'
 import { returnLoot } from './loot'
 import { saveMonster } from './monsters'
+import { hitDiceOf, recover, recoveryOf, refillLong, refillShort, shortRefills, spendDice, usesOf, type Recovered } from './sheet'
 import type { Adventure, AppData, Combat, Combatant, Encounter, PartyGroup, PartyMember } from './types'
 
 export const newGroup = (name: string, members: PartyMember[] = []): PartyGroup => ({ id: newId(), name, members })
@@ -56,6 +57,18 @@ export const deleteGroup = (adventure: Adventure, id: string): Adventure => ({
   ...returnLoot(adventure, adventure.parties.find((g) => g.id === id)?.members ?? []),
   parties: adventure.parties.filter((g) => g.id !== id),
 })
+
+/** Ändert einen Charakter, z. B. seinen Bogen. Ändert fn nichts, bleibt es dasselbe Adventure. */
+export function updateMember(adventure: Adventure, id: string, fn: (m: PartyMember) => PartyMember): Adventure {
+  const old = allMembers(adventure).find((m) => m.id === id)
+  const next = old && fn(old)
+  if (!next || next === old) return adventure
+  return {
+    ...adventure,
+    parties: adventure.parties.map((g) =>
+      g.members.includes(old) ? { ...g, members: g.members.map((m) => (m === old ? next : m)) } : g),
+  }
+}
 
 /** Volle HP und Nullen werden weggelassen, so bleibt "voll" auch nach einem Level-up voll. Exhaustion 6 heißt tot. */
 function withState(
@@ -129,7 +142,11 @@ export function saveMember(adventure: Adventure, groupId: string, member: PartyM
   // Wie bei Heal im Kampf: Wer wiederbelebt wird, hat eine Stufe weniger, außer der DM trägt selbst eine andere ein
   const revived = !!old && isDead(old) && (member.hp ?? member.maxHp) > 0 && exhaustion === (old.exhaustion ?? 0)
   const next = withState(
-    withLevel({ ...member, id: old?.id ?? member.id }),
+    withLevel({
+      // Der Bogen wird woanders bearbeitet
+      ...(old?.inspired ? { inspired: true } : {}), ...(old?.sheet ? { sheet: old.sheet } : {}),
+      ...member, id: old?.id ?? member.id,
+    }),
     member.hp ?? member.maxHp,
     old?.tempHp ?? 0,
     revived ? Math.max(0, exhaustion - 1) : exhaustion,
@@ -198,28 +215,48 @@ export const applyExhaustion = (adventure: Adventure): Adventure => ({
     e.finished ? e : { ...e, combat: { ...e.combat, combatants: e.combat.combatants.map(exhaust) } }),
 })
 
-/** Volle HP, keine Temp HP, eine Stufe Exhaustion weniger. Tote bleiben, wie sie sind. */
+/** Volle HP, keine Temp HP, eine Stufe Exhaustion weniger, alle Tokens. Tote bleiben, wie sie sind. */
 export const longRest = (adventure: Adventure, groupId: string): Adventure =>
   updateGroup(adventure, groupId, (g) => ({
     ...g,
-    members: g.members.map((m) => (isDead(m) ? m : withState(m, m.maxHp, 0, (m.exhaustion ?? 0) - 1))),
+    members: g.members.map((m) => 
+      isDead(m) ? m : refillLong(withState(m, m.maxHp, 0, (m.exhaustion ?? 0) - 1))),
   }))
 
 /** Nach den Regeln braucht man für eine Rast mindestens 1 HP, und nur Verletzte gewinnen etwas. */
 export const canRecover = (m: PartyMember): boolean => m.hp !== undefined && m.hp > 0
 
-/** Die am Tisch erwürfelten HP. Temp HP und Exhaustion bleiben bei einem Short rest, wie sie sind. */
-export const shortRest = (adventure: Adventure, groupId: string, healed: { id: string; hp: number }[]): Adventure =>
+/** Wem ein Short rest etwas bringt: HP oder Tokens */
+export const needsShortRest = (m: PartyMember): boolean => 
+  canRecover(m) || (m.hp !== 0 && (shortRefills(m).length > 0 || recoveryOf(m) !== null))
+
+export interface Healed {
+  id: string
+  hp: number
+  /** dafür ausgegebene Hit Point Dice */
+  dice?: number
+  /** mit Arcane Recovery zurückgeholte Zauberplätze */
+  slots?: Recovered[]
+}
+
+/**
+ * Die am Tisch erwürfelten HP und was sich an Tokens auffüllt. Temp HP und Exhaustion bleiben bei einem Short rest, wie
+ * sie sind. Wer 0 HP hat, kann nicht rasten.
+ */
+export const shortRest = (adventure: Adventure, groupId: string, healed: Healed[]): Adventure =>
   updateGroup(adventure, groupId, (g) => ({
     ...g,
     members: g.members.map((m) => {
-      const hp = healed.find((h) => h.id === m.id)?.hp ?? 0
-      return hp > 0 && canRecover(m) ? withState(m, m.hp! + hp, m.tempHp ?? 0, m.exhaustion ?? 0) : m
+      if (m.hp === 0) return m
+      const { hp = 0, dice = 0, slots = [] } = healed.find((h) => h.id === m.id) ?? {}
+      const rested = hp > 0 && canRecover(m) ? withState(m, m.hp! + hp, m.tempHp ?? 0, m.exhaustion ?? 0) : m
+      return refillShort(recover(spendDice(rested, dice), slots))
     }),
   }))
 
 /** Ob ein Long rest bei diesem Charakter etwas ändert */
-export const needsRest = (m: PartyMember): boolean => !isDead(m) && (m.hp !== undefined || !!m.tempHp || !!m.exhaustion)
+export const needsRest = (m: PartyMember): boolean => 
+  !isDead(m) && (m.hp !== undefined || !!m.tempHp || !!m.exhaustion || usesOf(m).some((u) => u.used > 0) || !!hitDiceOf(m)?.used)
 
 export const deleteMember = (adventure: Adventure, groupId: string, memberId: string): Adventure =>
   updateGroup(

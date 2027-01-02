@@ -1,6 +1,7 @@
 import type { Reward } from '../domain/challenge'
 import { DIFFICULTIES, type Difficulty } from '../domain/levels'
 import { allMembers } from '../domain/adventures'
+import { passiveOf, spellDcOf } from '../domain/sheet'
 import type { Adventure, Condition, PartyMember } from '../domain/types'
 
 /** "1 encounter", "2 encounters" */
@@ -37,10 +38,11 @@ export function dayText(date: string): string {
   return new Date(year, month - 1, day).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-/** Beschriftung und Wert von allem, was eingetragen ist */
-export const scoresOf = ({ passive = {}, spellDc }: PartyMember): [label: string, value: number][] =>
+/** Beschriftung und Wert von allem, was eingetragen ist oder sich aus dem Bogen ergibt */
+export const scoresOf = (m: PartyMember): [label: string, value: number][] =>
   ([
-    ['Perception', passive.perception], ['Insight', passive.insight], ['Investigation', passive.investigation], ['Spell DC', spellDc],
+    ['Perception', passiveOf(m, 'perception')], ['Insight', passiveOf(m, 'insight')],
+    ['Investigation', passiveOf(m, 'investigation')], ['Spell DC', spellDcOf(m)],
   ] as [string, number | undefined][]).flatMap(([label, value]) => (value === undefined ? [] : [[label, value]]))
 
 export const nameList = (list: { name: string }[]) => list.map((m) => m.name).join(', ')
