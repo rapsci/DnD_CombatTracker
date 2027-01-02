@@ -31,7 +31,9 @@ const DETAILS = ['Skills', 'Vulnerabilities', 'Resistances', 'Immunities', 'Gear
 /** Danach steht bei D&D Beyond nur noch, was nicht zur Karte gehört */
 const AFTERWARDS = /^(?:Monster Tags|Environment|Habitat|Treasure|Source):/i
 
-const number = (text: string) => Number(text.replace(/[−–]/, '-').replaceAll(',', ''))
+const number = (text: string) => Number(text.replace(/[−–]/, '-').replace(/[, ]/g, ''))
+/** Manche Seiten trennen Tausender mit Leerzeichen: "XP 10 000" */
+const XP = /XP:? ?(\d{1,3}(?: \d{3})+(?!\d)|[\d,]+)|((?<=\()\d{1,3}(?: \d{3})+|[\d,]+) ?XP/
 
 const normalized = (text: string) =>
   text.replace(/\r/g, '').replace(/[\u200b-\u200d\ufeff\u00ad]/g, '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
@@ -195,12 +197,12 @@ export function parseStatBlock(text: string): ParsedMonster {
   })
 
   const ac = parseInt(labels.get('AC') ?? '')
-  const hp = parseInt((labels.get('HP') ?? '').replaceAll(',', ''))
+  const hp = number(/^\d{1,3}(?: \d{3})+(?!\d)|^[\d,]+/.exec(labels.get('HP') ?? '')?.[0] ?? '0')
   const type = CREATURE_TYPES.find((t) => new RegExp(`\\b${t}`, 'i').test(line))
     ?? (/\bmonstrosit/i.test(line) ? 'monstrosity' : undefined)
   const rating = challenge.split(/[\s(]/)[0].replace('½', '1/2').replace('¼', '1/4').replace('⅛', '1/8')
   const cr = (CHALLENGE_RATINGS as readonly string[]).includes(rating) ? (rating as ChallengeRating) : undefined
-  const xp = /XP:? ?([\d,]+)|([\d,]+) ?XP/.exec(challenge)
+  const xp = XP.exec(challenge)
   const points = xp ? number(xp[1] ?? xp[2]) : undefined
   const everything = sections.flatMap((s) => [s.intro ?? '', ...s.entries.map(([title]) => title)]).join('\n')
   const resistance = /Legendary Resistance \((\d+)\/Day/i.exec(everything)?.[1]

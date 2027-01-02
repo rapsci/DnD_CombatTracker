@@ -132,6 +132,17 @@ Slam. It hits.`)
     expect(parseStatBlock(block).monster.xp).toBeUndefined()
   })
 
+  it('reads thousands with a comma or a space', () => {
+    const read = (hp: string, cr: string) => {
+      const { monster } = parseStatBlock(statBlockText('Ogre', blocks.Ogre).replace(/^HP .*$/m, `HP ${hp}`).replace(/^CR .*$/m, cr))
+      return [monster.hp, monster.cr, monster.xp]
+    }
+    expect(read('190 (20d10 + 80)', 'CR 13 (XP 10 000, or 11 500 in Lair; PB +5)')).toEqual([190, '13', undefined])
+    expect(read('1 022 (30d8)', 'Challenge 13 (10 000 XP)')).toEqual([1022, '13', undefined])
+    expect(read('1,022 (30d8)', 'CR 13 (XP 12 500; PB +5)')).toEqual([1022, '13', 12500])
+    expect(read('59 (7d10 + 21)', 'Challenge 3 700 XP')).toEqual([59, '3', undefined])
+  })
+
   it('names entries without a description and keeps them when the text is edited', () => {
     const { monster, problems } = parseStatBlock(`Bog Lurker
 Large Aberration, Neutral
