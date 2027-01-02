@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from 'react'
 import { crOf } from '../domain/challenge'
 import {
-  findMonster, hasMonster, legendaryCounters, mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster,
+  countersOf, findMonster, hasMonster, mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster,
 } from '../domain/monsters'
 import {
   CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type CreatureType, type Kind, type Side, type Template,
@@ -119,7 +119,7 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     const m = readForm()
     if (!m) return
     const n = Math.max(1, Math.min(30, Math.trunc(Number(count)) || 1))
-    const counters = kind === 'monster' && origin ? legendaryCounters(origin) : []
+    const counters = kind === 'monster' && origin ? countersOf(origin) : []
     onAdd(
       {
         name: m.name, kind, maxHp: m.hp, ac: m.ac, initiativeBonus: m.init,

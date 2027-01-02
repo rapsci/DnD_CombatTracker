@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { limitedUses } from '../domain/limits'
 import { SRD_MONSTERS } from '../domain/monsters'
 import { parseInline, parseText, type Block, type Inline } from '../domain/richtext'
 import { modifierOf, refOf, SRD_INDEX, titleOf } from '../domain/srd'
@@ -27,6 +28,10 @@ describe('SRD data', () => {
       // Ein Save liegt nie unter dem Wert allein, sonst ist beim Einlesen eine Spalte verrutscht
       for (const [score, save] of b.abilities) expect(save).toBeGreaterThanOrEqual(modifierOf(score))
     }
+  })
+
+  it('knows the limited uses of every stat block', () => {
+    for (const m of SRD_MONSTERS) expect([m.name, m.limits ?? []]).toEqual([m.name, limitedUses(statblocks[m.name])])
   })
 
   it('lists every text in the index', () => {

@@ -165,13 +165,18 @@ describe('storage', () => {
   })
 
   it('keeps notes and counters and rejects broken ones', () => {
-    const counters = [{ name: 'Legendary Actions', max: 3, used: 1, eachTurn: true as const }]
+    const counters = [
+      { name: 'Legendary Actions', max: 3, used: 1, eachTurn: true as const },
+      { name: 'Breath', max: 1, used: 1, recharge: 5, due: true as const },
+    ]
     const data = withAdventure({ combat: addCombatants(emptyCombat, { ...wolf, note: 'flees' }) })
     data.adventures[0].encounters[0].combat.combatants[0].counters = counters
     const text = serialize(data)
     expect(deserialize(text)).toEqual(data)
     expect(() => deserialize(text.replace('"max":3', '"max":"3"'))).toThrow()
     expect(() => deserialize(text.replace('"note":"flees"', '"note":1'))).toThrow()
+    expect(() => deserialize(text.replace('"recharge":5', '"recharge":50'))).toThrow()
+    expect(() => deserialize(text.replace('"due":true', '"due":1'))).toThrow()
   })
 
   it('keeps exhaustion and effects held by concentration', () => {

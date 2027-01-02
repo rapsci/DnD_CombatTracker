@@ -27,7 +27,8 @@ const isOptionalStr = (v: unknown) => v === undefined || isStr(v)
 const isLegendary = (v: unknown) => isObj(v) && isOptionalNum(v.resistance) && isOptionalNum(v.actions)
 
 const isCounter = (v: unknown) =>
-  isObj(v) && isStr(v.name) && isNum(v.max) && isOptionalNum(v.used) && isOptional(v.eachTurn, [true])
+  isObj(v) && isStr(v.name) && isNum(v.max) && isOptionalNum(v.used) && isOptional(v.eachTurn, [true]) &&
+  isOptional(v.recharge, [1, 2, 3, 4, 5, 6]) && isOptional(v.due, [true])
 
 const isTemplate = (v: unknown): v is Template & Obj =>
   isObj(v) && isStr(v.name) && (v.kind === 'pc' || v.kind === 'monster') &&

@@ -115,6 +115,24 @@ describe('notes and counters', () => {
     expect(byName(c, 'B')).not.toHaveProperty('counters')
   })
 
+  it('ask for the recharge roll at the start of each turn until it works', () => {
+    const start = nextTurn(three())
+    const id = byName(start, 'B').id
+    const breath = (c: Combat) => byName(c, 'B').counters![0]
+    const round = (c: Combat) => nextTurn(nextTurn(nextTurn(c)))
+    const ready = nextTurn(addCounter(start, id, { name: 'Breath', max: 1, recharge: 5 }))
+    expect(breath(round(ready)).due).toBeUndefined()
+    const spent = setCounterUsed(ready, id, 'Breath', 1)
+    expect([breath(spent).due, breath(nextTurn(spent)).due, breath(round(spent)).due]).toEqual([undefined, undefined, true])
+    const failed = setCounterUsed(round(spent), id, 'Breath', 1)
+    expect(breath(failed)).toEqual({ name: 'Breath', max: 1, recharge: 5, used: 1 })
+    expect(breath(round(failed)).due).toBe(true)
+    const back = setCounterUsed(round(spent), id, 'Breath', 0)
+    expect([breath(back).used, breath(back).due, breath(round(back)).due]).toEqual([0, undefined, undefined])
+    expect(breath(round(damage(spent, id, 10))).due).toBeUndefined()
+    expect(toTemplate(byName(round(spent), 'B')).counters).toEqual([{ name: 'Breath', max: 1, recharge: 5 }])
+  })
+
   it('stay in a template without the uses', () => {
     let c = three()
     const id = byName(c, 'A').id

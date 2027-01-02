@@ -1,6 +1,7 @@
 import srd from '../data/monsters.json'
+import { limitedUses } from './limits'
 import { searchByName } from './search'
-import { baseName } from './combat'
+import { baseName, MAX_USES } from './combat'
 import type { StatBlock } from './srd'
 import { CHALLENGE_RATINGS, type ChallengeRating, type Counter, type CreatureType, type Template } from './types'
 
@@ -17,6 +18,8 @@ export interface Monster {
   xp?: number
   /** Einsätze von Legendary Resistance und Legendary Actions außerhalb des Lairs */
   legendary?: { resistance?: number; actions?: number }
+  /** nur beim SRD, dort steht die Karte nicht immer bereit: was limitedUses daraus liest */
+  limits?: Counter[]
   /** Name des Monsters, aus dem es unter neuem Namen entstand; dessen Karte gilt weiter */
   basedOn?: string
   /** volle Karte eines eingefügten Monsters. Die aus dem SRD liegen in eigenen Dateien. */
@@ -62,11 +65,14 @@ export function cardOf(c: Pick<Template, 'name' | 'kind' | 'basedOn'>, own: Mons
 }
 
 /** Zähler, die der Kampf für dieses Monster von selbst anlegt */
-export function legendaryCounters(m: Monster): Counter[] {
-  const { resistance, actions } = m.legendary ?? (m.stats ? undefined : srdSourceOf(m)?.legendary) ?? {}
+export function countersOf(m: Monster): Counter[] {
+  const source = m.stats ? undefined : srdSourceOf(m)
+  const { resistance, actions } = m.legendary ?? source?.legendary ?? {}
+  const limits = m.stats ? limitedUses(m.stats) : (source?.limits ?? [])
   return [
     ...(resistance ? [{ name: 'Legendary Resistance', max: resistance }] : []),
     ...(actions ? [{ name: 'Legendary Actions', max: actions, eachTurn: true as const }] : []),
+    ...limits.map((k) => ({ ...k, max: Math.min(MAX_USES, k.max) })),
   ]
 }
 

@@ -58,6 +58,10 @@ export interface Counter {
   used?: number
   /** füllt sich am Anfang des eigenen Zuges auf, z. B. Legendary Actions */
   eachTurn?: true
+  /** kleinster Wurf mit 1d6, der ihn am Anfang des eigenen Zuges auffüllt: 5 für "Recharge 5–6" */
+  recharge?: number
+  /** verbraucht, und der Wurf steht noch aus */
+  due?: true
 }
 
 /** Vorlage, aus der ein Combatant entsteht (Party-Mitglied, Encounter-Eintrag, Monster) */

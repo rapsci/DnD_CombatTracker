@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cardOf, filterMonsters, findMonster, hasCard, legendaryCounters, saveMonster, SRD_MONSTERS, type Monster,
+  cardOf, countersOf, filterMonsters, findMonster, hasCard, saveMonster, SRD_MONSTERS, type Monster,
 } from './monsters'
 import { parseStatBlock } from './statblock'
 
@@ -28,14 +28,15 @@ describe('cards of monsters', () => {
   })
 })
 
-describe('legendaryCounters', () => {
+describe('countersOf', () => {
   it('creates counters, also for own versions of a legendary monster', () => {
     const counters = [
       { name: 'Legendary Resistance', max: 3 }, { name: 'Legendary Actions', max: 3, eachTurn: true },
+      { name: 'Fire Breath', max: 1, recharge: 5 },
     ]
-    expect(legendaryCounters(srd('Adult Red Dragon'))).toEqual(counters)
-    expect(legendaryCounters({ ...cat, name: 'Smolder', basedOn: 'Adult Red Dragon' })).toEqual(counters)
-    expect(legendaryCounters(srd('Ogre'))).toEqual([])
+    expect(countersOf(srd('Adult Red Dragon'))).toEqual(counters)
+    expect(countersOf({ ...cat, name: 'Smolder', basedOn: 'Adult Red Dragon' })).toEqual(counters)
+    expect(countersOf(srd('Ogre'))).toEqual([])
   })
 })
 
@@ -50,7 +51,9 @@ describe('pasted stat blocks', () => {
   it('count as a card of their own, without the counters of the SRD monster', () => {
     expect(hasCard({ ...monster, name: 'Mud Ogre' })).toBe(true)
     expect(cardOf({ name: 'Mud Ogre 3', kind: 'monster' }, [{ ...monster, name: 'Mud Ogre' }])).toBe('Mud Ogre')
-    expect(legendaryCounters({ ...monster, name: 'Lich' })).toEqual([])
+    expect(countersOf({ ...monster, name: 'Lich' })).toEqual([])
+    const spitter = parseStatBlock('Spitter\nLarge Giant, Chaotic Evil\nAC 12\nHP 99\nActions\nSpit (Recharge 5-6). It hits.\nHop (2/Day). It jumps.')
+    expect(countersOf(spitter.monster)).toEqual([{ name: 'Spit', max: 1, recharge: 5 }, { name: 'Hop', max: 2 }])
   })
 })
 

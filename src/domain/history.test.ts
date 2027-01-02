@@ -81,7 +81,7 @@ describe('description of a change', () => {
     ['End Hold on Goblin 1', caster, removeCondition(caster, g1, 'Hold')],
     ['Concentration save of Mira', damage(caster, mira, 1), keepConcentration(damage(caster, mira, 1), mira)],
     ['Notes of Mira', c, setNote(c, mira, 'hidden')],
-    ['Notes of Goblin 1', c, addCounter(c, g1, { name: 'Recharge', max: 1 })],
+    ['Uses of Goblin 1', c, addCounter(c, g1, { name: 'Recharge', max: 1 })],
     ['Change', c, c],
   ])('%s', (text, before, after) => {
     expect(describeChange(before, after)).toBe(text)

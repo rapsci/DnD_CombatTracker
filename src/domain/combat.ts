@@ -9,7 +9,7 @@ export const sideOf = (c: Pick<Template, 'kind' | 'side'>): Side =>
 /** "Goblin 3" -> "Goblin" */
 export const baseName = (name: string) => name.replace(/ \d+$/, '')
 
-const unused = ({ used: _, ...counter }: Counter): Counter => counter
+const unused = ({ used: _, due: __, ...counter }: Counter): Counter => counter
 
 /** Nur die Vorlage, ohne den Stand aus Kampf oder Party */
 export const toTemplate = (t: Template): Template => ({
@@ -219,9 +219,13 @@ function tick(combat: Combat, ownerId: string, at: Moment): Combat {
   })
 }
 
+/** Füllt auf, was jeden Zug neu da ist, und verlangt die Würfe für verbrauchte Recharge-Fähigkeiten. */
+const refresh = (c: Combatant, k: Counter): Counter =>
+  k.eachTurn ? unused(k) : k.recharge !== undefined && k.used && takesTurns(c) ? { ...k, due: true } : k
+
 const startTurn = (combat: Combat, id: string): Combat =>
   update(tick(combat, id, 'start'), id, (c) =>
-    c.counters ? { ...c, counters: c.counters.map((k) => (k.eachTurn ? unused(k) : k)) } : c,
+    c.counters ? { ...c, counters: c.counters.map((k) => refresh(c, k)) } : c,
   )
 
 /** Runde, in der ein jetzt gesetzter Effekt endet. null = Kampf läuft nicht. */
@@ -476,9 +480,10 @@ export const addCounter = (combat: Combat, id: string, counter: Counter): Combat
 export const removeCounter = (combat: Combat, id: string, name: string): Combat =>
   update(combat, id, (c) => withCounters(c, (c.counters ?? []).filter((k) => k.name !== name)))
 
+/** Beantwortet auch einen offenen Recharge-Wurf: 0 = aufgefüllt, unverändert = nicht geschafft. */
 export const setCounterUsed = (combat: Combat, id: string, name: string, used: number): Combat =>
   update(combat, id, (c) =>
     withCounters(c, (c.counters ?? []).map((k) =>
-      k.name === name ? { ...k, used: Math.max(0, Math.min(k.max, used)) } : k,
+      k.name === name ? { ...unused(k), used: Math.max(0, Math.min(k.max, used)) } : k,
     )),
   )

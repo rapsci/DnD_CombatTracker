@@ -4,7 +4,8 @@ import * as combat from '../domain/combat'
 import { effectRef, isBuff } from '../domain/conditions'
 import { creatureTypeOf, describe, healthState, roleOf, titleCase } from '../domain/identity'
 import {
-  CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type Combat, type Combatant, type Condition, type CreatureType,
+  CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type Combat, type Combatant, type Condition, type Counter,
+  type CreatureType,
 } from '../domain/types'
 import { ChallengeFields, readXp } from './ChallengeFields'
 import { ConditionPicker } from './ConditionPicker'
@@ -166,6 +167,14 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
         </div>
       )}
 
+      {!target && c.counters?.map((k) => k.due && (
+        <div key={k.name} className="card-row concentration" role="group" aria-label={`Recharge of ${c.name}`}>
+          <span>{k.name}: <strong>roll 1d6</strong> <small>{rechargeText(k)}</small></span>
+          <button onClick={() => change((s) => combat.setCounterUsed(s, c.id, k.name, 0))}>Recharged</button>
+          <button onClick={() => change((s) => combat.setCounterUsed(s, c.id, k.name, k.used ?? k.max))}>Not yet</button>
+        </div>
+      ))}
+
       {expanded && (
         <div className="card-body" id={bodyId}>
           {c.conditions.length > 0 && (
@@ -219,7 +228,7 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
             <div className="saves counters">
               {c.counters.map((k) => (
                 <div key={k.name} role="group" aria-label={`${k.name}, used`}>
-                  <span>{k.name} {k.eachTurn && <small>each turn</small>}</span>
+                  <span>{k.name} {k.eachTurn ? <small>each turn</small> : k.recharge && <small>{rechargeText(k)}</small>}</span>
                   {Array.from({ length: k.max }, (_, i) => i + 1).map((n) => (
                     <input
                       key={n}
@@ -299,6 +308,9 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
     </li>
   )
 }
+
+/** z. B. "recharges on 5–6" */
+const rechargeText = ({ recharge }: Counter) => `recharges on ${recharge === 6 ? 6 : `${recharge}–6`}`
 
 /** Nur wenn der Effekt nicht wie üblich am Ende des eigenen Zuges zählt, z. B. ", start of Mira's turn" */
 function turnOf({ by, at }: Condition, state: Combat): string {

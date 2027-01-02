@@ -1,7 +1,15 @@
 import { useState } from 'react'
 import { addCounter, MAX_USES, removeCounter, setNote } from '../domain/combat'
-import type { Combat, Combatant } from '../domain/types'
+import type { Combat, Combatant, Counter } from '../domain/types'
 import { NumberField } from './NumberField'
+
+const REFILLS: Record<'never' | 'turn' | 'four' | 'five' | 'six', [label: string, part: Partial<Counter>]> = {
+  never: ['Not in this combat', {}],
+  turn: ['Each turn', { eachTurn: true }],
+  four: ['Recharge 4–6', { recharge: 4 }],
+  five: ['Recharge 5–6', { recharge: 5 }],
+  six: ['Recharge 6', { recharge: 6 }],
+}
 
 interface Props {
   c: Combatant
@@ -13,16 +21,16 @@ export function NotesPanel({ c, change }: Props) {
   const [note, setText] = useState(c.note ?? '')
   const [name, setName] = useState('')
   const [uses, setUses] = useState('3')
-  const [eachTurn, setEachTurn] = useState(false)
+  const [refill, setRefill] = useState<keyof typeof REFILLS>('never')
   const max = Math.trunc(Number(uses))
   const ready = name.trim() !== '' && max > 0
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (!ready) return
-    change((s) => addCounter(s, c.id, { name: name.trim(), max, ...(eachTurn ? { eachTurn } : {}) }))
+    change((s) => addCounter(s, c.id, { name: name.trim(), max, ...REFILLS[refill][1] }))
     setName('')
-    setEachTurn(false)
+    setRefill('never')
   }
 
   return (
@@ -52,9 +60,11 @@ export function NotesPanel({ c, change }: Props) {
           <NumberField label={`Uses (1–${MAX_USES})`} value={uses} onChange={setUses} />
         </div>
         <div className="row">
-          <label className="check">
-            <input type="checkbox" checked={eachTurn} onChange={(e) => setEachTurn(e.target.checked)} />
-            Refills each turn
+          <label className="field">
+            <span>Refills</span>
+            <select value={refill} onChange={(e) => setRefill(e.target.value as keyof typeof REFILLS)}>
+              {Object.entries(REFILLS).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
+            </select>
           </label>
           <button type="submit" disabled={!ready}>Add uses</button>
         </div>

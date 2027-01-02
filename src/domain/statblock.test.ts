@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { loadSrd } from '../storage/srd'
-import { SRD_MONSTERS } from './monsters'
+import { countersOf, SRD_MONSTERS } from './monsters'
 import type { StatBlock } from './srd'
 import { parseStatBlock, statBlockText } from './statblock'
 
@@ -20,7 +20,10 @@ describe('parseStatBlock', () => {
       if (source.name === 'Archmage') delete values.xp
       // Die Giant Fly ist ein Reittier, sie hat auch im SRD keine Actions
       expect([source.name, problems]).toEqual([source.name, source.name === 'Giant Fly' ? ['No actions found.'] : []])
-      expect(values).toEqual(source)
+      // Was sich aus der Karte ergibt, steht beim eingefügten Monster nicht extra
+      const { limits: _, ...known } = source
+      expect(values).toEqual(known)
+      expect(countersOf(monster)).toEqual(countersOf(source))
       expect(withoutMarks(stats!)).toEqual(withoutMarks(blocks[source.name]))
     }
   })
