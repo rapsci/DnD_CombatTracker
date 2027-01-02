@@ -1,5 +1,6 @@
 import { rewardOf, xpOf } from './challenge'
 import { sideOf } from './combat'
+import type { Monster } from './monsters'
 import type { Adventure, Combat, Combatant, PartyMember } from './types'
 
 /** XP, ab denen ein Level erreicht ist (Character Advancement, SRD 5.2.1), für Level 1 bis 20 */
@@ -65,15 +66,7 @@ function weigh(xps: number[], characters: number): number {
   return Math.round(total * Math.max(1, count / characters) ** OUTNUMBERED)
 }
 
-export interface Difficulty {
-  /** null = nicht zu bestimmen, weil Level fehlen */
-  rating: (typeof DIFFICULTIES)[number] | 'Above High' | null
-  /** XP aller Gegner */
-  total: number
-  /** XP, mit denen die Stufe bestimmt wird; höher als total, wenn die Gegner in der Überzahl sind */
-  weighted: number
-  /** Gegner ohne bekannte XP */
-  unknown: number
+export interface Budget {
   /** für die ganze Gruppe, in der Reihenfolge von DIFFICULTIES */
   budgets: number[]
   /** Gruppe, für die gerechnet wurde; fehlt, wenn die Charaktere schon im Encounter sind */
@@ -83,25 +76,58 @@ export interface Difficulty {
   noLevel: string[]
 }
 
-/**
- * Das kleinste Budget, das die gewichteten XP der Gegner nicht überschreiten. Ist noch kein Charakter im Encounter, zählt die erste Gruppe,
- * die welche hat. null = keine Gegner oder keine Charaktere.
- */
-export function difficultyOf(adventure: Adventure, combat: Combat): Difficulty | null {
-  const { total, unknown } = rewardOf(combat, true)
+export interface Difficulty extends Budget {
+  /** null = nicht zu bestimmen, weil Level fehlen */
+  rating: (typeof DIFFICULTIES)[number] | 'Above High' | null
+  /** XP aller Gegner */
+  total: number
+  /** XP, mit denen die Stufe bestimmt wird; höher als total, wenn die Gegner in der Überzahl sind */
+  weighted: number
+  /** Gegner ohne bekannte XP */
+  unknown: number
+}
+
+/** Ist noch kein Charakter im Encounter, zählt die erste Gruppe, die welche hat. null = keine Charaktere */
+export function budgetOf(adventure: Adventure, combat: Combat): Budget | null {
   const fighting = combat.combatants.filter((c) => c.kind === 'pc')
   const group = fighting.length ? undefined : adventure.parties.find((g) => g.members.length)
   const party = group?.members ?? fighting.map((c) => ({ name: c.name, level: memberOf(adventure, c)?.level }))
-  const enemies = combat.combatants.filter((c) => sideOf(c) === 'enemy')
-  if (!enemies.length || !party.length) return null
-
+  if (!party.length) return null
   const noLevel = party.filter((m) => m.level === undefined).map((m) => m.name)
   const budgets = DIFFICULTIES.map((_, i) => party.reduce((sum, m) => sum + (m.level ? BUDGET[m.level - 1][i] : 0), 0))
-  const weighted = weigh(enemies.map((c) => xpOf(c) ?? 0), party.length)
-  const fits = budgets.findIndex((budget) => weighted <= budget)
+  return { budgets, characters: party.length, noLevel, ...(group ? { group: group.name } : {}) }
+}
+
+const enemyXp = (combat: Combat): number[] =>
+  combat.combatants.filter((c) => sideOf(c) === 'enemy').map((c) => xpOf(c) ?? 0)
+
+/** Das kleinste Budget, das die gewichteten XP der Gegner nicht überschreiten. null = keine Gegner oder keine Charaktere */
+export function difficultyOf(adventure: Adventure, combat: Combat): Difficulty | null {
+  const budget = budgetOf(adventure, combat)
+  const xps = enemyXp(combat)
+  if (!xps.length || !budget) return null
+  const { total, unknown } = rewardOf(combat, true)
+  const weighted = weigh(xps, budget.characters)
+  const fits = budget.budgets.findIndex((limit) => weighted <= limit)
   return {
-    rating: noLevel.length ? null : (DIFFICULTIES[fits] ?? 'Above High'),
-    total, weighted, unknown, budgets, characters: party.length, noLevel,
-    ...(group ? { group: group.name } : {}),
+    ...budget, rating: budget.noLevel.length ? null : (DIFFICULTIES[fits] ?? 'Above High'), total, weighted, unknown,
   }
+}
+
+/**
+ * Monster, von denen count Stück noch dazupassen, ohne dass der Kampf schwerer wird als gewünscht, stärkste zuerst. Es
+ * zählt wie bei difficultyOf der ganze Kampf, also auch, wenn die Gegner dadurch in die Überzahl kommen.
+ */
+export function fitting(
+  adventure: Adventure, combat: Combat, difficulty: (typeof DIFFICULTIES)[number], monsters: Monster[], count = 1,
+): Monster[] {
+  const budget = budgetOf(adventure, combat)
+  if (!budget || budget.noLevel.length) return []
+  const limit = budget.budgets[DIFFICULTIES.indexOf(difficulty)]
+  const xps = enemyXp(combat)
+  return monsters
+    .map((m) => ({ m, xp: xpOf(m) ?? 0 }))
+    .filter(({ xp }) => xp > 0 && weigh([...xps, ...Array<number>(count).fill(xp)], budget.characters) <= limit)
+    .sort((a, b) => b.xp - a.xp || a.m.name.localeCompare(b.m.name, 'en'))
+    .map(({ m }) => m)
 }

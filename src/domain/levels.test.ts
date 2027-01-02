@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { newAdventure, newGroup } from './adventures'
 import { addCombatants, addMember, emptyCombat } from './combat'
-import { difficultyOf, levelForXp, levelUpOf, totalXpOf, xpAtLevel, xpForLevel } from './levels'
+import { DIFFICULTIES, difficultyOf, fitting, levelForXp, levelUpOf, totalXpOf, xpAtLevel, xpForLevel } from './levels'
+import { SRD_MONSTERS, templateOf } from './monsters'
 import type { Adventure, Combat, PartyMember, Template } from './types'
 
 const member = (name: string, fields: Partial<PartyMember> = {}): PartyMember =>
@@ -42,6 +43,29 @@ describe('difficulty', () => {
     xp.reduce<Combat>((c, x) => addCombatants(c, monster(x)), emptyCombat)
   // Low 300, Moderate 450, High 800
   const two = party(member('Aria', { level: 3 }), member('Borin', { level: 3 }))
+
+  it('suggests what still fits, strongest first', () => {
+    const names = (list: { name: string }[]) => list.map((m) => m.name)
+    const foe = (name: string, xp?: number) => ({ name, hp: 1, ac: 1, init: 0, ...(xp === undefined ? {} : { xp }) })
+    const foes = [foe('Rat', 10), foe('Brute', 450), foe('Ogre King', 451), foe('Bandit', 200), foe('Harmless', 0), foe('Riddle')]
+    expect(names(fitting(two, emptyCombat, 'Moderate', foes))).toEqual(['Brute', 'Bandit', 'Rat'])
+    expect(names(fitting(two, against(250), 'Moderate', foes))).toEqual(['Bandit', 'Rat'])
+    expect(names(fitting(two, emptyCombat, 'Moderate', foes, 3))).toEqual(['Rat'])
+    expect(fitting(party(member('Aria')), emptyCombat, 'High', foes)).toEqual([])
+    expect(fitting(newAdventure('Empty'), emptyCombat, 'High', foes)).toEqual([])
+  })
+
+  it('never suggests more than the chosen difficulty', () => {
+    const before = addCombatants(emptyCombat, monster(100), 2)
+    for (const [i, difficulty] of DIFFICULTIES.entries()) {
+      for (const count of [1, 2, 5]) {
+        for (const m of fitting(two, before, difficulty, SRD_MONSTERS, count)) {
+          const d = difficultyOf(two, addCombatants(before, templateOf(m, 'enemy'), count))!
+          expect([m.name, DIFFICULTIES.findIndex((x) => x === d.rating)]).toEqual([m.name, expect.toBeOneOf([0, 1, 2].slice(0, i + 1))])
+        }
+      }
+    }
+  })
 
   it('is the smallest budget the enemies stay within', () => {
     const rate = (xp: number) => difficultyOf(two, against(xp))?.rating

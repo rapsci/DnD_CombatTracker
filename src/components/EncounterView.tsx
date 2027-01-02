@@ -18,6 +18,7 @@ import { EntryView } from './EntryView'
 import { Icon } from './Icon'
 import { Lookup } from './Lookup'
 import { PartyPanel } from './LibraryPanels'
+import { SuggestPanel } from './SuggestPanel'
 import { TargetBar } from './TargetBar'
 import { budgetText, count, number, xpText } from './text'
 import { Token } from './Token'
@@ -271,6 +272,12 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
               onAdd={(template, count) => change((s) => addCombatants(s, template, count))}
               onSaveMonster={(m) => setData((d) => ({ ...d, monsters: saveMonster(d.monsters, m) }))}
             />
+            {combat.round === 0 && (
+              <SuggestPanel
+                adventure={adventure} combat={combat} ownMonsters={data.monsters}
+                onAdd={(template, count) => change((s) => addCombatants(s, template, count))}
+              />
+            )}
           </div>
           <div className="group party">
             <PartyPanel adventure={adventure} setAdventure={setAdventure} fight={{ encounter, change }} />
