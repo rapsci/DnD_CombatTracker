@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { mergeData } from '../domain/adventures'
 import type { AppData } from '../domain/types'
 import { backupOverdue, daysSinceExport, deserialize, forgetUnreadable, markExport, unreadableText } from '../storage/storage'
@@ -22,6 +22,11 @@ export function BackupPanel({ data, setData, title, onBackup }: Props) {
   const [unreadable, setUnreadable] = useState(() => unreadableText(localStorage))
   const days = daysSinceExport(localStorage, Date.now())
   const overdue = backupOverdue(localStorage, data, Date.now())
+  /** ob der Browser die Daten auch bei Platzmangel behält; null = unbekannt */
+  const [persisted, setPersisted] = useState<boolean | null>(null)
+  useEffect(() => {
+    navigator.storage?.persisted?.().then(setPersisted, () => {})
+  }, [])
 
   const exportAll = () => {
     download(data)
@@ -113,6 +118,13 @@ export function BackupPanel({ data, setData, title, onBackup }: Props) {
         <small className={overdue ? 'bad' : undefined}>
           {backupText(days)}
           {overdue && ' Your data only exists in this browser, so export it now and then.'}
+        </small>
+      )}
+      {persisted !== null && (
+        <small>
+          {persisted
+            ? 'This browser keeps your data even when its storage runs low.'
+            : 'This browser may delete your data when its storage runs low. Installing the app can change that.'}
         </small>
       )}
       <small className="hint">
