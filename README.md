@@ -5,7 +5,7 @@ Combat and campaign tracker for the DM, 5E compatible.
     npm install
     npm run dev
 
-Online version (PC and phone): https://rapsci.github.io/DnD_CombatTracker/
+Online version (PC and phone): https://rapsci.github.io/dungeonal/
 
 It can be installed from the browser menu ("Add to Home Screen" or "Install app") and then works offline.
 

@@ -3,7 +3,7 @@
 Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und am PC gut funktionieren.
 
 ## Entscheidungen
-- Name: Dungeonal. „DnD“ und „D&D“ nie in den Namen nehmen (Marke von Wizards of the Coast), erlaubt ist laut SRD der Zusatz „5E compatible“. Die Schlüssel im localStorage, der Cache-Name in `scripts/sw.js`, das Repository und die Adresse tragen noch den alten Namen. Die Schlüssel nie umbenennen, sonst sind alle Daten weg.
+- Name: Dungeonal. „DnD“ und „D&D“ nie in den Namen nehmen (Marke von Wizards of the Coast), erlaubt ist laut SRD der Zusatz „5E compatible“. Die Schlüssel im localStorage, der Cache-Name in `scripts/sw.js` und der lokale Ordner tragen noch den alten Namen. Die Schlüssel nie umbenennen, sonst sind alle Daten weg.
 - Nur der DM benutzt die App. Keine Spieleransicht.
 - Der DM leitet zum ersten Mal DnD, mit dem Starter-Set „Heroes of the Borderlands“ (Level 1 bis 3). Alles muss ohne Regelwissen verständlich sein: vom Blatt abschreiben statt Regeln kennen, Begriffe antippbar erklären.
 - Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigene Encounters, beliebig viele Party-Gruppen, eigener Loot, Quests, NPCs und Notizen. Eigene Monster und das Backup gelten für alle Adventures und haben eigene Seiten.
@@ -108,4 +108,4 @@ Hinweis Windows: Befehle aus `F:\...` (großer Laufwerksbuchstabe) starten, mit 
 - UI-Änderungen in Handy- und Desktop-Breite prüfen.
 - IDs über `newId()` erzeugen: `crypto.randomUUID` gibt es über http im WLAN nicht.
 - Änderungen am gespeicherten Format müssen alte Daten weiter laden können.
-- Online: https://rapsci.github.io/DnD_CombatTracker/ (öffentliches Repository). Jeder Push auf `main` veröffentlicht automatisch, daher nur mit ausdrücklichem OK pushen.
+- Online: https://rapsci.github.io/dungeonal/ (öffentliches Repository). Jeder Push auf `main` veröffentlicht automatisch, daher nur mit ausdrücklichem OK pushen.
