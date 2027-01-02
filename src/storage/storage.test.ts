@@ -187,6 +187,16 @@ describe('storage', () => {
     expect(() => deserialize(text.replace(`"heldBy":"${id}"`, '"heldBy":1'))).toThrow()
   })
 
+  it('lets nobody live on with exhaustion 6 from older data', () => {
+    const tired = { ...addCombatants(emptyCombat, aria).combatants[0], conditions: [{ name: 'Exhaustion', level: 6 }] }
+    const combat = { ...emptyCombat, combatants: [tired] }
+    const data = withAdventure({ combat, parties: [newGroup('Party', [{ ...aria, id: 'p1', exhaustion: 6 }])] })
+    data.adventures[0].encounters.push({ ...newEncounter('Over'), combat, finished: true })
+    const [{ parties, encounters }] = deserialize(serialize(data)).adventures
+    expect(parties[0].members[0]).toMatchObject({ hp: 0, deathSaves: { failures: 3 } })
+    expect(encounters.map((e) => e.combat.combatants[0].hp)).toEqual([0, 20])
+  })
+
   it('keeps death saves of the party', () => {
     const data = withAdventure({
       parties: [newGroup('Party', [{ ...aria, id: 'p1', hp: 0, deathSaves: { successes: 3, failures: 1 } }])],

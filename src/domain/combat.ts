@@ -36,6 +36,17 @@ export const exhaustionOf = (c: Combatant): number => {
   return condition ? (condition.level ?? 1) : 0
 }
 
+export const MAX_EXHAUSTION = 6
+
+/** Exhaustion 6 ist tödlich: Ein Charakter ist sofort tot, ein Monster besiegt. */
+export const exhaust = (c: Combatant): Combatant =>
+  exhaustionOf(c) < MAX_EXHAUSTION ? c : {
+    ...c,
+    hp: 0,
+    ...(c.kind === 'pc' ? { deathSaves: { ...c.deathSaves, failures: 3 } } : {}),
+    conditions: c.conditions.filter((k) => k.name !== CONCENTRATION),
+  }
+
 /** Wer davon betroffen ist, kann sich nicht konzentrieren. */
 const INCAPACITATING = ['Incapacitated', 'Paralyzed', 'Petrified', 'Stunned', 'Unconscious']
 
@@ -357,11 +368,18 @@ export const damageMany = (combat: Combat, targets: Target[], amount: number): C
 export function heal(combat: Combat, id: string, amount: number): Combat {
   if (amount <= 0) return combat
   return update(combat, id, (c) => ({
-    ...c,
+    ...(deathState(c) === 'dead' || exhaustionOf(c) >= MAX_EXHAUSTION ? lessExhausted(c) : c),
     hp: Math.min(c.maxHp, c.hp + amount),
     deathSaves: { successes: 0, failures: 0 },
   }))
 }
+
+/** Wer wiederbelebt wird, kommt nach den Regeln mit einer Stufe Exhaustion weniger zurück. */
+const lessExhausted = (c: Combatant): Combatant => ({
+  ...c,
+  conditions: c.conditions.flatMap((k) =>
+    k.name !== EXHAUSTION ? k : exhaustionOf(c) > 1 ? { ...k, level: exhaustionOf(c) - 1 } : []),
+})
 
 export const setTempHp = (combat: Combat, id: string, tempHp: number): Combat =>
   update(combat, id, (c) => ({ ...c, tempHp: Math.max(0, tempHp) }))
@@ -376,7 +394,7 @@ interface Status extends Pick<PartyMember, 'deathSaves'> {
 export const setStatus = (combat: Combat, id: string, status: Status): Combat =>
   update(combat, id, (c) => {
     const hp = Math.min(c.maxHp, status.hp)
-    return {
+    return exhaust({
       ...c,
       hp,
       tempHp: status.tempHp,
@@ -385,7 +403,7 @@ export const setStatus = (combat: Combat, id: string, status: Status): Combat =>
         ...c.conditions.filter((k) => k.name !== EXHAUSTION && (hp > 0 || k.name !== CONCENTRATION)),
         ...(status.exhaustion > 0 ? [{ name: EXHAUSTION, level: status.exhaustion }] : []),
       ],
-    }
+    })
   })
 
 export const setDeathSaves = (combat: Combat, id: string, key: 'successes' | 'failures', value: number): Combat =>
@@ -422,13 +440,13 @@ export const setCondition = (combat: Combat, id: string, name: string, options: 
           }
         : {}),
       ...(options.heldBy && name !== CONCENTRATION ? { heldBy: options.heldBy } : {}),
-      ...(name === EXHAUSTION ? { level: Math.min(6, exhaustionOf(c) + 1) } : {}),
+      ...(name === EXHAUSTION ? { level: Math.min(MAX_EXHAUSTION, exhaustionOf(c) + 1) } : {}),
     }
     const conditions = current ? c.conditions.map((k) => (k.name === name ? condition : k)) : [...c.conditions, condition]
-    return {
+    return exhaust({
       ...(name === CONCENTRATION ? withSaves(c, []) : c),
       conditions: INCAPACITATING.includes(name) ? conditions.filter((k) => k.name !== CONCENTRATION) : conditions,
-    }
+    })
   })
 
 export const removeCondition = (combat: Combat, id: string, name: string): Combat =>

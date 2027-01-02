@@ -58,6 +58,7 @@ describe('description of a change', () => {
 
   it.each<[string, Combat, Combat]>([
     ['Add Wolf', c, addCombatants(c, template('Wolf'))],
+    ['Exhaustion on Mira', c, Array.from({ length: 6 }).reduce<Combat>((acc) => setCondition(acc, mira, 'Exhaustion'), c)],
     ['Add 2 combatants', c, addCombatants(c, template('Wolf'), 2)],
     ['Remove Goblin 2', c, removeCombatant(c, g2)],
     ['Remove Mira', running, removeCombatant(running, mira)],

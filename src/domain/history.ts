@@ -1,5 +1,5 @@
 import { syncParty } from './adventures'
-import { nextTurn } from './combat'
+import { exhaustionOf, nextTurn } from './combat'
 import { updateEncounter } from './encounters'
 import type { Adventure, Combat, Combatant, Condition, Encounter } from './types'
 
@@ -57,6 +57,8 @@ const edited = ({ name, maxHp, ac, initiativeBonus, side, type, class: role, cr,
 const KINDS: [matches: (...pair: Pair) => boolean, label: (pairs: Pair[]) => string][] = [
   [(a, b) => !same(edited(a), edited(b)), (p) => `Edit ${who(p)}`],
   [(a, b) => a.initiative !== b.initiative, (p) => `Initiative of ${who(p)}`],
+  // Stufe 6 nimmt auch die HP, war aber kein Schaden
+  [(a, b) => exhaustionOf(b) > exhaustionOf(a), (p) => `Exhaustion on ${who(p)}`],
   [(a, b) => b.hp < a.hp, (p) => `Damage ${who(p)}`],
   [(a, b) => b.hp > a.hp, (p) => `Heal ${who(p)}`],
   [(a, b) => a.tempHp !== b.tempHp, (p) => `Temp HP of ${who(p)}`],

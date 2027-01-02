@@ -1,4 +1,4 @@
-import { fillDeathSaves, newAdventure, newGroup } from '../domain/adventures'
+import { applyExhaustion, fillDeathSaves, newAdventure, newGroup } from '../domain/adventures'
 import { newEncounter } from '../domain/encounters'
 import { MAX_LEVEL } from '../domain/levels'
 import { COINS, MAX_AMOUNT } from '../domain/loot'
@@ -163,7 +163,7 @@ export function serialize(data: AppData): string {
 /** Wirft, wenn der Text kein gültiger Stand dieser App ist. */
 export function deserialize(text: string): AppData {
   const data = parse(text)
-  return { ...data, adventures: data.adventures.map(fillDeathSaves) }
+  return { ...data, adventures: data.adventures.map((a) => applyExhaustion(fillDeathSaves(a))) }
 }
 
 function parse(text: string): AppData {

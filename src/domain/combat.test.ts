@@ -42,6 +42,27 @@ describe('adding and ordering', () => {
   })
 })
 
+describe('exhaustion 6', () => {
+  const tire = (c: Combat, id: string) => Array.from({ length: 6 }).reduce<Combat>((acc) => setCondition(acc, id, 'Exhaustion'), c)
+
+  it('defeats a monster, ends its concentration and skips its turn', () => {
+    const start = nextTurn(three())
+    const b = byName(start, 'B').id
+    const c = tire(setCondition(start, b, 'Concentration'), b)
+    expect(byName(c, 'B')).toMatchObject({ hp: 0, conditions: [{ name: 'Exhaustion', level: 6 }] })
+    expect(active(nextTurn(c))).toBe('C')
+    expect(byName(heal(c, b, 3), 'B')).toMatchObject({ hp: 3, conditions: [{ name: 'Exhaustion', level: 5 }] })
+  })
+
+  it('leaves the level alone when somebody is only unconscious', () => {
+    const c = addCombatants(emptyCombat, template('Mira', 'pc'))
+    const id = c.combatants[0].id
+    const down = damage(setCondition(c, id, 'Exhaustion'), id, 10)
+    expect(heal(down, id, 1).combatants[0].conditions).toEqual([{ name: 'Exhaustion', level: 1 }])
+    expect(heal(setDeathSaves(down, id, 'failures', 3), id, 1).combatants[0].conditions).toEqual([])
+  })
+})
+
 describe('initiative', () => {
   it('adds the bonus to the roll, also after the bonus changes', () => {
     let c = addCombatants(three(), template('D'))

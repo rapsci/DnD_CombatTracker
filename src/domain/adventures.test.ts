@@ -190,6 +190,24 @@ describe('HP between combats', () => {
     expect(downState({ ...aria, hp: 0 })).toBe('down')
   })
 
+  it('die at exhaustion 6 and come back with one level less', () => {
+    const party = (a: typeof start) => a.parties[0]
+    const ariaOf = (a: typeof start) => party(a).members[0]
+    let dead = fighting
+    for (let i = 0; i < 6; i++) dead = fight(dead, (c) => setCondition(c, id, 'Exhaustion'))
+    expect([downState(ariaOf(dead)), ariaOf(dead).exhaustion, downState(ariaOf(back(dead)))]).toEqual(['dead', 6, null])
+    expect(ariaOf(longRest(dead, party(dead).id))).toBe(ariaOf(dead))
+
+    const cleared = fight(dead, () => emptyCombat)
+    expect(deathState(addMember(combatOf(cleared), ariaOf(cleared)).combatants[0])).toBe('dead')
+    expect(ariaOf(fight(dead, (c) => heal(c, id, 1)))).toMatchObject({ hp: 1, exhaustion: 5 })
+    const edited = (m: Partial<PartyMember>) => ariaOf(saveMember(cleared, party(cleared).id, { ...ariaOf(cleared), ...m }))
+    expect(edited({ hp: 4 })).toMatchObject({ hp: 4, exhaustion: 5 })
+    expect(edited({ hp: 4, exhaustion: 2 })).toMatchObject({ hp: 4, exhaustion: 2 })
+    expect(downState(edited({ ac: 18 }))).toBe('dead')
+    expect(downState(ariaOf(saveMember(start, party(start).id, { ...aria, exhaustion: 6 })))).toBe('dead')
+  })
+
   it('leave level and XP alone', () => {
     const a = saveMember(fighting, fighting.parties[0].id, { ...aria, level: 3, totalXp: 1000 }, 'e')
     const hurt = fight(a, (c) => damage(c, id, 5))

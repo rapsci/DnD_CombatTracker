@@ -1,4 +1,4 @@
-import { deathState, exhaustionOf, type DeathState } from './combat'
+import { deathState, exhaust, exhaustionOf, MAX_EXHAUSTION, type DeathState } from './combat'
 import { newId } from './id'
 import { MAX_LEVEL, xpForLevel } from './levels'
 import { returnLoot } from './loot'
@@ -56,17 +56,23 @@ export const deleteGroup = (adventure: Adventure, id: string): Adventure => ({
   parties: adventure.parties.filter((g) => g.id !== id),
 })
 
-/** Volle HP und Nullen werden weggelassen, so bleibt "voll" auch nach einem Level-up voll. */
+/** Volle HP und Nullen werden weggelassen, so bleibt "voll" auch nach einem Level-up voll. Exhaustion 6 heißt tot. */
 function withState(
   member: PartyMember, hp: number, tempHp: number, exhaustion: number, saves?: PartyMember['deathSaves'],
 ): PartyMember {
   const { hp: _, tempHp: __, exhaustion: ___, deathSaves: ____, ...rest } = member
+  if (exhaustion >= MAX_EXHAUSTION) {
+    return {
+      ...rest, hp: 0, deathSaves: { successes: 0, ...saves, failures: 3 }, ...(tempHp > 0 ? { tempHp } : {}),
+      exhaustion: MAX_EXHAUSTION,
+    }
+  }
   return {
     ...rest,
     ...(hp < member.maxHp ? { hp: Math.max(0, hp) } : {}),
     ...(hp <= 0 && saves ? { deathSaves: saves } : {}),
     ...(tempHp > 0 ? { tempHp } : {}),
-    ...(exhaustion > 0 ? { exhaustion: Math.min(6, exhaustion) } : {}),
+    ...(exhaustion > 0 ? { exhaustion } : {}),
   }
 }
 
@@ -118,11 +124,14 @@ function updateFighter(encounter: Encounter, old: PartyMember, next: PartyMember
 export function saveMember(adventure: Adventure, groupId: string, member: PartyMember, openId?: string): Adventure {
   const members = adventure.parties.find((g) => g.id === groupId)?.members ?? []
   const old = members.find((p) => p.id === member.id) ?? members.find((p) => p.name === member.name)
+  const exhaustion = member.exhaustion ?? old?.exhaustion ?? 0
+  // Wie bei Heal im Kampf: Wer wiederbelebt wird, hat eine Stufe weniger, außer der DM trägt selbst eine andere ein
+  const revived = !!old && isDead(old) && (member.hp ?? member.maxHp) > 0 && exhaustion === (old.exhaustion ?? 0)
   const next = withState(
     withLevel({ ...member, id: old?.id ?? member.id }),
     member.hp ?? member.maxHp,
     old?.tempHp ?? 0,
-    member.exhaustion ?? old?.exhaustion ?? 0,
+    revived ? Math.max(0, exhaustion - 1) : exhaustion,
     // Wer hier erst auf 0 HP gesetzt wird, fängt mit den Death Saves an
     old?.hp === 0 ? old.deathSaves : { successes: 0, failures: 0 },
   )
@@ -175,6 +184,18 @@ export function fillDeathSaves(adventure: Adventure): Adventure {
   }
   return { ...adventure, parties: adventure.parties.map((g) => ({ ...g, members: g.members.map(fill) })) }
 }
+
+/** In älteren Ständen lebte man mit Exhaustion 6 noch. Beendete Kämpfe bleiben, wie sie waren. */
+export const applyExhaustion = (adventure: Adventure): Adventure => ({
+  ...adventure,
+  parties: adventure.parties.map((g) => ({
+    ...g,
+    members: g.members.map((m) =>
+      (m.exhaustion ?? 0) < MAX_EXHAUSTION ? m : withState(m, 0, m.tempHp ?? 0, MAX_EXHAUSTION, m.deathSaves)),
+  })),
+  encounters: adventure.encounters.map((e) =>
+    e.finished ? e : { ...e, combat: { ...e.combat, combatants: e.combat.combatants.map(exhaust) } }),
+})
 
 /** Volle HP, keine Temp HP, eine Stufe Exhaustion weniger. Tote bleiben, wie sie sind. */
 export const longRest = (adventure: Adventure, groupId: string): Adventure =>
