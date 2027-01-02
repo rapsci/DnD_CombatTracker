@@ -1,5 +1,5 @@
 import srd from '../data/monsters.json'
-import { limitedUses } from './limits'
+import { defensesIn, limitedUses } from './limits'
 import { searchByName } from './search'
 import { baseName, MAX_USES } from './combat'
 import type { StatBlock } from './srd'
@@ -20,6 +20,8 @@ export interface Monster {
   legendary?: { resistance?: number; actions?: number }
   /** nur beim SRD, dort steht die Karte nicht immer bereit: was limitedUses daraus liest */
   limits?: Counter[]
+  /** ebenso, siehe defensesIn */
+  defenses?: StatBlock['details']
   /** Name des Monsters, aus dem es unter neuem Namen entstand; dessen Karte gilt weiter */
   basedOn?: string
   /** volle Karte eines eingefügten Monsters. Die aus dem SRD liegen in eigenen Dateien. */
@@ -53,15 +55,22 @@ export const srdSourceOf = (m: Monster): Monster | undefined =>
 /** Hat es eine volle Karte? */
 export const hasCard = (m: Monster): boolean => m.stats !== undefined || srdSourceOf(m) !== undefined
 
+type Named = Pick<Template, 'name' | 'kind' | 'basedOn'>
+
 /**
- * Name des Monsters, dessen Karte zu diesem Combatant gehört, undefined = keine bekannt. "Goblin Warrior 2" findet
+ * Monster, dessen Karte zu diesem Combatant gehört, undefined = keine bekannt. "Goblin Warrior 2" findet
  * "Goblin Warrior", Umbenannte finden ihre Karte über die Herkunft.
  */
-export function cardOf(c: Pick<Template, 'name' | 'kind' | 'basedOn'>, own: Monster[]): string | undefined {
-  if (c.kind === 'pc') return undefined
-  return [c.name, baseName(c.name), c.basedOn ?? '']
-    .map((name) => findMonster(name, own))
-    .find((m) => m && hasCard(m))?.name
+const monsterOf = (c: Named, own: Monster[]): Monster | undefined =>
+  c.kind === 'pc' ? undefined
+  : [c.name, baseName(c.name), c.basedOn ?? ''].map((name) => findMonster(name, own)).find((m) => m && hasCard(m))
+
+export const cardOf = (c: Named, own: Monster[]): string | undefined => monsterOf(c, own)?.name
+
+/** Resistances, Immunities und Vulnerabilities. Sie kommen immer von der Karte und liegen nie im Kampf, siehe cardOf. */
+export function defensesOf(c: Named, own: Monster[]): StatBlock['details'] {
+  const m = monsterOf(c, own)
+  return (m?.stats ? defensesIn(m.stats) : m && srdSourceOf(m)?.defenses) ?? []
 }
 
 /** Zähler, die der Kampf für dieses Monster von selbst anlegt */

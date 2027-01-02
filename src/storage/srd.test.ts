@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { limitedUses } from '../domain/limits'
+import { defensesIn, limitedUses } from '../domain/limits'
 import { SRD_MONSTERS } from '../domain/monsters'
 import { parseInline, parseText, type Block, type Inline } from '../domain/richtext'
 import { modifierOf, refOf, SRD_INDEX, titleOf } from '../domain/srd'
@@ -30,8 +30,11 @@ describe('SRD data', () => {
     }
   })
 
-  it('knows the limited uses of every stat block', () => {
-    for (const m of SRD_MONSTERS) expect([m.name, m.limits ?? []]).toEqual([m.name, limitedUses(statblocks[m.name])])
+  it('knows the limited uses and the defenses of every stat block', () => {
+    for (const m of SRD_MONSTERS) {
+      const block = statblocks[m.name]
+      expect([m.name, m.limits ?? [], m.defenses ?? []]).toEqual([m.name, limitedUses(block), defensesIn(block)])
+    }
   })
 
   it('lists every text in the index', () => {

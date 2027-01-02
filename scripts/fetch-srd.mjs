@@ -2,7 +2,7 @@
 // Aufruf: npm run fetch-srd
 // Passt etwas nicht zusammen, bricht das Skript ab, statt falsche Werte zu übernehmen.
 import { mkdir, writeFile } from 'node:fs/promises'
-import { limitedUses } from '../src/domain/limits.ts'
+import { defensesIn, limitedUses } from '../src/domain/limits.ts'
 
 const SOURCE = 'https://raw.githubusercontent.com/downfallx/dnd-5e-srd-markdown/1b4b99dcb786cdd1a2fb26f8acec1551191f1ca4/'
 const OPEN5E = 'https://api.open5e.com/v2/'
@@ -205,6 +205,7 @@ const typeOf = (line) =>
 const monsters = Object.entries(blocks).map(([name, block]) => {
   const legendary = legendaryOf(block)
   const limits = limitedUses(block)
+  const defenses = defensesIn(block)
   return {
     name,
     hp: number(/^[\d,]+/.exec(block.hp)[0]),
@@ -215,6 +216,7 @@ const monsters = Object.entries(blocks).map(([name, block]) => {
     ...(WITHOUT_XP.includes(name) ? { xp: 0 } : {}),
     ...(Object.keys(legendary).length ? { legendary } : {}),
     ...(limits.length ? { limits } : {}),
+    ...(defenses.length ? { defenses } : {}),
   }
 })
 

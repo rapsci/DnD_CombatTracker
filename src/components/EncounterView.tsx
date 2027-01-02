@@ -4,12 +4,13 @@ import { updateAdventure } from '../domain/adventures'
 import { rewardOf } from '../domain/challenge'
 import {
   addCombatants, baseName, emptyCombat, enemiesDown, missingInitiative, nextTurn, previousTurn, standing, takesTurns, upNext,
+  type Share,
 } from '../domain/combat'
 import { endEncounter } from '../domain/encounters'
 import { applyCombat, describeChange, redo, undo } from '../domain/history'
 import { difficultyOf, memberOf, type Difficulty } from '../domain/levels'
 import { lootOf } from '../domain/loot'
-import { cardOf, saveMonster } from '../domain/monsters'
+import { cardOf, defensesOf, saveMonster } from '../domain/monsters'
 import type { Adventure, AppData, Combat, Encounter, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
 import { CombatantCard, initiativeId } from './CombatantCard'
@@ -17,7 +18,7 @@ import { EntryView } from './EntryView'
 import { Icon } from './Icon'
 import { Lookup } from './Lookup'
 import { PartyPanel } from './LibraryPanels'
-import { TargetBar, type Share } from './TargetBar'
+import { TargetBar } from './TargetBar'
 import { budgetText, count, number, xpText } from './text'
 import { Token } from './Token'
 import { TreasureList } from './TreasureList'
@@ -87,12 +88,12 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
   // Undo kann Combatants entfernen, die schon gewählt waren
   const targets = combat.combatants.flatMap((c) => {
     const share = shares?.[c.id]
-    return share ? [{ id: c.id, half: share === 'half' }] : []
+    return share ? [{ id: c.id, share }] : []
   })
 
   const pickSide = (side: Side) => {
     const ids = standing(combat, side).map((c) => c.id)
-    // Sind alle gewählt, wählt ein zweiter Tipp sie wieder ab. Wer schon auf Half steht, bleibt es.
+    // Sind alle gewählt, wählt ein zweiter Tipp sie wieder ab. Wer schon auf Half oder Double steht, bleibt es.
     const share = ids.every((id) => shares?.[id]) ? null : 'full'
     setShares({ ...shares, ...Object.fromEntries(ids.map((id) => [id, share && (shares?.[id] ?? share)])) })
   }
@@ -222,6 +223,7 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
                     change={change}
                     next={c === next}
                     onCard={name ? () => showCard(name) : undefined}
+                    defenses={defensesOf(c, data.monsters)}
                     target={shares
                       ? { share: shares[c.id] ?? null, onPick: (share) => setShares({ ...shares, [c.id]: share }) }
                       : undefined}

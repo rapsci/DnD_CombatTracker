@@ -3,6 +3,7 @@ import { crOf } from '../domain/challenge'
 import * as combat from '../domain/combat'
 import { effectRef, isBuff } from '../domain/conditions'
 import { creatureTypeOf, describe, healthState, roleOf, titleCase } from '../domain/identity'
+import type { StatBlock } from '../domain/srd'
 import {
   CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type Combat, type Combatant, type Condition, type Counter,
   type CreatureType,
@@ -12,9 +13,10 @@ import { ConditionPicker } from './ConditionPicker'
 import { ConditionRules } from './ConditionRules'
 import { NotesPanel } from './NotesPanel'
 import { NumberField } from './NumberField'
+import { RichLine } from './RichText'
 import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
-import type { Share } from './TargetBar'
+
 import { signed } from './text'
 import { Token } from './Token'
 
@@ -30,13 +32,15 @@ interface Props {
   next: boolean
   /** zeigt den Stat Block; fehlt, wenn es keinen gibt */
   onCard?: () => void
+  /** Resistances, Immunities und Vulnerabilities */
+  defenses: StatBlock['details']
   /** nur im Zielmodus: Anteil am Schaden, null = kein Ziel */
-  target?: { share: Share | null; onPick: (share: Share | null) => void }
+  target?: { share: combat.Share | null; onPick: (share: combat.Share | null) => void }
 }
 
 export const initiativeId = (id: string) => `initiative-${id}`
 
-export function CombatantCard({ c, state, level, change, next, onCard, target }: Props) {
+export function CombatantCard({ c, state, level, change, next, onCard, defenses, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
@@ -139,15 +143,16 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
         </div>
       )}
 
+      {target && defenses.length > 0 && <div className="card-row"><Defenses list={defenses} /></div>}
       {target && (
         <div className="card-row" role="group" aria-label={`Damage share of ${c.name}`}>
-          {(['full', 'half'] as const).map((share) => (
+          {combat.SHARES.map((share) => (
             <button
               key={share}
               aria-pressed={target.share === share}
               onClick={() => target.onPick(target.share === share ? null : share)}
             >
-              {share === 'full' ? 'Full' : 'Half'}
+              {titleCase(share)}
             </button>
           ))}
         </div>
@@ -244,6 +249,8 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
             </div>
           )}
 
+          {defenses.length > 0 && <Defenses list={defenses} />}
+
           <div className="actions">
             <input
               className="amount"
@@ -278,6 +285,22 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
             </button>
           </div>
 
+          {value > 0 && (
+            <div className="actions shares" role="group" aria-label="Damage for a save, resistance or vulnerability">
+              {(['half', 'double'] as const).map((share) => {
+                const part = combat.shareOf(value, share)
+                return (
+                  <button
+                    key={share} className="damage" disabled={!part}
+                    onClick={() => apply((s, id) => combat.damage(s, id, part))}
+                  >
+                    {titleCase(share)}: {part}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
           <div className="actions secondary">
             {onCard && <button title="Show the stat block" onClick={onCard}>Stats</button>}
             <button aria-expanded={panel === 'conditions'} onClick={() => setPanel(panel === 'conditions' ? null : 'conditions')}>
@@ -308,6 +331,12 @@ export function CombatantCard({ c, state, level, change, next, onCard, target }:
     </li>
   )
 }
+
+const Defenses = ({ list }: { list: StatBlock['details'] }) => (
+  <dl className="facts defenses">
+    {list.map(([label, text]) => <div key={label}><dt>{label}</dt><dd><RichLine text={text} /></dd></div>)}
+  </dl>
+)
 
 /** z. B. "recharges on 5–6" */
 const rechargeText = ({ recharge }: Counter) => `recharges on ${recharge === 6 ? 6 : `${recharge}–6`}`

@@ -54,7 +54,7 @@ describe('description of a change', () => {
   const [mira, g1, g2] = ['Mira', 'Goblin 1', 'Goblin 2'].map((n) => idOf(c, n))
   const running = nextTurn(c)
   const caster = setCondition(setCondition(c, mira, 'Concentration'), g1, 'Hold', { heldBy: mira })
-  const all = [mira, g1, g2].map((id) => ({ id, half: false }))
+  const all = [mira, g1, g2].map((id) => ({ id, share: 'full' as const }))
 
   it.each<[string, Combat, Combat]>([
     ['Add Wolf', c, addCombatants(c, template('Wolf'))],

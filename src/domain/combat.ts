@@ -360,14 +360,21 @@ export function damage(combat: Combat, id: string, amount: number, crit = false)
   })
 }
 
+/** Anteil am Schaden: halb bei geschafftem Save oder Resistance, doppelt bei Vulnerability */
+export const SHARES = ['full', 'half', 'double'] as const
+export type Share = (typeof SHARES)[number]
+
+/** Halber Schaden wird abgerundet. */
+export const shareOf = (amount: number, share: Share): number =>
+  share === 'half' ? Math.floor(amount / 2) : share === 'double' ? amount * 2 : amount
+
 export interface Target {
   id: string
-  /** nimmt nur den halben Schaden, abgerundet */
-  half: boolean
+  share: Share
 }
 
 export const damageMany = (combat: Combat, targets: Target[], amount: number): Combat =>
-  targets.reduce((acc, t) => damage(acc, t.id, t.half ? Math.floor(amount / 2) : amount), combat)
+  targets.reduce((acc, t) => damage(acc, t.id, shareOf(amount, t.share)), combat)
 
 export function heal(combat: Combat, id: string, amount: number): Combat {
   if (amount <= 0) return combat

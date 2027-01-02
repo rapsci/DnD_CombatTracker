@@ -2,6 +2,10 @@
 import type { StatBlock } from './srd'
 import type { Counter } from './types'
 
+/** Was beim Schaden zählt, z. B. [["Resistances", "Cold"], ["Immunities", "Fire; Charmed"]] */
+export const defensesIn = ({ details }: Pick<StatBlock, 'details'>): StatBlock['details'] =>
+  details.filter(([label]) => ['Vulnerabilities', 'Resistances', 'Immunities'].includes(label))
+
 /**
  * Begrenzte Einsätze aus den Titeln der Karte, z. B. "Fire Breath (Recharge 5–6)" oder "Misty Step (3/Day)". Legendary
  * Resistance zählt extra, siehe countersOf. Zauberlisten ("1/Day Each") stehen im Text und bekommen keinen Zähler.

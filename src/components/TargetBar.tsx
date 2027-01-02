@@ -3,7 +3,6 @@ import { damageMany, heal, setCondition, standing, type Target } from '../domain
 import type { Combat, Side } from '../domain/types'
 import { ConditionPicker } from './ConditionPicker'
 
-export type Share = 'full' | 'half'
 
 interface Props {
   state: Combat
@@ -34,10 +33,10 @@ export function TargetBar({ state, targets, change, onPickSide, onDone }: Props)
         {targets.length ? (
           <>
             <strong>{targets.length} {targets.length === 1 ? 'target' : 'targets'}</strong>
-            <small className="hint">Half applies to damage only.</small>
+            <small className="hint">Half and Double apply to damage only.</small>
           </>
         ) : (
-          <strong className="hint-start">Tap Full or Half on each target</strong>
+          <strong className="hint-start">Tap Full, Half or Double on each target</strong>
         )}
         <button onClick={onDone}>Cancel</button>
       </div>

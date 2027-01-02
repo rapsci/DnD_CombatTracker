@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cardOf, countersOf, filterMonsters, findMonster, hasCard, saveMonster, SRD_MONSTERS, type Monster,
+  cardOf, countersOf, defensesOf, filterMonsters, findMonster, hasCard, saveMonster, SRD_MONSTERS, type Monster,
 } from './monsters'
 import { parseStatBlock } from './statblock'
 
@@ -37,6 +37,15 @@ describe('countersOf', () => {
     expect(countersOf(srd('Adult Red Dragon'))).toEqual(counters)
     expect(countersOf({ ...cat, name: 'Smolder', basedOn: 'Adult Red Dragon' })).toEqual(counters)
     expect(countersOf(srd('Ogre'))).toEqual([])
+  })
+})
+
+describe('defensesOf', () => {
+  it('follows the card, also for numbered and renamed monsters', () => {
+    const of = (name: string, basedOn?: string) => defensesOf({ name, kind: 'monster', basedOn }, [snag, cat])
+    expect(of('Adult Red Dragon 2')).toEqual([['Immunities', 'Fire']])
+    expect(of('Smolder', 'Adult Red Dragon')).toEqual([['Immunities', 'Fire']])
+    expect([of('House Cat King'), of('Ogre'), defensesOf({ name: 'Adult Red Dragon', kind: 'pc' }, [])]).toEqual([[], [], []])
   })
 })
 

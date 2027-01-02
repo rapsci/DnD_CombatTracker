@@ -266,6 +266,8 @@ main, aside { padding: 16px 12px; min-width: 0; }
 /* Zeile unter dem Kartenkopf, auch bei zugeklappter Karte: Zielwahl oder offener Concentration-Save */
 .card-row { display: flex; gap: 8px; align-items: center; padding: 0 12px 10px; }
 .card-row button { flex: 1; }
+.defenses { gap: 2px 14px; font-size: 0.95rem; }
+.shares button { flex: 1; min-height: 40px; }
 .concentration span { flex: 1; min-width: 0; }
 .concentration strong { display: inline-block; }
 .concentration button { flex: none; min-width: 64px; }

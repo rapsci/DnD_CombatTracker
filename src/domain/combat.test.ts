@@ -258,13 +258,14 @@ describe('hit points', () => {
 describe('several targets', () => {
   it('deals full or half damage, rounded down, and spares the others', () => {
     const c = three()
-    const hit = damageMany(c, [{ id: byName(c, 'A').id, half: false }, { id: byName(c, 'B').id, half: true }], 7)
+    const hit = damageMany(c, [{ id: byName(c, 'A').id, share: 'full' }, { id: byName(c, 'B').id, share: 'half' }], 7)
     expect(hit.combatants.map((x) => x.hp)).toEqual([3, 7, 10])
   })
 
   it('ignores targets that are gone', () => {
     const c = three()
-    expect(damageMany(c, [{ id: 'gone', half: false }], 7)).toEqual(c)
+    expect(damageMany(c, [{ id: 'gone', share: 'full' }], 7)).toEqual(c)
+    expect(byName(damageMany(c, [{ id: byName(c, 'A').id, share: 'double' }], 3), 'A').hp).toBe(4)
   })
 })
 
