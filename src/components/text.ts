@@ -28,6 +28,12 @@ export const xpText = ({ total, each, unknown }: Reward) =>
 export const budgetText = ({ budgets }: Difficulty) =>
   DIFFICULTIES.map((name, i) => `${name} ${number(budgets[i])}`).join(' · ')
 
+/** "2027-01-02" wird "Sat, Jan 2, 2027" */
+export function dayText(date: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(year, month - 1, day).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+}
+
 export const nameList = (list: { name: string }[]) => list.map((m) => m.name).join(', ')
 
 export const membersOf = (adventure: Adventure, ids: string[]) =>

@@ -202,7 +202,7 @@ export function App() {
           setAdventure={(fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))}
           ended={adventure.encounters.find((e) => e.id === ended)}
           onEnded={() => setEnded(null)}
-          onArea={(area) => go({ adventure: adventure.id, area })}
+          onArea={(area, id) => go({ adventure: adventure.id, area, focus: id })}
           onOpen={(id) => open({ adventure: adventure.id, encounter: id })}
           onSearch={search}
           onClose={back}

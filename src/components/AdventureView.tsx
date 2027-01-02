@@ -3,13 +3,16 @@ import { lootOf } from '../domain/loot'
 import { AREAS, type Area } from '../domain/places'
 import type { Adventure, Encounter, Loot } from '../domain/types'
 import { AdventureHub } from './AdventureHub'
-import { AREA_INFO } from './areas'
+import { AREA_INFO, PHONE_TABS } from './areas'
 import { AwardToast } from './AwardToast'
 import { CombatsArea } from './CombatsArea'
 import { Icon } from './Icon'
 import { PartyPanel } from './LibraryPanels'
 import { LootArea } from './LootArea'
 import { SearchButton } from './MainBar'
+import { NotesArea } from './NotesArea'
+import { NpcsArea } from './NpcsArea'
+import { QuestsArea } from './QuestsArea'
 import { useWide } from './useWide'
 
 interface Props {
@@ -24,7 +27,7 @@ interface Props {
   /** gerade beendet, seine XP werden angeboten */
   ended?: Encounter
   onEnded: () => void
-  onArea: (area?: Area) => void
+  onArea: (area?: Area, focus?: string) => void
   onOpen: (encounterId: string) => void
   onSearch: () => void
   onClose: () => void
@@ -41,6 +44,7 @@ export function AdventureView({
     id, ...(id ? AREA_INFO[id] : { title: 'Overview', icon: 'book' as const }),
   }))
   const shared = { adventure, focus, setAdventure }
+  const isOpen = (id?: Area) => (wide || PHONE_TABS.includes(area) ? id === area : !id)
 
   /** Loot vor und nach der letzten Änderung. Hat ihn seitdem etwas anderes geändert, lässt sie sich nicht mehr zurücknehmen. */
   const [last, setLast] = useState<{ before?: Loot; after: Loot } | null>(null)
@@ -69,7 +73,7 @@ export function AdventureView({
         {wide && (
           <nav className="areas" aria-label={adventure.name}>
             {areas.map(({ id, title }) => (
-              <button key={title} aria-current={id === area ? 'page' : undefined} onClick={() => onArea(id)}>{title}</button>
+              <button key={title} aria-current={isOpen(id) ? 'page' : undefined} onClick={() => onArea(id)}>{title}</button>
             ))}
           </nav>
         )}
@@ -87,13 +91,16 @@ export function AdventureView({
         {area === 'combats' ? <CombatsArea {...shared} onOpen={onOpen} />
           : area === 'party' ? <PartyPanel adventure={adventure} setAdventure={setAdventure} member={focus} />
           : area === 'loot' ? <LootArea adventure={adventure} focus={focus} change={changeLoot} onUndo={undoLoot} />
+          : area === 'quests' ? <QuestsArea {...shared} changeLoot={changeLoot} onLoot={() => onArea('loot')} />
+          : area === 'npcs' ? <NpcsArea {...shared} />
+          : area === 'notes' ? <NotesArea {...shared} />
           : <AdventureHub adventure={adventure} onArea={onArea} onOpen={onOpen} />}
       </main>
 
       {!wide && (
         <nav className="tabs" aria-label={adventure.name}>
-          {areas.map(({ id, title, icon }) => (
-            <button key={title} aria-current={id === area ? 'page' : undefined} onClick={() => onArea(id)}>
+          {areas.filter(({ id }) => PHONE_TABS.includes(id)).map(({ id, title, icon }) => (
+            <button key={title} aria-current={isOpen(id) ? 'page' : undefined} onClick={() => onArea(id)}>
               <Icon name={icon} />
               {title}
             </button>

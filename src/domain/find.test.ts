@@ -30,6 +30,31 @@ describe('findAnything', () => {
     expect(place('mire hag')).toEqual({ page: 'monsters', entry: 'Mire Hag' })
   })
 
+  it('finds loot with its owner, quests, NPCs and notes and opens them in their area', () => {
+    const full: AppData = {
+      adventures: [{
+        ...adventure,
+        loot: {
+          stash: { coins: {}, items: [{ id: 'i1', name: 'Quartz idol' }] },
+          carried: [{ member: 'm1', coins: {}, items: [{ id: 'i2', name: 'Quartz ring' }] }],
+          treasures: [
+            { id: 't1', name: 'Quartz chest', coins: {}, items: [{ id: 'i3', name: 'Quartz key' }] },
+            { id: 't2', name: 'Old box', found: true, coins: {}, items: [{ id: 'i4', name: 'Quartz dust' }] },
+          ],
+        },
+        quests: [{ id: 'q1', name: 'Quartz thieves' }], npcs: [{ id: 'n1', name: 'Quartz Olga', role: 'Smith' }],
+        notes: [{ id: 'o1', title: 'Quartz clue', text: '' }],
+      }],
+      monsters: [],
+    }
+    const hits = findAnything(full, 'quartz').flatMap((h) => ('info' in h && h.kind !== 'entry' ? [[h.name, h.info, h.place?.area, h.place?.focus]] : []))
+    expect(hits).toEqual([
+      ['Quartz chest', 'Prepared treasure', 'loot', 't1'], ['Quartz clue', undefined, 'notes', 'o1'],
+      ['Quartz idol', 'To hand out', 'loot', 'i1'], ['Quartz key', 'In Quartz chest', 'loot', 't1'],
+      ['Quartz Olga', 'Smith', 'npcs', 'n1'], ['Quartz ring', 'Mira', 'loot', 'i2'], ['Quartz thieves', 'Open', 'quests', 'q1'],
+    ])
+  })
+
   it('finds nothing without a query', () => {
     expect(findAnything(data, ' ')).toEqual([])
   })

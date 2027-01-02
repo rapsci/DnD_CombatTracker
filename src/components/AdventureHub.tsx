@@ -2,15 +2,17 @@ import { allMembers, downState } from '../domain/adventures'
 import { statusOf } from '../domain/encounters'
 import { levelUpOf } from '../domain/levels'
 import { coinsText, isEmpty, lootOf } from '../domain/loot'
+import { freeNotesOf, npcsOf, sessionsOf } from '../domain/journal'
 import { AREAS, type Area } from '../domain/places'
+import { questsOf, questStatus } from '../domain/quests'
 import type { Adventure } from '../domain/types'
 import { AREA_INFO } from './areas'
 import { Icon } from './Icon'
-import { count } from './text'
+import { count, dayText } from './text'
 
 interface Props {
   adventure: Adventure
-  onArea: (area: Area) => void
+  onArea: (area: Area, focus?: string) => void
   onOpen: (encounterId: string) => void
 }
 
@@ -48,11 +50,32 @@ function lootLines(adventure: Adventure): Lines {
   ]
 }
 
-const LINES: Record<Area, (a: Adventure) => Lines> = { combats: combatLines, party: partyLines, loot: lootLines }
+function questLines(adventure: Adventure): Lines {
+  const quests = questsOf(adventure)
+  const number = (status: string) => quests.filter((q) => questStatus(q) === status).length
+  const [open, done] = ['open', 'done'].map(number)
+  return quests.length ? [open ? `${open} open` : 'None open', done > 0 && `${done} done`] : ['No quests yet']
+}
+
+function npcLines(adventure: Adventure): Lines {
+  const npcs = npcsOf(adventure)
+  const hostile = npcs.filter((n) => n.attitude === 'hostile' && !n.dead).length
+  return npcs.length ? [count(npcs.length, 'person', 'people'), hostile > 0 && `${hostile} hostile`] : ['Nobody yet']
+}
+
+function noteLines(adventure: Adventure): Lines {
+  const [sessions, free] = [sessionsOf(adventure).length, freeNotesOf(adventure).length]
+  return sessions || free ? [sessions > 0 && count(sessions, 'session'), free > 0 && count(free, 'note')] : ['No notes yet']
+}
+
+const LINES: Record<Area, (a: Adventure) => Lines> = {
+  combats: combatLines, party: partyLines, loot: lootLines, quests: questLines, npcs: npcLines, notes: noteLines,
+}
 
 /** Einstieg ins Adventure: laufende Kämpfe zum Weiterspielen, darunter eine Kachel mit dem Stand jedes Bereichs */
 export function AdventureHub({ adventure, onArea, onOpen }: Props) {
   const running = adventure.encounters.filter((e) => statusOf(e) === 'running').reverse()
+  const lastSession = sessionsOf(adventure)[0]
   return (
     <>
       {running.map(({ id, name, combat }) => (
@@ -65,6 +88,12 @@ export function AdventureHub({ adventure, onArea, onOpen }: Props) {
           <span>Continue</span>
         </button>
       ))}
+      {lastSession?.text && (
+        <button className="panel recap" onClick={() => onArea('notes', lastSession.id)}>
+          <small>Last session · {lastSession.title || 'Untitled'} · {dayText(lastSession.date!)}</small>
+          <span className="excerpt">{lastSession.text}</span>
+        </button>
+      )}
       <ul className="tiles">
         {AREAS.map((area) => (
           <li key={area}>

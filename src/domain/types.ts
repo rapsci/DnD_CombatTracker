@@ -194,6 +194,40 @@ export interface Loot {
   treasures: Treasure[]
 }
 
+export interface Quest {
+  id: string
+  name: string
+  /** Name des Auftraggebers, oft der eines NPCs */
+  giver?: string
+  note?: string
+  /** für jeden Charakter; weitere Belohnungen sind Schätze mit dieser Quest */
+  xp?: number
+  /** fehlt = offen */
+  status?: 'done' | 'failed'
+  /** gutgeschriebene XP und wer sie bekam, wie bei Encounter */
+  awarded?: Encounter['awarded']
+}
+
+export interface Npc {
+  id: string
+  name: string
+  role?: string
+  /** wo man ihn findet */
+  place?: string
+  /** Haltung zur Gruppe; fehlt = indifferent */
+  attitude?: 'friendly' | 'hostile'
+  dead?: true
+  note?: string
+}
+
+export interface Note {
+  id: string
+  title: string
+  text: string
+  /** Tag der Sitzung, "2027-01-02"; fehlt = freie Notiz */
+  date?: string
+}
+
 /** In sich geschlossen: Gruppen und Encounters gehören nur zu diesem Adventure */
 export interface Adventure {
   id: string
@@ -203,6 +237,10 @@ export interface Adventure {
   encounters: Encounter[]
   /** fehlt = keiner, siehe lootOf */
   loot?: Loot
+  /** älteste zuerst, wie bei allen Listen hier; fehlt = keine */
+  quests?: Quest[]
+  npcs?: Npc[]
+  notes?: Note[]
 }
 
 export interface AppData {

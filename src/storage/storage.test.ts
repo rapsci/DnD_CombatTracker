@@ -262,6 +262,22 @@ describe('storage', () => {
     }
   })
 
+  it('keeps quests, NPCs and notes, also with HTML as plain text, and rejects broken ones', () => {
+    const data = withAdventure({})
+    Object.assign(data.adventures[0], {
+      quests: [{ id: 'q1', name: 'Rats', giver: 'Olga', note: 'x', xp: 50, status: 'done', awarded: { each: 50, members: ['p1'] } }],
+      npcs: [{ id: 'n1', name: 'Olga', role: 'Innkeeper', place: 'Mill', attitude: 'friendly', dead: true }],
+      notes: [{ id: 'o1', title: 'Session 1', text: '<img src=x onerror=alert(1)>', date: '2027-01-02' }],
+    })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    const broken = [
+      ['"xp":50', '"xp":-50'], ['"each":50', '"each":1e300'], ['"status":"done"', '"status":"won"'],
+      ['"attitude":"friendly"', '"attitude":1'], ['"date":"2027-01-02"', '"date":"soon"'], ['"title":"Session 1"', '"title":{}'],
+    ]
+    for (const [from, to] of broken) expect(() => deserialize(text.replace(from, to)), to).toThrow()
+  })
+
   it('remembers when the last backup was made', () => {
     const storage = fake()
     const day = 24 * 60 * 60 * 1000

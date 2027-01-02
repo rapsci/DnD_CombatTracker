@@ -112,9 +112,24 @@ const isTreasure = (v: unknown) =>
 const isLoot = (v: unknown) =>
   isObj(v) && isPocket(v.stash) && listOf(v.carried, (p) => isPocket(p) && isStr(p.member)) && listOf(v.treasures, isTreasure)
 
+const isQuest = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.name) && isOptionalStr(v.giver) && isOptionalStr(v.note) && isOptionalAmount(v.xp) &&
+  isOptional(v.status, ['done', 'failed']) && (v.awarded === undefined || (isAward(v.awarded) && isAmount((v.awarded as Obj).each)))
+
+const isNpc = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.name) && isOptionalStr(v.role) && isOptionalStr(v.place) && isOptionalStr(v.note) &&
+  isOptional(v.attitude, ['friendly', 'hostile']) && isOptional(v.dead, [true])
+
+const isNote = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.title) && isStr(v.text) &&
+  (v.date === undefined || (isStr(v.date) && /^\d{4}-\d{2}-\d{2}$/.test(v.date as string)))
+
+const isOptionalList = (v: unknown, check: (item: unknown) => boolean) => v === undefined || listOf(v, check)
+
 const isAdventure = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.parties, isGroup) && listOf(v.encounters, isEncounter) &&
-  (v.loot === undefined || isLoot(v.loot))
+  (v.loot === undefined || isLoot(v.loot)) &&
+  isOptionalList(v.quests, isQuest) && isOptionalList(v.npcs, isNpc) && isOptionalList(v.notes, isNote)
 
 /** Bis Version 2 gab es einen einzigen Kampf, Encounters waren Listen von Monstern. */
 interface OldCombat extends Pick<Encounter, 'combat' | 'history' | 'redo'> {

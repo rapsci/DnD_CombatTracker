@@ -7,7 +7,7 @@ export const RULE_SECTIONS = ['screen', 'rules', 'spells', 'items', 'gear', 'haz
 export type RuleSection = (typeof RULE_SECTIONS)[number]
 
 /** Bereiche eines Adventures, in der Reihenfolge der Leiste */
-export const AREAS = ['combats', 'party', 'loot'] as const
+export const AREAS = ['combats', 'party', 'loot', 'quests', 'npcs', 'notes'] as const
 export type Area = (typeof AREAS)[number]
 
 /**

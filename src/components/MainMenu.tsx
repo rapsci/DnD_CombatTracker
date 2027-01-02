@@ -94,7 +94,7 @@ export function MainMenu({ data, setData, onOpen, onCreate, onBackup, children }
                       className="remove"
                       aria-label={`Delete ${a.name}`}
                       onClick={() =>
-                        confirm(`Delete "${a.name}" with its party groups and encounters?`) &&
+                        confirm(`Delete "${a.name}" with everything in it: encounters, party, loot, quests, NPCs and notes?`) &&
                         setData((d) => deleteAdventure(d, a.id))
                       }
                     >

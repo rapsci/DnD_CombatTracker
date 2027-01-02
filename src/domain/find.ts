@@ -1,9 +1,13 @@
 import { titleCase } from './identity'
+import { allMembers } from './adventures'
+import { notesOf, npcsOf } from './journal'
+import { lootOf } from './loot'
 import { SRD_MONSTERS, type Monster } from './monsters'
-import { placeOf, type Place } from './places'
+import { placeOf, type Area, type Place } from './places'
+import { questsOf, questStatus } from './quests'
 import { searchByName } from './search'
 import { SRD_INDEX, titleOf, type Ref } from './srd'
-import type { AppData, PartyMember } from './types'
+import type { Adventure, AppData, PartyMember } from './types'
 
 interface Found {
   /** eindeutig in der Trefferliste */
@@ -17,6 +21,8 @@ export type Hit = Found & (
   | { kind: 'adventure' }
   | { kind: 'encounter'; adventure: string }
   | { kind: 'character'; adventure: string; member: PartyMember }
+  // info = wer es hat oder in welchem Schatz es liegt, Auftraggeber, Rolle, Tag der Sitzung
+  | { kind: 'loot' | 'quest' | 'npc' | 'note'; adventure: string; info?: string }
   | { kind: 'monster'; monster: Monster; entry: Ref }
   | { kind: 'entry'; info: string; entry: Ref }
 )
@@ -38,9 +44,36 @@ const SRD: Hit[] = [
   ...bundled('rule', SRD_INDEX.rules),
 ]
 
+function findLoot(adventure: Adventure): Hit[] {
+  const { stash, carried, treasures } = lootOf(adventure)
+  const { id, name } = adventure
+  const names = new Map(allMembers(adventure).map((m) => [m.id, m.name]))
+  const hit = (key: string, title: string, info: string, focus = key): Hit =>
+    ({ kind: 'loot', key: `${id}/${key}`, name: title, adventure: name, info, place: { adventure: id, area: 'loot', focus } })
+  return [
+    ...stash.items.map((x) => hit(x.id, x.name, 'To hand out')),
+    ...carried.flatMap((p) => p.items.map((x) => hit(x.id, x.name, names.get(p.member) ?? 'Nobody'))),
+    ...treasures.map((t) => hit(t.id, t.name, t.found ? 'Found treasure' : 'Prepared treasure')),
+    // Gefundenes liegt längst bei jemandem
+    ...treasures.filter((t) => !t.found).flatMap((t) => t.items.map((x) => hit(`${t.id}/${x.id}`, x.name, `In ${t.name}`, t.id))),
+  ]
+}
+
+function findJournal(adventure: Adventure): Hit[] {
+  const { id, name } = adventure
+  const hit = (kind: 'quest' | 'npc' | 'note', area: Area, x: { id: string }, title: string, info?: string): Hit =>
+    ({ kind, key: `${id}/${x.id}`, name: title, adventure: name, info, place: { adventure: id, area, focus: x.id } })
+  return [
+    ...questsOf(adventure).map((q) => hit('quest', 'quests', q, q.name, titleCase(questStatus(q)))),
+    ...npcsOf(adventure).map((n) => hit('npc', 'npcs', n, n.name, n.role)),
+    ...notesOf(adventure).map((n) => hit('note', 'notes', n, n.title || 'Untitled', n.date)),
+  ]
+}
+
 /** Sucht erst in allem, was der DM angelegt hat, dann im SRD. Ein eigenes Monster verdeckt das mitgelieferte gleichen Namens. */
 export function findAnything({ adventures, monsters }: AppData, query: string): Hit[] {
   const own: Hit[] = [
+    ...adventures.flatMap((a): Hit[] => [...findLoot(a), ...findJournal(a)]),
     ...adventures.flatMap(({ id, name: adventure, encounters, parties }): Hit[] => [
       { kind: 'adventure', key: id, name: adventure, place: { adventure: id } },
       ...encounters.map((e): Hit => ({

@@ -10,13 +10,17 @@ interface Props {
   onClose: () => void
 }
 
-const KINDS = { adventure: 'Adventure', encounter: 'Encounter', character: 'Character', monster: 'My monster' }
+const KINDS = {
+  adventure: 'Adventure', encounter: 'Encounter', character: 'Character', monster: 'My monster', loot: 'Loot', quest: 'Quest',
+  npc: 'NPC', note: 'Note',
+}
+const OWN_ICONS = { adventure: 'book', encounter: 'fighter', loot: 'loot', quest: 'quest', npc: 'npcs', note: 'notes' } as const
 const ENTRIES = { monster: 'Monster', spell: 'Spell', item: 'Magic item', gear: 'Equipment', rule: 'Rule' }
 const ICONS: Record<keyof typeof ENTRIES, IconName> = { monster: 'monster', spell: 'spell', item: 'item', gear: 'gear', rule: 'rules' }
 
 const describe = (hit: Hit) =>
   hit.kind === 'entry' ? `${ENTRIES[hit.entry.kind]} · ${hit.info}`
-  : 'adventure' in hit ? `${KINDS[hit.kind]} · ${hit.adventure}`
+  : 'adventure' in hit ? [KINDS[hit.kind], 'info' in hit && hit.info, hit.adventure].filter(Boolean).join(' · ')
   : KINDS[hit.kind]
 
 const symbol = (hit: Hit) =>
@@ -25,7 +29,7 @@ const symbol = (hit: Hit) =>
   : hit.kind === 'entry' && hit.entry.kind === 'monster' ? <Token c={{ name: hit.entry.name, kind: 'monster' }} />
   : (
     <span className="symbol">
-      <Icon name={hit.kind === 'entry' ? ICONS[hit.entry.kind] : hit.kind === 'adventure' ? 'book' : 'fighter'} />
+      <Icon name={hit.kind === 'entry' ? ICONS[hit.entry.kind] : OWN_ICONS[hit.kind]} />
     </span>
   )
 
@@ -110,7 +114,7 @@ export function SearchDialog({ data, onPick, onClose }: Props) {
           <p className="hint" role="status">
             {query.trim()
               ? 'Nothing found.'
-              : 'Finds your adventures, encounters and characters, and all monsters, rules, spells and items.'}
+              : 'Finds everything in your adventures, and all monsters, rules, spells and items.'}
           </p>
         )}
       </div>
