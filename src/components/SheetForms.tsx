@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { newId } from '../domain/id'
 import { clampAmount } from '../domain/loot'
-import { saveOf, savesOf, scoreFor, setUse, SKILLS, skillOf, usesOf, type Use } from '../domain/sheet'
-import { ABILITIES, CLASS_FEATURES, modifierOf, refOf, SRD_INDEX, type Ability } from '../domain/srd'
+import { setUse, usesOf, withAbilities, type Use } from '../domain/sheet'
+import { CLASS_FEATURES, refOf, SRD_INDEX } from '../domain/srd'
 import type { Attack, ClassName, Feature, KnownSpell, OwnUse, PartyMember, Sheet } from '../domain/types'
 import { EntryField, type KnownEntry } from './EntryField'
 import { NumberField } from './NumberField'
-import { signed } from './text'
 import { TextField } from './TextField'
 import { useSrd } from './useSrd'
 
@@ -15,56 +14,24 @@ const MAX_NAME = 80
 /** undefined = leer */
 const readAmount = (text: string) => (text.trim() ? clampAmount(Math.trunc(Number(text)) || 0) : undefined)
 
-const isSameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
-
 const TEXTS = [
   ['species', 'Species', 'e.g. Dwarf'], ['background', 'Background', 'e.g. Soldier'], ['speed', 'Speed', 'e.g. 30 feet'],
   ['senses', 'Senses', 'e.g. Darkvision 60 feet'], ['languages', 'Languages', 'e.g. Common, Dwarvish'],
 ] as const
 
-/** −5 bis +10, mehr gibt es nach den Regeln nicht */
-const MODIFIERS = Array.from({ length: 16 }, (_, i) => i - 5)
-
-interface ValuesProps {
+interface DetailsProps {
   member: PartyMember
   onSave: (changes: Partial<Sheet>) => void
   onCancel: () => void
 }
 
-/** Ability Scores, Saves, Skills und was sonst oben auf dem Bogen steht */
-export function ValuesForm({ member, onSave, onCancel }: ValuesProps) {
+/** Was sonst noch auf dem Bogen steht, und ob er Modifikatoren oder Scores nennt */
+export function DetailsForm({ member, onSave, onCancel }: DetailsProps) {
   const { sheet = {} } = member
   /** Auf vielen Bögen, auch im Starter-Set, steht nur der Modifikator */
   const [byModifier, setByModifier] = useState(!sheet.abilities || !!sheet.byModifier)
-  /** Modifikator oder Wert, je nachdem; '' = nicht eingetragen */
-  const [numbers, setNumbers] = useState(() =>
-    ABILITIES.map((_, i) => {
-      const score = sheet.abilities?.[i]
-      return score === undefined ? '' : String(byModifier ? modifierOf(score) : score)
-    }))
   const [restHp, setRestHp] = useState(sheet.restHp?.toString() ?? '')
-  const [saves, setSaves] = useState<Ability[]>(savesOf(member))
-  const [skills, setSkills] = useState(sheet.skills ?? [])
   const [texts, setTexts] = useState(() => Object.fromEntries(TEXTS.map(([key]) => [key, sheet[key] ?? ''])))
-
-  const switchTo = (modifier: boolean) => {
-    if (modifier === byModifier) return
-    setByModifier(modifier)
-    setNumbers(numbers.map((n) => (n.trim() ? String(modifier ? modifierOf(Number(n)) : scoreFor(Number(n))) : '')))
-  }
-  // Ganz leer heißt nicht eingetragen, einzelne Lücken sind Durchschnitt
-  const abilities = numbers.some((n) => n.trim())
-    ? numbers.map((n) => (byModifier ? scoreFor(Number(n)) : readAmount(n) ?? 10)) : undefined
-  /** Der Charakter mit dem, was gerade im Formular steht, damit sich die Zahlen mit dem Bogen vergleichen lassen */
-  const preview: PartyMember = { ...member, sheet: { ...sheet, abilities, saves, skills } }
-  const result = (value: number | undefined) => value !== undefined && <b> {signed(value)}</b>
-
-  /** Von "nicht geübt" über "geübt" zu Expertise und zurück */
-  const cycle = (name: string) => {
-    const known = skills.find((s) => s.name === name)
-    const others = skills.filter((s) => s.name !== name)
-    setSkills(!known ? [...others, { name }] : known.expertise ? others : [...others, { name, expertise: true }])
-  }
 
   return (
     <form
@@ -73,62 +40,24 @@ export function ValuesForm({ member, onSave, onCancel }: ValuesProps) {
         e.preventDefault()
         onSave({
           ...Object.fromEntries(TEXTS.map(([key]) => [key, texts[key].trim()])),
-          abilities, byModifier: abilities && byModifier ? true : undefined, restHp: readAmount(restHp) || undefined,
-          // Solange sie der Klasse entsprechen, gelten nach einem Wechsel die der neuen
-          saves: isSameSet(saves, savesOf({ ...member, sheet: undefined })) ? undefined : saves,
-          skills,
+          restHp: readAmount(restHp) || undefined,
+          // Ohne Werte gelten Modifikatoren, für Scores müssen also welche da sein
+          ...(byModifier ? { byModifier: sheet.abilities && true } : { abilities: withAbilities(member).sheet!.abilities, byModifier: undefined }),
         })
       }}
     >
-      <div className="row" role="group" aria-label="What your sheet shows">
-        <button type="button" aria-pressed={byModifier} onClick={() => switchTo(true)}>Modifiers (+3)</button>
-        <button type="button" aria-pressed={!byModifier} onClick={() => switchTo(false)}>Scores (16)</button>
-      </div>
-      <div className="ability-fields">
-        {ABILITIES.map((a, i) => {
-          const set = (v: string) => setNumbers(numbers.map((n, k) => (k === i ? v : n)))
-          return byModifier ? (
-            <label key={a} className="field">
-              <span>{a}</span>
-              <select value={numbers[i]} onChange={(e) => set(e.target.value)}>
-                <option value="">–</option>
-                {MODIFIERS.map((n) => <option key={n} value={n}>{signed(n)}</option>)}
-              </select>
-            </label>
-          ) : <NumberField key={a} label={a} value={numbers[i]} placeholder="10" onChange={set} />
-        })}
-      </div>
-      <div className="form" role="group" aria-label="Saving throw proficiencies">
-        <small>Saves: tap until the number matches your sheet</small>
-        <div className="chips">
-          {ABILITIES.map((a) => (
-            <button
-              key={a} type="button" className="chip" aria-pressed={saves.includes(a)}
-              onClick={() => setSaves(saves.includes(a) ? saves.filter((s) => s !== a) : [...saves, a])}
-            >
-              {a}{result(saveOf(preview, a))}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="form" role="group" aria-label="Skill proficiencies">
-        <small>Skills: tap until the number matches your sheet</small>
-        <div className="chips">
-          {SKILLS.map(([name]) => {
-            const known = skills.find((s) => s.name === name)
-            return (
-              <button key={name} type="button" className="chip" aria-pressed={!!known} onClick={() => cycle(name)}>
-                {name}{result(skillOf(preview, name))}{known?.expertise && ' · Expertise'}
-              </button>
-            )
-          })}
-        </div>
-      </div>
       <div className="text-fields">
         <NumberField label="HP regained on a short rest" value={restHp} placeholder="Empty: roll Hit Point Dice" onChange={setRestHp} />
         {TEXTS.map(([key, label, placeholder]) => (
           <TextField key={key} label={label} value={texts[key]} placeholder={placeholder} onChange={(v) => setTexts({ ...texts, [key]: v })} />
         ))}
+      </div>
+      <div className="form" role="group" aria-label="What the circles show">
+        <small>What the character sheet shows for each ability</small>
+        <div className="row">
+          <button type="button" aria-pressed={byModifier} onClick={() => setByModifier(true)}>Only +3</button>
+          <button type="button" aria-pressed={!byModifier} onClick={() => setByModifier(false)}>16 and +3</button>
+        </div>
       </div>
       <div className="row">
         <button type="submit" className="primary">Save</button>

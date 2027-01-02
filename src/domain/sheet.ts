@@ -40,6 +40,40 @@ export function skillOf(m: PartyMember, skill: Skill): number | undefined {
   return mod + (known ? bonus * (known.expertise ? 2 : 1) : untrained)
 }
 
+/** Solange nichts eingetragen ist, sind alle sechs Durchschnitt (+0), eingetragen als Modifikatoren */
+export const withAbilities = (m: PartyMember): PartyMember =>
+  m.sheet?.abilities ? m : editSheet(m, { abilities: ABILITIES.map(() => 10), byModifier: true })
+
+/** Ändert den Modifikator um 1, oder den Score, wenn der eingetragen ist. An der Grenze bleibt es derselbe Charakter. */
+export function stepAbility(m: PartyMember, ability: Ability, by: 1 | -1): PartyMember {
+  const { abilities, byModifier } = withAbilities(m).sheet!
+  const i = ABILITIES.indexOf(ability)
+  const old = abilities![i]
+  const next = byModifier ? scoreFor(modifierOf(old) + by) : old + by
+  // −5 bis +10. Der kleinste Score ist 1, scoreFor(−5) wäre 0
+  if (byModifier ? modifierOf(next) < -5 || modifierOf(next) > 10 : next < 1 || next > 30) return m
+  return editSheet(m, { abilities: abilities!.map((s, k) => (k === i ? next : s)), byModifier })
+}
+
+/** Solange die Saves der Klasse entsprechen, steht nichts im Bogen. Dann gelten nach einem Wechsel die der neuen. */
+export function toggleSave(m: PartyMember, ability: Ability): PartyMember {
+  const old = savesOf(m)
+  const saves = old.includes(ability) ? old.filter((a) => a !== ability) : [...old, ability]
+  const standard = savesOf({ ...m, sheet: undefined })
+  const isStandard = saves.length === standard.length && saves.every((a) => standard.includes(a))
+  return editSheet(withAbilities(m), { saves: isStandard ? undefined : saves })
+}
+
+/** Von "nicht geübt" über "geübt" zu Expertise und zurück */
+export function cycleSkill(m: PartyMember, name: Skill): PartyMember {
+  const skills = m.sheet?.skills ?? []
+  const known = skills.find((s) => s.name === name)
+  const others = skills.filter((s) => s.name !== name)
+  return editSheet(withAbilities(m), {
+    skills: !known ? [...others, { name }] : known.expertise ? others : [...others, { name, expertise: true }],
+  })
+}
+
 const PASSIVE: Record<keyof PassiveScores, Skill> = {
   perception: 'Perception', insight: 'Insight', investigation: 'Investigation',
 }

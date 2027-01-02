@@ -272,18 +272,56 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .inspired { justify-self: start; min-height: 40px; }
 
 /* Bogen eines Charakters */
-.character { display: grid; gap: 22px; min-width: 0; }
+/* Er misst sich selbst: Im Kampf steht er in einer schmalen Spalte, unter Party auf der ganzen Breite */
+.character { container: sheet / inline-size; min-width: 0; }
+.vitals { display: grid; gap: 10px; margin-bottom: 22px; }
+.vitals dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; margin: 0; }
+.vitals dl div { display: grid; justify-items: center; align-content: center; gap: 4px; padding: 9px 4px; background: var(--well); border-radius: 4px; }
+.vitals dt { font-size: 0.875rem; color: var(--muted); }
+.vitals dd { margin: 0; font: 700 1.3rem/1.1 var(--serif); font-variant-numeric: lining-nums; text-align: center; overflow-wrap: anywhere; }
+.sheet-parts, .numbers { display: grid; gap: 22px; align-content: start; min-width: 0; }
+.sheet-parts section { display: grid; gap: 10px; align-content: start; min-width: 0; }
 .list li > .character { flex: 1 0 100%; padding: 12px 0 18px; border-bottom: 1px solid var(--line); }
-.character > section { display: grid; gap: 10px; min-width: 0; }
-.character .group-head { border-bottom: 1px solid #7a5f33; padding-bottom: 4px; }
+.character .group-head { min-height: 45px; border-bottom: 1px solid #7a5f33; padding-bottom: 4px; }
 .character h3 { font: 500 1.35rem/1.1 var(--display); color: #e2bd72; }
 .character h4 { margin: 4px 0; font: 700 1.1rem/1.2 var(--serif); }
 .character h4 small { margin-left: 8px; font-family: 'Alegreya Sans', system-ui, sans-serif; font-weight: 400; }
 .character .group-head button { min-height: 40px; }
 .row.inspiration > * { flex: none; }
-.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 3px 18px; margin: 0; padding: 0; list-style: none; }
-.skills li { display: flex; gap: 8px; justify-content: space-between; color: var(--muted); }
-.skills .trained { color: var(--gold); }
+.sheet-details { display: grid; gap: 6px; margin: 0; }
+.sheet-details div { display: flex; gap: 12px; justify-content: space-between; }
+.sheet-details dt { flex: none; color: var(--muted); }
+.sheet-details dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+
+/* Je Ability ein Kreis, darunter Save und Skills als Text. Gold = geübt. */
+.ability-blocks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ability-blocks > li { min-width: 0; }
+.ability-blocks h4 { margin: 0 0 8px; text-align: center; }
+.orb { display: flex; justify-content: center; align-items: center; gap: 4px; margin-bottom: 8px; }
+.orb button { flex: 0 1 36px; min-width: 0; min-height: 44px; padding: 0; background: none; color: var(--muted); font-size: 1.5rem; }
+.orb output { flex: none; display: grid; place-content: center; justify-items: center; width: 68px; height: 68px; border-radius: 50%; background: var(--well); box-shadow: inset 0 0 0 2px #7a5f33, 0 0 0 4px var(--surface), 0 0 0 5px var(--line); }
+.orb strong { font: 700 1.6rem/1 var(--serif); font-variant-numeric: lining-nums; }
+.orb small { line-height: 1.1; }
+.unset .orb output { opacity: 0.5; }
+.ability-skills { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.score-line { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 36px; padding: 0 4px; background: none; color: var(--text); font-weight: 400; text-align: left; }
+.score-line[aria-pressed='true'] { background: none; box-shadow: none; }
+.score-line span { flex: 1; min-width: 0; line-height: 1.1; }
+.score-line.trained { color: var(--gold); }
+.training { flex: none; display: inline-block; width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px #806c55; }
+.training:is(.proficient, .expertise) { background: var(--gold); box-shadow: none; }
+.training.expertise { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--gold); }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+.legend span { display: inline-flex; gap: 8px; align-items: center; }
+@container sheet (min-width: 520px) {
+  .ability-blocks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+/* Links die Werte, rechts, was man beim Spielen benutzt. Die letzte Zeile nimmt den Rest, sonst klaffen rechts Lücken. */
+@container sheet (min-width: 900px) {
+  .sheet-parts { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 40px; }
+  .numbers { grid-area: 1 / 1 / 5 / 2; }
+  .sheet-parts > section { grid-column: 2; }
+}
 .known { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .known:empty { display: none; }
 .known li { display: flex; gap: 8px; align-items: center; min-height: 40px; }
@@ -293,7 +331,6 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .spells { gap: 2px; }
 .unprepared { opacity: 0.6; }
 .named { justify-self: start; font: 700 1.05rem/1.2 var(--serif); }
-.ability-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .text-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
 .use-count { display: flex; gap: 8px; align-items: end; }
 .use-count .field { flex: 1; }
@@ -388,7 +425,7 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .group-xp { border-block: 1px solid var(--line); padding-block: 12px; }
 .given { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
 .list { display: grid; gap: 10px; }
-.list li { display: flex; gap: 8px; align-items: center; }
+.list > li { display: flex; gap: 8px; align-items: center; }
 .list:has(> li > .entry[aria-expanded]) > li { flex-wrap: wrap; }
 .list li > button.entry { flex: 1 1 140px; min-height: 0; padding: 4px 0; background: none; font-weight: 400; text-align: left; }
 .entry { flex: 1; display: grid; min-width: 0; overflow-wrap: anywhere; }
@@ -591,6 +628,9 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .pockets { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
   .overview .members { grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; }
   .overview .members > .form { align-content: start; }
+  /* Ein offener Bogen braucht die ganze Breite */
+  .overview .members:has(.character) { grid-template-columns: minmax(0, 1fr); }
+  .overview .members:has(.character) > .form, .overview .members:has(.character) .roster > :not(.list) { max-width: 560px; }
   .overview .new-group, .overview .new-encounter { max-width: 560px; }
   .overview .group-xp { border-bottom: 0; }
   .controls .primary { min-width: 116px; }

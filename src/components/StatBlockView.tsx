@@ -2,13 +2,13 @@ import { ABILITIES, modifierOf, type StatBlock } from '../domain/srd'
 import { RichLine, RichText } from './RichText'
 import { signed } from './text'
 
-/** Ability Scores mit Modifikator und Save, in der Reihenfolge von ABILITIES. noScores = nur die Modifikatoren sind bekannt */
-export function AbilityGrid({ abilities, noScores }: Pick<StatBlock, 'abilities'> & { noScores?: boolean }) {
+/** Ability Scores mit Modifikator und Save, in der Reihenfolge von ABILITIES */
+function AbilityGrid({ abilities }: Pick<StatBlock, 'abilities'>) {
   return (
     <ul className="abilities" aria-label="Ability scores">
       {abilities.map(([score, save], i) => (
         <li key={ABILITIES[i]}>
-          <small>{ABILITIES[i]}{!noScores && ` ${score}`}</small>
+          <small>{ABILITIES[i]} {score}</small>
           <strong>{signed(modifierOf(score))}</strong>
           {/* hervorgehoben, wenn der Save besser ist als der Wert allein */}
           <small className={save === modifierOf(score) ? undefined : 'trained'}>Save {signed(save)}</small>

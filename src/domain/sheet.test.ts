@@ -5,8 +5,8 @@ import { addMember, damage } from './combat'
 import { addEncounter, newEncounter } from './encounters'
 import { applyCombat, undo } from './history'
 import {
-  classFeaturesOf, editSheet, gainsAt, hitDiceOf, passiveOf, preparedOf, proficiencyOf, recover, recoveryOf, refillLong, refillShort,
-  ruleOf, saveOf, scoreFor, setUse, setUsed, skillOf, spellDcOf, toggleInspired, usesOf, type Skill,
+  classFeaturesOf, cycleSkill, editSheet, gainsAt, hitDiceOf, passiveOf, preparedOf, proficiencyOf, recover, recoveryOf, refillLong, refillShort,
+  ruleOf, saveOf, scoreFor, setUse, setUsed, skillOf, spellDcOf, stepAbility, toggleInspired, toggleSave, usesOf, type Skill,
 } from './sheet'
 import { ABILITIES } from './srd'
 import type { Adventure, ClassName, PartyMember } from './types'
@@ -118,6 +118,45 @@ describe('numbers of the sheet', () => {
   })
 })
 
+describe('changing the numbers', () => {
+  const times = (n: number, fn: (m: PartyMember) => PartyMember, m: PartyMember) => Array.from({ length: n }).reduce<PartyMember>(fn, m)
+
+  it('steps the modifier within the limits', () => {
+    const fresh = hero('wizard', 1)
+    expect(stepAbility(fresh, 'INT', 1).sheet).toEqual({ abilities: [10, 10, 10, 12, 10, 10], byModifier: true })
+    const high = times(30, (m) => stepAbility(m, 'INT', 1), fresh)
+    const low = times(30, (m) => stepAbility(m, 'INT', -1), fresh)
+    expect([saveOf(high, 'INT'), saveOf(low, 'INT')]).toEqual([12, -3])
+    expect(stepAbility(high, 'INT', 1)).toBe(high)
+    expect(stepAbility(low, 'INT', -1)).toBe(low)
+  })
+
+  it('steps the score where scores are entered', () => {
+    const m = hero('wizard', 1, [15, 1, 30, 10, 10, 10])
+    expect(stepAbility(m, 'STR', 1).sheet).toEqual({ abilities: [16, 1, 30, 10, 10, 10] })
+    expect(stepAbility(m, 'DEX', -1)).toBe(m)
+    expect(stepAbility(m, 'CON', 1)).toBe(m)
+    // Nur die Anzeige wechselt, der ungerade Score bleibt bis zum nächsten Schritt
+    expect(stepAbility(editSheet(m, { byModifier: true }), 'STR', 1).sheet?.abilities?.[0]).toBe(16)
+  })
+
+  it('stores saves only where they differ from the class', () => {
+    const m = hero('wizard', 1, [10, 10, 10, 10, 10, 10])
+    const more = toggleSave(m, 'DEX')
+    expect(more.sheet?.saves).toEqual(['INT', 'WIS', 'DEX'])
+    expect(toggleSave(more, 'DEX')).toEqual(m)
+    expect(toggleSave(toggleSave(toggleSave(m, 'INT'), 'WIS'), 'INT').sheet?.saves).toEqual(['INT'])
+    expect(toggleSave(toggleSave(m, 'INT'), 'WIS').sheet?.saves).toEqual([])
+  })
+
+  it('goes from untrained to proficient to expertise and back', () => {
+    const m = hero('rogue', 1, [10, 14, 10, 10, 10, 10])
+    const seen = [1, 2, 3].map((n) => skillOf(times(n, (x) => cycleSkill(x, 'Stealth'), m), 'Stealth'))
+    expect(seen).toEqual([4, 6, 2])
+    expect(times(3, (x) => cycleSkill(x, 'Stealth'), m)).toEqual(m)
+  })
+})
+
 describe('a sheet from a starter set', () => {
   /** nur Modifikatoren, in der Reihenfolge STR DEX CON INT WIS CHA */
   const wizard: PartyMember = {
@@ -135,6 +174,16 @@ describe('a sheet from a starter set', () => {
     expect(spellDcOf(wizard)).toBe(13)
     expect(preparedOf(wizard)).toEqual({ count: 0, max: 4 })
     expect(hitDiceOf(wizard)).toBeNull()
+  })
+
+  it('can be copied one tap at a time', () => {
+    const steps = ABILITIES.flatMap((a, i) => {
+      const mod = [0, 2, 1, 3, 2, -1][i]
+      return Array.from({ length: Math.abs(mod) }, () => (m: PartyMember) => stepAbility(m, a, mod > 0 ? 1 : -1))
+    })
+    const skills = (['Arcana', 'History', 'Investigation', 'Nature'] as const).map((s) => (m: PartyMember) => cycleSkill(m, s))
+    const copied = [...steps, ...skills].reduce((m, tap) => tap(m), hero('wizard', 1))
+    expect(copied).toEqual(editSheet(wizard, { restHp: undefined }))
   })
 
   it('brings spell slots back once per long rest', () => {
