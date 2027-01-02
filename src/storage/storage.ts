@@ -128,7 +128,7 @@ const isQuest = (v: unknown) =>
 
 const isNpc = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.name) && isOptionalStr(v.role) && isOptionalStr(v.place) && isOptionalStr(v.note) &&
-  isOptional(v.attitude, ['friendly', 'hostile']) && isOptional(v.dead, [true])
+  isOptional(v.attitude, ['friendly', 'hostile']) && isOptional(v.dead, [true]) && isOptionalStr(v.monster)
 
 const isNote = (v: unknown) =>
   isObj(v) && isStr(v.id) && isStr(v.title) && isStr(v.text) &&

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  cardOf, countersOf, defensesOf, filterMonsters, findMonster, hasCard, saveMonster, SRD_MONSTERS, type Monster,
+  cardOf, countersOf, defensesOf, filterMonsters, findMonster, hasCard, npcTemplate, saveMonster, SRD_MONSTERS, type Monster,
 } from './monsters'
 import { parseStatBlock } from './statblock'
 
@@ -46,6 +46,16 @@ describe('defensesOf', () => {
     expect(of('Adult Red Dragon 2')).toEqual([['Immunities', 'Fire']])
     expect(of('Smolder', 'Adult Red Dragon')).toEqual([['Immunities', 'Fire']])
     expect([of('House Cat King'), of('Ogre'), defensesOf({ name: 'Adult Red Dragon', kind: 'pc' }, [])]).toEqual([[], [], []])
+  })
+})
+
+describe('npcTemplate', () => {
+  it('keeps the name of the NPC and the card and counters of the monster', () => {
+    const t = npcTemplate({ id: '1', name: 'Garrick' }, srd('Archmage'), 'enemy')
+    expect(t).toMatchObject({ name: 'Garrick', side: 'enemy', maxHp: srd('Archmage').hp, cr: '12', basedOn: 'Archmage' })
+    expect(t.counters?.[0]).toEqual({ name: 'Misty Step', max: 3 })
+    expect(cardOf(t, [])).toBe('Archmage')
+    expect(cardOf(npcTemplate({ id: '1', name: 'Mad Cat' }, snag, 'ally'), [snag])).toBe('Snaggletooth')
   })
 })
 

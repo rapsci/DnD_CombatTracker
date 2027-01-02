@@ -3,7 +3,7 @@ import { defensesIn, limitedUses } from './limits'
 import { searchByName } from './search'
 import { baseName, MAX_USES } from './combat'
 import type { StatBlock } from './srd'
-import { CHALLENGE_RATINGS, type ChallengeRating, type Counter, type CreatureType, type Side, type Template } from './types'
+import { CHALLENGE_RATINGS, type ChallengeRating, type Counter, type CreatureType, type Npc, type Side, type Template } from './types'
 
 export interface Monster {
   name: string
@@ -94,6 +94,10 @@ export function templateOf(m: Monster, side: Side, origin = m): Template {
     ...(m.basedOn ? { basedOn: m.basedOn } : {}), ...(counters.length ? { counters } : {}),
   }
 }
+
+/** Kämpft unter seinem eigenen Namen mit den Werten und der Karte des Monsters. */
+export const npcTemplate = (npc: Npc, m: Monster, side: Side): Template =>
+  ({ ...templateOf(m, side), name: npc.name, ...(npc.name === m.name ? {} : { basedOn: m.name }) })
 
 export interface MonsterFilter {
   type?: CreatureType | ''

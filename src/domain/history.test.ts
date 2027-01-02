@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { newAdventure } from './adventures'
+import { newAdventure, newGroup } from './adventures'
 import {
-  addCombatants, addCounter, damage, damageMany, editCombatant, emptyCombat, failSave, heal, keepConcentration, move, nextTurn,
+  addCombatants, addCounter, addMember, damage, damageMany, editCombatant, emptyCombat, failSave, heal, keepConcentration, move, nextTurn,
   previousTurn, removeCombatant, removeCondition, setCondition, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, toggleReaction,
 } from './combat'
 import { addEncounter, newEncounter } from './encounters'
-import { applyCombat, describeChange, redo, undo } from './history'
+import { addToEncounter, applyCombat, describeChange, redo, undo } from './history'
 import type { Adventure, Combat } from './types'
 
 const template = (name: string) => ({ name, kind: 'monster' as const, maxHp: 10, ac: 12, initiativeBonus: 1 })
@@ -46,6 +46,26 @@ describe('redo', () => {
     const two = addEncounter(start, newEncounter('Lair'))
     expect(change(two, (c) => damage(c, mira, 1)).encounters[1]).toBe(two.encounters[1])
     expect(applyCombat(two, 'unknown', () => emptyCombat)).toBe(two)
+  })
+})
+
+describe('addToEncounter', () => {
+  const party = newGroup('Party', [{ ...template('Mira'), id: 'm', kind: 'pc' as const, hp: 9 }])
+  const base = { ...newAdventure('Test'), parties: [party] }
+  const old = addMember(emptyCombat, { ...party.members[0], hp: 2 })
+  const a = [
+    { ...newEncounter('Paused'), id: 'e', combat: old }, { ...newEncounter('Over'), id: 'f', finished: true as const },
+  ].reduce(addEncounter, base)
+
+  it('adds to a paused fight without touching the HP of the party', () => {
+    const joined = addToEncounter(a, 'e', { ...template('Garrick'), basedOn: 'Ogre' })
+    expect(joined.encounters[0].combat.combatants.map((c) => c.name)).toEqual(['Mira', 'Garrick'])
+    expect(joined.parties).toBe(a.parties)
+    expect(undo(joined, 'e').encounters[0].combat).toEqual(old)
+  })
+
+  it('leaves finished encounters alone', () => {
+    expect(addToEncounter(a, 'f', template('Garrick')).encounters).toEqual(a.encounters)
   })
 })
 

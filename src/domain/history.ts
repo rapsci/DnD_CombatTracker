@@ -1,7 +1,7 @@
 import { syncParty } from './adventures'
 import { exhaustionOf, nextTurn } from './combat'
-import { updateEncounter } from './encounters'
-import type { Adventure, Combat, Combatant, Condition, Encounter } from './types'
+import { addCreatures, updateEncounter } from './encounters'
+import type { Adventure, Combat, Combatant, Condition, Encounter, Template } from './types'
 
 export const HISTORY_LIMIT = 30
 
@@ -41,6 +41,15 @@ export const redo = (adventure: Adventure, id: string): Adventure =>
     if (!next) return e
     return withRedo({ ...e, combat: next, history: [...e.history, e.combat] }, e.redo!.slice(0, -1))
   })
+
+/**
+ * Fügt von außen jemanden hinzu, z. B. einen NPC. Anders als applyCombat überträgt es den Stand der Charaktere nicht in
+ * die Party, sonst überschriebe ein pausierter Kampf ihre heutigen HP.
+ */
+export const addToEncounter = (adventure: Adventure, id: string, creature: Template): Adventure =>
+  updateEncounter(adventure, id, (e) => e.finished ? e : withRedo(
+    { ...e, combat: addCreatures(e.combat, [creature]), history: [...e.history, e.combat].slice(-HISTORY_LIMIT) }, [],
+  ))
 
 type Pair = [before: Combatant, after: Combatant]
 

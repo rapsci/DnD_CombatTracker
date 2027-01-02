@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { lootOf } from '../domain/loot'
+import type { Monster } from '../domain/monsters'
 import { AREAS, type Area } from '../domain/places'
 import type { Adventure, Encounter, Loot } from '../domain/types'
 import { AdventureHub } from './AdventureHub'
@@ -17,6 +18,7 @@ import { useWide } from './useWide'
 
 interface Props {
   adventure: Adventure
+  ownMonsters: Monster[]
   /** fehlt = Übersicht */
   area?: Area
   /** ID dessen, was im Bereich offen sein soll, z. B. nach der Suche */
@@ -37,7 +39,7 @@ interface Props {
 
 /** Ein Adventure: Übersicht oder einer seiner Bereiche, dazu die Leiste zum Wechseln */
 export function AdventureView({
-  adventure, area, focus, jumps, setAdventure, ended, onEnded, onArea, onOpen, onSearch, onClose, children,
+  adventure, ownMonsters, area, focus, jumps, setAdventure, ended, onEnded, onArea, onOpen, onSearch, onClose, children,
 }: Props) {
   const wide = useWide()
   const areas = [undefined, ...AREAS].map((id) => ({
@@ -92,7 +94,7 @@ export function AdventureView({
           : area === 'party' ? <PartyPanel adventure={adventure} setAdventure={setAdventure} member={focus} />
           : area === 'loot' ? <LootArea adventure={adventure} focus={focus} change={changeLoot} onUndo={undoLoot} />
           : area === 'quests' ? <QuestsArea {...shared} changeLoot={changeLoot} onLoot={() => onArea('loot')} />
-          : area === 'npcs' ? <NpcsArea {...shared} />
+          : area === 'npcs' ? <NpcsArea {...shared} ownMonsters={ownMonsters} />
           : area === 'notes' ? <NotesArea {...shared} />
           : <AdventureHub adventure={adventure} onArea={onArea} onOpen={onOpen} />}
       </main>

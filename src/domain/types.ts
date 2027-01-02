@@ -239,6 +239,8 @@ export interface Npc {
   attitude?: 'friendly' | 'hostile'
   dead?: true
   note?: string
+  /** Name des Monsters, dessen Werte und Karte für ihn gelten */
+  monster?: string
 }
 
 export interface Note {

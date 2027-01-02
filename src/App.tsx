@@ -223,6 +223,7 @@ export function App() {
         <AdventureView
           key={adventure.id}
           adventure={adventure}
+          ownMonsters={data.monsters}
           area={place?.area}
           focus={place?.focus}
           jumps={jumps}
