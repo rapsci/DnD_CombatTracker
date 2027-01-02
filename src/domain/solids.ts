@@ -174,8 +174,8 @@ export interface FaceView {
   light: number
   label: string
   size: number
-  /** Abbildung der Zahl auf die Fläche wie in canvas.transform, null = zu schräg zum Lesen */
-  text: [number, number, number, number, number, number] | null
+  /** Abbildung der Zahl auf die Fläche wie in canvas.transform. Auch auf sehr schrägen Seiten, sonst verschwände sie beim Ausrollen. */
+  text: [number, number, number, number, number, number]
 }
 
 /** Umriss des Schattens auf dem Boden, von dem Punkt unter der Mitte aus. `height` ist die Höhe der Mitte. */
@@ -207,8 +207,7 @@ export function shadowOf(name: SolidName, turn: Turn, height: number): [number, 
 export function viewOf(name: SolidName, turn: Turn): FaceView[] {
   return SOLIDS[name].faces.flatMap(({ corners, normal, center, up, inner, label }) => {
     const n = rotate(turn, normal)
-    const facing = dot(n, VIEWER)
-    if (facing < 0.01) return []
+    if (dot(n, VIEWER) < 0.01) return []
     const top = rotate(turn, up)
     const [a, b] = project(cross(top, n))
     const [c, d] = project(scale(top, -1))
@@ -218,7 +217,7 @@ export function viewOf(name: SolidName, turn: Turn): FaceView[] {
       light: Math.max(0, dot(n, LIGHT)),
       label,
       size: inner * (label.length > 1 ? 1.2 : 1.45),
-      text: facing > 0.3 ? [a, b, c, d, x, y] : null,
+      text: [a, b, c, d, x, y],
     }]
   })
 }

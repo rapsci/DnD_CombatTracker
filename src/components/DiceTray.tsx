@@ -152,7 +152,6 @@ function draw(node: HTMLCanvasElement, scene: Scene | null) {
       ctx.strokeStyle = edge
       ctx.lineWidth = 0.035
       ctx.stroke()
-      if (!text) continue
       // in kleinen Einheiten setzen, weil Browser winzige Schriftgrößen anders runden
       ctx.transform(...text)
       ctx.scale(font / 100, font / 100)
