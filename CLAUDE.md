@@ -7,7 +7,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Der DM leitet zum ersten Mal DnD, mit dem Starter-Set „Heroes of the Borderlands“ (Level 1 bis 3). Alles muss ohne Regelwissen verständlich sein: vom Blatt abschreiben statt Regeln kennen, Begriffe antippbar erklären.
 - Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigene Encounters, beliebig viele Party-Gruppen, eigener Loot, Quests, NPCs und Notizen. Eigene Monster und das Backup gelten für alle Adventures und haben eigene Seiten.
 - Ein Adventure öffnet sich mit der Übersicht (`AdventureHub`): laufende Kämpfe mit „Continue“, der Anfang der letzten Sitzungsnotiz und eine Kachel je Bereich mit ihrem Stand. Bereiche (`AREAS`): Combats (In progress, Prepared, Finished), Party, Loot, Quests, NPCs, Notes. Am PC stehen alle in der Kopfzeile, am Handy unten nur Overview, Combats, Party, Loot und Quests (`PHONE_TABS`), die anderen öffnet man über die Kacheln. Ein neuer Bereich braucht einen Eintrag in `AREAS`, `AREA_INFO` und den Zeilen der Kachel.
-- Hauptleiste (`MainBar`): am PC immer oben, auch über der Kopfzeile des Kampfes. Adventures (mit Aufklappmenü, das auch laufende Kämpfe nennt), Monsters, Rules, Backup. Am Handy oben nur Name und Lupe, dieselben vier als Reiter unten, kein Hamburger-Menü. Im Adventure und im Kampf hat das Handy stattdessen deren eigene Kopfzeile und Reiter.
+- Hauptleiste (`MainBar`): am PC immer oben, auch über der Kopfzeile des Kampfes. Adventures (mit Aufklappmenü, das auch laufende Kämpfe nennt), Monsters, Rules, Dice, Backup. Am Handy oben nur Name und Lupe, dieselben fünf als Reiter unten, kein Hamburger-Menü. Im Adventure und im Kampf hat das Handy stattdessen deren eigene Kopfzeile und Reiter.
 - Suche (Ctrl+K oder Lupe, im Kampf am Handy „Look up“ unten): findet Adventures, Encounters, Charaktere, Loot (mit Besitzer), Quests, NPCs, Notizen, eigene Monster und danach alles aus dem SRD (`srd-index.json`, ab zwei Zeichen). Im Adventure und im Kampf öffnet sich Nachgeschlagenes als Dialog, sonst springt sie hin.
 - Rules: DM screen, Rules, Spells, Magic items, Equipment, Hazards. Der DM screen ist nur eine Auswahl aus den SRD-Texten (`screen.ts`), nichts davon selbst formulieren. Die Kästen sind immer erst zugeklappt, damit man alle sieht, am PC in zwei getrennten Spalten: Aufklappen sortiert nichts um.
 - „Rules“ neben den Conditions einer Kampfkarte erklärt die aktiven. Antippen einer Condition entfernt sie weiterhin.
@@ -36,7 +36,9 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Daten liegen lokal pro Gerät (localStorage). Kein Server, kein Login. Übertragen per Export/Import.
 - Regelstand: DnD 2024 (SRD 5.2.1).
 - App-Sprache: Englisch.
-- Gewürfelt wird am Tisch, die App würfelt nicht.
+- Dice: eigener Bereich zum Würfeln, an kein Adventure gebunden. Ist ein Adventure oder Kampf offen, öffnet er sich als Dialog darüber (`dicing` in `App`), sonst als Seite. Am Handy im Adventure der Würfel neben der Lupe, im Kampf ein Reiter unten, weil die obere Zeile wegscrollt. Der Rest der App würfelt nicht und übernimmt keine Würfe: Initiative, HP und Saves trägt der DM weiter selbst ein.
+- Würfe (`dice.ts`): Das Ergebnis kommt aus `crypto.getRandomValues` und steht vor der Animation fest. `tumble.ts` rechnet die ganze Bahn voraus und daraus die Startlage, mit der die richtige Seite oben landet. Nie am Ende auf die Zahl drehen, das sähe man. Gezeichnet wird auf ein Canvas ohne 3D-Bibliothek (`solids.ts`, `DiceTray`). Der d4 zeigt seine Zahl auf der Fläche oben statt an der Spitze, sonst wäre sie von oben nicht lesbar.
+- Auswahl, Modifier und Advantage bleiben nur bis zum Neuladen, gespeichert wird nichts, eine Liste alter Würfe gibt es nicht. Höchstens `MAX_DICE` Würfel. Antippen wirft einen einzelnen neu, die anderen bleiben liegen.
 - Monsterdaten: Die Kampfwerte (`monsters.json`: Name, AC, HP, Initiative-Bonus, Kreaturentyp für das Icon, Challenge Rating, Einsätze von Legendary Resistance und Legendary Actions, `limits`, `defenses`) sind immer geladen. Die vollen Karten und alle anderen SRD-Texte (`src/data/srd/`) lädt die App erst beim Öffnen. In der Oberfläche steht AC immer vor HP.
 - Stat Block: nie in den Kampf kopieren, er läge sonst in allen Undo-Ständen. `cardOf` findet ihn über den Namen, bei umbenannten Monstern über `basedOn`. Im Kampf am PC ein dritter Reiter, der dem Monster am Zug folgt (ist ein Charakter dran, bleibt das letzte stehen) und jedem Klick auf eine Karte, bei Charakteren mit dem Bogen. Den Reiter wechselt das nicht. Am Handy ein Dialog, nur über „Stats“ oder „Sheet“.
 - „Add monster“ nimmt einen eingefügten Stat Block an (`statblock.ts`, Aufbau 2024 und 2014) und sagt, was fehlt oder unklar ist, statt zu raten (auch Einträge ohne Beschreibung, manche Quellen nennen nur die Namen). „Edit“ zeigt die Karte wieder als Text (`statBlockText`), so lässt sie sich ergänzen. Die Karte liegt dann als `stats` beim eigenen Monster und gilt vor der aus dem SRD. Der Parser ist daran geprüft, dass er alle SRD-Karten aus reinem Text wieder genauso liest. Beispiele für Tests nur erfinden, nie echte nicht freie Monster.
@@ -78,7 +80,7 @@ Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und
 - Kopfzeile im Kampf: am PC eine feste Zeile (Navigation links, Runde und wer dran ist in der Mitte, Zug-Buttons rechts), rechts daneben Reiter für Add, Party, Stat block und Loot. Am Handy zwei Zeilen, beim Scrollen bleibt nur die Zug-Zeile, Reiter unten.
 
 ## Nicht in Version 1
-Sync zwischen Geräten, Spieleransicht, Würfeln.
+Sync zwischen Geräten, Spieleransicht.
 
 ## Struktur
 - `src/domain/` – reine Kampflogik ohne UI, mit Tests

@@ -51,12 +51,13 @@ interface Props {
   /** der Kampf wurde beendet, danach folgt onClose */
   onEnd: () => void
   onSearch: () => void
+  onDice: () => void
   onClose: () => void
   /** Warnungen der App, stehen unter der Kopfzeile */
   children: React.ReactNode
 }
 
-export function EncounterView({ adventure, encounter, data, setData, onEnd, onSearch, onClose, children }: Props) {
+export function EncounterView({ adventure, encounter, data, setData, onEnd, onSearch, onDice, onClose, children }: Props) {
   const wide = useWide()
   const [selected, setTab] = useState<Tab>('main')
   const tabs = tabsFor(wide)
@@ -307,8 +308,13 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
               {label}
             </button>
           ))}
-          {/* am PC steht die Suche in der Hauptleiste */}
-          {!wide && <button onClick={onSearch}><Icon name="rules" />Look up</button>}
+          {/* am PC stehen beide in der Hauptleiste */}
+          {!wide && (
+            <>
+              <button onClick={onDice}><Icon name="dice" />Dice</button>
+              <button onClick={onSearch}><Icon name="rules" />Look up</button>
+            </>
+          )}
         </nav>
         <aside ref={side}>
           <div className="group add">

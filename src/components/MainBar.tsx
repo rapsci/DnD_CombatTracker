@@ -16,6 +16,7 @@ const SECTIONS: Section[] = [
   { name: 'Adventures', icon: 'book' },
   { name: 'Monsters', icon: 'monster', page: 'monsters' },
   { name: 'Rules', icon: 'rules', page: 'rules' },
+  { name: 'Dice', icon: 'dice', page: 'dice' },
   { name: 'Backup', icon: 'backup', page: 'backup' },
 ]
 
@@ -80,6 +81,11 @@ export const SearchButton = ({ onClick }: { onClick: () => void }) => (
     <span aria-hidden="true">Search…</span>
     <kbd aria-hidden="true">Ctrl K</kbd>
   </button>
+)
+
+/** Am Handy im Adventure, wo die Hauptleiste fehlt */
+export const DiceButton = ({ onClick }: { onClick: () => void }) => (
+  <button className="find" aria-label="Dice" onClick={onClick}><Icon name="dice" /></button>
 )
 
 /** Alle Adventures und die laufenden Kämpfe darin */

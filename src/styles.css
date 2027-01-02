@@ -74,8 +74,9 @@ button.remove { color: #f8a497; }
 .brand { flex: none; display: flex; gap: 10px; align-items: center; padding: 0; font: 500 1.5rem/1 var(--display); }
 .brand .icon { width: 34px; color: var(--gold); }
 .find { flex: none; display: grid; place-items: center; width: 44px; padding: 0; background: none; color: var(--muted); }
-.where .find { margin-left: auto; }
-.find svg { width: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.finds { flex: none; display: flex; margin-left: auto; }
+.find .icon { width: 25px; }
+.find svg:not(.icon) { width: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .find > :not(svg) { display: none; }
 /* innen, oben schneidet der Fensterrand ihn sonst ab */
 .mainbar button:focus-visible { outline-offset: -3px; }
@@ -272,6 +273,34 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .powers { display: grid; gap: 6px; }
 .inspired { justify-self: start; min-height: 40px; }
 
+/* Würfel: am Handy und im Dialog untereinander, auf der Seite am PC steht die Auswahl daneben */
+.dice { display: grid; gap: 16px; }
+.throw, .choose { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.tray { position: relative; height: clamp(210px, 36dvh, 340px); overflow: hidden; border-radius: 10px; background: radial-gradient(120% 120% at 35% 20%, #3b2519, #1c120c); box-shadow: inset 0 0 0 2px #7a5f33, inset 0 6px 26px #000a; }
+.tray canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+.tray .settled { cursor: pointer; }
+.tray p { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); pointer-events: none; }
+/* feste Höhe, damit nichts springt, wenn die Summe erscheint */
+.outcome { display: flex; gap: 14px; align-items: center; min-height: 58px; }
+.outcome > div { flex: 1; display: flex; flex-wrap: wrap; gap: 0 12px; align-items: baseline; min-width: 0; }
+.outcome strong { font: 600 2.9rem/1 var(--display); }
+.outcome small { font-size: 1rem; }
+.outcome .primary { min-width: 120px; min-height: 54px; font-size: 1.2rem; }
+.rolled { display: grid; gap: 8px; }
+.chip.dropped { opacity: 0.55; text-decoration: line-through; }
+.dice-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.dice-kinds li { display: grid; gap: 4px; }
+.dice-kinds li > button:first-child { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 74px; padding: 4px 2px; }
+.dice-kinds .some > button:first-child { background: #6b4f22; color: #ffdf9e; }
+.dice-kinds b { margin-right: 4px; font-size: 1.2rem; }
+.dice-kinds b::after { content: ' ×'; font-size: 0.9rem; }
+.dice-kinds .less { min-height: 38px; font-size: 1.3rem; line-height: 1; }
+.dice-kinds li:not(.some) .less { visibility: hidden; }
+.die { width: 38px; }
+.modes { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }
+.modes button { padding: 0 6px; }
+.modifier { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+
 /* Bogen eines Charakters */
 /* Er misst sich selbst: Im Kampf steht er in einer schmalen Spalte, unter Party auf der ganzen Breite */
 .character { container: sheet / inline-size; min-width: 0; }
@@ -434,7 +463,7 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .entry strong { font: 700 1.05rem/1.2 var(--serif); }
 
 .tabs { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; display: flex; padding: 0 8px env(safe-area-inset-bottom); background: var(--bg); border-top: 1px solid var(--line); }
-.tabs button { position: relative; flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 62px; border-radius: 0; background: none; color: var(--muted); font-size: 0.9rem; }
+.tabs button { position: relative; flex: 1; display: grid; justify-items: center; align-content: center; gap: 2px; min-height: 62px; padding: 0 2px; white-space: nowrap; border-radius: 0; background: none; color: var(--muted); font-size: 0.9rem; }
 .tabs :is([aria-pressed='true'], [aria-current]) { background: none; box-shadow: inset 0 3px var(--gold); color: var(--gold); }
 .tabs .icon { width: 24px; }
 .tabs .dot { position: absolute; top: 9px; left: calc(50% + 14px); }
@@ -621,6 +650,9 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .areas { display: flex; gap: 2px; align-self: stretch; }
   .areas button { padding: 0 10px; border-radius: 0; background: none; }
   .areas [aria-current] { color: var(--gold); box-shadow: inset 0 -3px var(--gold); }
+  .page .dice { grid-template: auto 1fr / minmax(0, 1fr) 360px; gap: 12px 28px; }
+  .page .choose { grid-area: 1 / 2 / 3 / 3; }
+  .page .tray { height: clamp(320px, 54dvh, 520px); }
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .tiles button { min-height: 168px; padding: 20px; }
   .overview .pocket > :is(.row, .form), .filter, .overview main > .panel:has(> .form) { max-width: 560px; }

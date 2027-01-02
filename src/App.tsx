@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { AdventureView } from './components/AdventureView'
 import { Backdrop } from './components/Backdrop'
+import { DialogFrame } from './components/DialogFrame'
+import { DiceRoller } from './components/DiceRoller'
 import { EncounterView } from './components/EncounterView'
 import { EntryDialog } from './components/EntryDialog'
 import { Lookup } from './components/Lookup'
 import { MainBar } from './components/MainBar'
 import { MainMenu } from './components/MainMenu'
 import { MonstersPage } from './components/MonstersPage'
-import { BackupPage } from './components/Pages'
+import { BackupPage, DicePage } from './components/Pages'
 import { Remove } from './components/Remove'
 import { RulesPage } from './components/RulesPage'
 import { SearchDialog } from './components/SearchDialog'
@@ -15,6 +17,7 @@ import { useAppUpdate } from './components/useAppUpdate'
 import { useShortcuts } from './components/useShortcuts'
 import { useWide } from './components/useWide'
 import { addAdventure, newAdventure, updateAdventure } from './domain/adventures'
+import { startPool } from './domain/dice'
 import { openEncounter } from './domain/encounters'
 import type { Hit } from './domain/find'
 import { depthOf, pathTo, type Place } from './domain/places'
@@ -44,6 +47,9 @@ export function App() {
   const search = () => setSearching(true)
   /** nachgeschlagen, ohne die Seite zu verlassen */
   const [lookup, setLookup] = useState<Ref | null>(null)
+  /** Die Auswahl der Würfel bleibt, bis die App neu lädt */
+  const [pool, setPool] = useState(startPool)
+  const [dicing, setDicing] = useState(false)
   useShortcuts({ 'ctrl+k': search })
   /** Das letzte Backup steht nicht in den Daten, ein Export zeichnet die App deshalb eigens neu */
   const [, onBackup] = useReducer((n: number) => n + 1, 0)
@@ -107,6 +113,7 @@ export function App() {
     if (adventure && encounter) setData((d) => updateAdventure(d, adventure, (a) => openEncounter(a, encounter)))
     if (!adventure || encounter) setEnded(null)
     setLookup(null)
+    setDicing(false)
     setPlace(next)
   }
 
@@ -167,6 +174,9 @@ export function App() {
   /** Im Adventure und im Kampf öffnet sich Nachgeschlagenes darüber, damit man seine Stelle nicht verliert. */
   const pick = (hit: Hit) => ('entry' in hit && place?.adventure ? setLookup(hit.entry) : go(hit.place))
 
+  /** Ebenso die Würfel */
+  const goOrDice = (to: Place) => (to?.page === 'dice' && place?.adventure ? setDicing(true) : go(to))
+
   const create = (name: string) => {
     const adventure = newAdventure(name)
     setData((d) => addAdventure(d, adventure))
@@ -195,7 +205,12 @@ export function App() {
       <Backdrop />
       {/* Am Handy haben Adventure und Kampf ihre eigene Kopfzeile und eigene Reiter */}
       {(wide || !adventure) && (
-        <MainBar place={place} adventures={data.adventures} attention={attention} onGo={go} onSearch={search} />
+        <MainBar place={place} adventures={data.adventures} attention={attention} onGo={goOrDice} onSearch={search} />
+      )}
+      {dicing && (
+        <DialogFrame label="Dice" back={<h2>Dice</h2>} onClose={() => setDicing(false)}>
+          <DiceRoller pool={pool} setPool={setPool} />
+        </DialogFrame>
       )}
       {searching && <SearchDialog data={data} onPick={pick} onClose={() => setSearching(false)} />}
       {lookup && (
@@ -215,6 +230,7 @@ export function App() {
           setData={setData}
           onEnd={() => setEnded(encounter.id)}
           onSearch={search}
+          onDice={() => setDicing(true)}
           onClose={back}
         >
           {warnings}
@@ -233,6 +249,7 @@ export function App() {
           onArea={(area, id) => go({ adventure: adventure.id, area, focus: id })}
           onOpen={(id) => open({ adventure: adventure.id, encounter: id })}
           onSearch={search}
+          onDice={() => setDicing(true)}
           onClose={back}
         >
           {warnings}
@@ -250,6 +267,8 @@ export function App() {
         >
           {warnings}
         </RulesPage>
+      ) : place?.page === 'dice' ? (
+        <DicePage pool={pool} setPool={setPool}>{warnings}</DicePage>
       ) : place?.page === 'backup' ? (
         <BackupPage data={data} setData={setData} onBackup={onBackup}>{warnings}</BackupPage>
       ) : (

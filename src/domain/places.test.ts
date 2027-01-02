@@ -9,6 +9,7 @@ describe('places', () => {
 
   it('keeps pages and adventures right below the main menu', () => {
     expect(pathTo({ page: 'backup' })).toEqual([{ page: 'backup' }])
+    expect(pathTo({ page: 'dice' })).toEqual([{ page: 'dice' }])
     expect(pathTo({ adventure: 'a' })).toEqual([{ adventure: 'a' }])
   })
 

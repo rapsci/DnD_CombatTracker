@@ -1,6 +1,6 @@
 import { SRD_INDEX, type Ref } from './srd'
 
-export type Page = 'monsters' | 'rules' | 'backup'
+export type Page = 'monsters' | 'rules' | 'dice' | 'backup'
 
 /** Abschnitte von Rules, ohne Angabe gilt der erste */
 export const RULE_SECTIONS = ['screen', 'rules', 'spells', 'items', 'gear', 'hazards'] as const

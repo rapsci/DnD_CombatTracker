@@ -2,7 +2,7 @@ import { useEffect, useRef, type Ref } from 'react'
 
 interface Props {
   label: string
-  /** Button links oben, z. B. zurück zum vorigen Eintrag */
+  /** links oben, z. B. zurück zum vorigen Eintrag oder ein Titel */
   back?: React.ReactNode
   bodyRef?: Ref<HTMLDivElement>
   onClose: () => void

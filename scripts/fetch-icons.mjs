@@ -38,6 +38,7 @@ const ICONS = {
   book: 'delapouite/spell-book',
   backup: 'lorc/locked-chest',
   rules: 'lorc/scroll-unfurled',
+  dice: 'delapouite/dice-twenty-faces-twenty',
   spell: 'lorc/fireball',
   item: 'lorc/gem-pendant',
   gear: 'delapouite/light-backpack',

@@ -10,7 +10,7 @@ import { CombatsArea } from './CombatsArea'
 import { Icon } from './Icon'
 import { PartyPanel } from './LibraryPanels'
 import { LootArea } from './LootArea'
-import { SearchButton } from './MainBar'
+import { DiceButton, SearchButton } from './MainBar'
 import { NotesArea } from './NotesArea'
 import { NpcsArea } from './NpcsArea'
 import { QuestsArea } from './QuestsArea'
@@ -32,6 +32,7 @@ interface Props {
   onArea: (area?: Area, focus?: string) => void
   onOpen: (encounterId: string) => void
   onSearch: () => void
+  onDice: () => void
   onClose: () => void
   /** Warnungen der App, stehen unter der Kopfzeile */
   children: React.ReactNode
@@ -39,7 +40,7 @@ interface Props {
 
 /** Ein Adventure: Übersicht oder einer seiner Bereiche, dazu die Leiste zum Wechseln */
 export function AdventureView({
-  adventure, ownMonsters, area, focus, jumps, setAdventure, ended, onEnded, onArea, onOpen, onSearch, onClose, children,
+  adventure, ownMonsters, area, focus, jumps, setAdventure, ended, onEnded, onArea, onOpen, onSearch, onDice, onClose, children,
 }: Props) {
   const wide = useWide()
   const areas = [undefined, ...AREAS].map((id) => ({
@@ -70,7 +71,7 @@ export function AdventureView({
         <div className="where">
           <button onClick={onClose}><span aria-hidden="true">‹</span> {area ? 'Overview' : 'Adventures'}</button>
           <h1 title={adventure.name}>{area && !wide ? AREA_INFO[area].title : adventure.name}</h1>
-          {!wide && <SearchButton onClick={onSearch} />}
+          {!wide && <div className="finds"><DiceButton onClick={onDice} /><SearchButton onClick={onSearch} /></div>}
         </div>
         {wide && (
           <nav className="areas" aria-label={adventure.name}>
