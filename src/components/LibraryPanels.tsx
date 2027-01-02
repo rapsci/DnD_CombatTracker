@@ -343,12 +343,12 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
               </li>
             ))}
           </ul>
+          {fight && (
+            <button className="primary" disabled={!group.members.some(missing)} onClick={() => add(group.members)}>
+              Add whole group
+            </button>
+          )}
           <div className="row">
-            {fight && (
-              <button className="primary" disabled={!group.members.some(missing)} onClick={() => add(group.members)}>
-                Add whole group
-              </button>
-            )}
             <button
               aria-expanded={resting && canRest} disabled={!canRest} title="Enter the HP the players rolled"
               onClick={() => setResting(!resting)}
