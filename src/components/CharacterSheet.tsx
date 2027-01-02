@@ -1,7 +1,7 @@
 import { useContext, useState } from 'react'
 import { titleCase } from '../domain/identity'
 import {
-  classFeaturesOf, editSheet, hitDiceOf, preparedOf, proficiencyOf, setUse, setUsed, spellDcOf, toggleInspired, usesOf,
+  classFeaturesOf, editSheet, hitDiceOf, preparedOf, proficiencyOf, setUse, setUsed, spellDcOf, usesOf,
 } from '../domain/sheet'
 import type { Attack, Feature, KnownSpell, PartyMember, Sheet } from '../domain/types'
 import { Abilities } from './Abilities'
@@ -102,16 +102,13 @@ export function CharacterSheet({ member, change }: Props) {
       <div className="sheet-parts">
         <section>
           {head('tokens', 'Power tokens')}
-          <div className="row inspiration">
-            <button aria-pressed={!!member.inspired} onClick={() => change(toggleInspired)}>
-              {member.inspired ? 'Has Heroic Inspiration' : 'No Heroic Inspiration'}
-            </button>
-            <button className="chip rules" onClick={() => openLookup({ kind: 'rule', name: 'Heroic Inspiration' })}>What is this?</button>
-          </div>
           {editing === 'tokens' ? (
             <UsesForm member={member} onChange={change} onRemove={(name) => remove(name, (m) => setUse(m, name, null))} />
           ) : (
-            <UseTokens member={member} uses={[...uses, ...(dice ? [dice] : [])]} onUsed={(name, used) => change((m) => setUsed(m, name, used))} />
+            <UseTokens
+              member={member} uses={[...uses, ...(dice ? [dice] : [])]} onInspired={change}
+              onUsed={(name, used) => change((m) => setUsed(m, name, used))}
+            />
           )}
           {(!member.class || !member.level) && (
             <p className="hint">Set class and level to get the spell slots and tokens of the class. Their number grows with the level.</p>

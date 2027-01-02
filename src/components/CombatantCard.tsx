@@ -3,7 +3,7 @@ import { crOf } from '../domain/challenge'
 import * as combat from '../domain/combat'
 import { effectRef, isBuff } from '../domain/conditions'
 import { creatureTypeOf, describe, healthState, roleOf, titleCase } from '../domain/identity'
-import { setUsed, toggleInspired, usesOf } from '../domain/sheet'
+import { setUsed, usesOf } from '../domain/sheet'
 import type { StatBlock } from '../domain/srd'
 import {
   CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type Combat, type Combatant, type Condition, type Counter,
@@ -247,12 +247,10 @@ export function CombatantCard({ c, state, member, changeMember, change, next, op
           )}
 
           {member && (
-            <div className="powers">
-              <button className="inspired" aria-pressed={!!member.inspired} onClick={() => changeMember(toggleInspired)}>
-                {member.inspired ? 'Has Heroic Inspiration' : 'No Heroic Inspiration'}
-              </button>
-              <UseTokens compact member={member} uses={usesOf(member)} onUsed={(name, used) => changeMember((m) => setUsed(m, name, used))} />
-            </div>
+            <UseTokens
+              compact member={member} uses={usesOf(member)} onInspired={changeMember}
+              onUsed={(name, used) => changeMember((m) => setUsed(m, name, used))}
+            />
           )}
 
           {c.counters && (

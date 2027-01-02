@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { ruleOf, type Use } from '../domain/sheet'
+import { ruleOf, toggleInspired, type Use } from '../domain/sheet'
 import type { PartyMember } from '../domain/types'
 import { Lookup } from './Lookup'
 
@@ -14,15 +14,29 @@ interface Props {
   member: PartyMember
   uses: Use[]
   onUsed: (name: string, used: number) => void
+  onInspired: (fn: typeof toggleInspired) => void
   /** ohne Auffüllregel, im Kampf zählt nur, was da ist */
   compact?: boolean
 }
 
-/** Power Tokens: ein heller Stein je verfügbarem Einsatz. Antippen gibt einen aus, ein leerer kommt zurück. Der Name erklärt ihn. */
-export function UseTokens({ member, uses, onUsed, compact }: Props) {
+/** Power Tokens: ein heller Stein je verfügbarem Einsatz. Antippen gibt einen aus, ein leerer kommt zurück. Der Name erklärt ihn. Heroic Inspiration steht immer oben. */
+export function UseTokens({ member, uses, onUsed, onInspired, compact }: Props) {
   const openLookup = useContext(Lookup)
   return (
     <ul className="uses">
+      <li role="group" aria-label={`Heroic Inspiration, ${member.inspired ? 1 : 0} of 1 left`}>
+        <span className="entry">
+          <button className="link named" title="What is this?" onClick={() => openLookup({ kind: 'rule', name: 'Heroic Inspiration' })}>Heroic Inspiration</button>
+          {!compact && <small>1 token rerolls a die, stays on a rest</small>}
+        </span>
+        <span className="pips">
+          <button
+            className={member.inspired ? 'pip' : 'pip spent'} title={member.inspired ? 'Use' : 'Give'}
+            aria-label={`${member.inspired ? 'Use' : 'Give'} Heroic Inspiration`}
+            onClick={() => onInspired(toggleInspired)}
+          />
+        </span>
+      </li>
       {uses.filter((u) => u.max > 0).map((u) => {
         const left = u.max - u.used
         const rule = ruleOf(member, u.name)
