@@ -47,9 +47,9 @@ export function MainBar({ place, adventures, attention, onGo, onSearch }: Props)
     <>
       <header className="mainbar">
         <div>
-          <button className="brand" aria-label="DnD Combat Tracker, main menu" onClick={() => onGo(null)}>
+          <button className="brand" aria-label="Dungeonal, main menu" onClick={() => onGo(null)}>
             <Icon name="dragon" />
-            <span>DnD Combat Tracker</span>
+            <span>Dungeonal</span>
           </button>
           {wide && (
             <nav className="sections" aria-label="Main">

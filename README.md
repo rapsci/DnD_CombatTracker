@@ -1,4 +1,6 @@
-# DnD Combat Tracker
+# Dungeonal
+
+Combat and campaign tracker for the DM, 5E compatible.
 
     npm install
     npm run dev

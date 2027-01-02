@@ -1,5 +1,5 @@
 {
-  "name": "dnd-combat-tracker",
+  "name": "dungeonal",
   "version": "1.0.0",
   "scripts": {
     "dev": "vite",

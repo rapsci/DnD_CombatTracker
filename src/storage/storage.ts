@@ -9,6 +9,7 @@ import {
   type PartyMember, type Template,
 } from '../domain/types'
 
+// Die Schlüssel tragen noch den ersten Namen der App. Umbenannt wären alle gespeicherten Daten verloren.
 export const STORAGE_KEY = 'dnd-combat-tracker'
 export const BACKUP_KEY = 'dnd-combat-tracker-unreadable'
 export const VERSION = 3
@@ -209,7 +210,7 @@ function parse(text: string): AppData {
       return { adventures: migrateV1(v as unknown as DataV1), monsters }
     }
   }
-  throw new Error('Not a combat tracker file')
+  throw new Error('Not a Dungeonal file')
 }
 
 export function load(storage: Pick<Storage, 'getItem' | 'setItem'>): { data: AppData; warning?: string } {

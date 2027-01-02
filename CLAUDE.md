@@ -1,8 +1,9 @@
-# DnD CombatTracker
+# Dungeonal
 
 Combat-Tracker für DnD im Browser, für den Spielleiter (DM). Muss am Handy und am PC gut funktionieren.
 
 ## Entscheidungen
+- Name: Dungeonal. „DnD“ und „D&D“ nie in den Namen nehmen (Marke von Wizards of the Coast), erlaubt ist laut SRD der Zusatz „5E compatible“. Die Schlüssel im localStorage, der Cache-Name in `scripts/sw.js`, das Repository und die Adresse tragen noch den alten Namen. Die Schlüssel nie umbenennen, sonst sind alle Daten weg.
 - Nur der DM benutzt die App. Keine Spieleransicht.
 - Der DM leitet zum ersten Mal DnD, mit dem Starter-Set „Heroes of the Borderlands“ (Level 1 bis 3). Alles muss ohne Regelwissen verständlich sein: vom Blatt abschreiben statt Regeln kennen, Begriffe antippbar erklären.
 - Start immer im Main Menu mit allen Adventures. Jedes Adventure ist getrennt: eigene Encounters, beliebig viele Party-Gruppen, eigener Loot, Quests, NPCs und Notizen. Eigene Monster und das Backup gelten für alle Adventures und haben eigene Seiten.

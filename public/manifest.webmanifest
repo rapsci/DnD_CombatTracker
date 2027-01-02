@@ -1,7 +1,7 @@
 {
-  "name": "DnD Combat Tracker",
-  "short_name": "Combat Tracker",
-  "description": "Combat tracker for the DM",
+  "name": "Dungeonal",
+  "short_name": "Dungeonal",
+  "description": "Combat and campaign tracker for the DM, 5E compatible",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
