@@ -304,6 +304,7 @@ body:has(.toast.removed:not(:empty)) .toast:not(.removed) { display: none; }
 .actions .amount { width: 72px; flex: 1 1 60px; }
 .actions.secondary button { min-height: 40px; }
 .actions.secondary .remove { margin-left: auto; }
+.break { display: none; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { min-height: 40px; font-weight: 400; }
 .saves { display: grid; gap: 4px; }
@@ -465,6 +466,7 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .hp > span { display: grid; justify-items: end; }
   .hp-label { display: none; }
   .actions.secondary { gap: 5px; }
+  .break { display: block; flex-basis: 100%; }
   .actions.secondary button { padding: 0 7px; }
 }
 

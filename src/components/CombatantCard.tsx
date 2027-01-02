@@ -325,12 +325,16 @@ export function CombatantCard({ c, state, level, change, next, onCard, defenses,
               <button aria-label="Move down (tie)" onClick={() => change((s) => combat.move(s, c.id, 1))}>↓</button>
             )}
             {state.round > 0 && (
-              <button
-                aria-pressed={!!c.reacted} title="Used until the start of its next turn"
-                onClick={() => change((s) => combat.toggleReaction(s, c.id))}
-              >
-                Reaction
-              </button>
+              <>
+                {/* am Handy eine eigene Zeile mit Remove, sonst stünde das dort allein */}
+                <span className="break" />
+                <button
+                  aria-pressed={!!c.reacted} title="Used until the start of its next turn"
+                  onClick={() => change((s) => combat.toggleReaction(s, c.id))}
+                >
+                  Reaction
+                </button>
+              </>
             )}
             <button className="remove" onClick={() => change((s) => combat.removeCombatant(s, c.id))}>Remove</button>
           </div>
