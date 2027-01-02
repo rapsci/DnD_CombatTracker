@@ -91,7 +91,10 @@ export function QuestsArea({ adventure, focus, setAdventure, changeLoot, onLoot 
                     setAdventure((a) => reopenQuest(a, q.id))
                     setResult(null)
                   }}
-                  onDelete={() => confirm(`Delete the quest "${q.name}"?`) && setAdventure((a) => deleteQuest(a, q.id))}
+                  onDelete={() =>
+                    confirm(`Delete the quest "${q.name}"?${hiddenAt(lootOf(adventure), 'quest', q.id).length ? ' Its treasure stays under Loot.' : ''}`) &&
+                    setAdventure((a) => deleteQuest(a, q.id))
+                  }
                 />
               ))}
             </ul>

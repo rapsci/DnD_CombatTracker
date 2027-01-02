@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { deleteTreasure, findTreasures, lootOf, pocketText, saveTreasure } from '../domain/loot'
+import { questsOf } from '../domain/quests'
 import type { Adventure, Treasure } from '../domain/types'
 import type { ChangeLoot } from './PocketView'
 import { TreasureDialog } from './TreasureDialog'
@@ -66,11 +67,13 @@ function TreasureCard({ adventure, treasure, linked, focused, onFound, onEdit, o
   const { name, note, found } = treasure
   const card = useReveal<HTMLLIElement>(focused)
   const encounter = linked && adventure.encounters.find((e) => e.id === treasure.encounter)
+  const quest = linked && questsOf(adventure).find((q) => q.id === treasure.quest)
   return (
     <li ref={card} className="panel treasure">
       <div className="entry">
         <strong>{name}</strong>
         {encounter && <small>After {encounter.name}</small>}
+        {quest && <small>Reward for {quest.name}</small>}
       </div>
       <p>{pocketText(treasure) || <small>Empty</small>}</p>
       {note && <small className="text">{note}</small>}
