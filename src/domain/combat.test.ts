@@ -3,7 +3,7 @@ import { newAdventure } from './adventures'
 import {
   addCombatants, addCounter, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat, enemiesDown,
   expiryRound, failSave, heal, keepConcentration, missingInitiative, move, nextTurn, previousTurn, removeCombatant, removeCondition, removeCounter,
-  sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, standing, toTemplate,
+  sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, standing, toggleReaction, toTemplate,
   upNext,
 } from './combat'
 import { addEncounter, newEncounter } from './encounters'
@@ -172,6 +172,16 @@ describe('repeated saves', () => {
     const scared = nextTurn(setCondition(start, b, 'Frightened', { rounds: 1, save }))
     expect(fear(scared)).toMatchObject({ rounds: 1, saveDue: true })
     expect(byName(nextTurn(scared), 'B').conditions).toEqual([])
+  })
+})
+
+describe('reactions', () => {
+  it('come back at the start of the own turn', () => {
+    const start = nextTurn(three())
+    const used = toggleReaction(start, byName(start, 'C').id)
+    expect(byName(nextTurn(used), 'C').reacted).toBe(true)
+    expect(byName(nextTurn(nextTurn(used)), 'C')).not.toHaveProperty('reacted')
+    expect(toggleReaction(used, byName(start, 'C').id)).toEqual(start)
   })
 })
 

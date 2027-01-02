@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newAdventure } from './adventures'
 import {
   addCombatants, addCounter, damage, damageMany, editCombatant, emptyCombat, failSave, heal, keepConcentration, move, nextTurn,
-  previousTurn, removeCombatant, removeCondition, setCondition, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp,
+  previousTurn, removeCombatant, removeCondition, setCondition, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, toggleReaction,
 } from './combat'
 import { addEncounter, newEncounter } from './encounters'
 import { applyCombat, describeChange, redo, undo } from './history'
@@ -83,6 +83,7 @@ describe('description of a change', () => {
     ['End Hold on Goblin 1', caster, removeCondition(caster, g1, 'Hold')],
     ['Concentration save of Mira', damage(caster, mira, 1), keepConcentration(damage(caster, mira, 1), mira)],
     ['Notes of Mira', c, setNote(c, mira, 'hidden')],
+    ['Reaction of Goblin 2', running, toggleReaction(running, g2)],
     ['Failed save of Goblin 1', turn, failSave(turn, g1, 'Frightened')],
     ['End Frightened on Goblin 1', turn, removeCondition(turn, g1, 'Frightened')],
     ['Uses of Goblin 1', c, addCounter(c, g1, { name: 'Recharge', max: 1 })],

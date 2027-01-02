@@ -104,6 +104,8 @@ export interface Combatant extends Template {
   tempHp: number
   conditions: Condition[]
   deathSaves: { successes: number; failures: number }
+  /** Reaction verbraucht, bis zum Anfang des eigenen Zuges */
+  reacted?: true
   /** offene CON saves, einer pro Treffer; fehlt = keine */
   concentrationDcs?: number[]
 }

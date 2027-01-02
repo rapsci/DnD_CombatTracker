@@ -81,6 +81,7 @@ const KINDS: [matches: (...pair: Pair) => boolean, label: (pairs: Pair[]) => str
     (p) => `End ${extra(p[0][0].conditions, p[0][1].conditions)!.name} on ${who(p)}`,
   ],
   [(a, b) => !same(a.concentrationDcs, b.concentrationDcs), (p) => `Concentration save of ${who(p)}`],
+  [(a, b) => a.reacted !== b.reacted, (p) => `Reaction of ${who(p)}`],
   [(a, b) => !same(a.note, b.note), (p) => `Notes of ${who(p)}`],
   [(a, b) => !same(a.counters, b.counters), (p) => `Uses of ${who(p)}`],
 ]

@@ -67,7 +67,7 @@ const isCombatant = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && (v.initiative === null || isNum(v.initiative)) &&
   isOptionalNum(v.roll) && (v.memberId === undefined || isStr(v.memberId)) &&
   isNum(v.hp) && isNum(v.tempHp) && listOf(v.conditions, isCondition) &&
-  isDeathSaves(v.deathSaves) &&
+  isDeathSaves(v.deathSaves) && isOptional(v.reacted, [true]) &&
   (v.concentrationDcs === undefined || listOf(v.concentrationDcs, isNum))
 
 const isDefeated = (v: unknown) =>

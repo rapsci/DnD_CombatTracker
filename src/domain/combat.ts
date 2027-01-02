@@ -225,7 +225,7 @@ const refresh = (c: Combatant, k: Counter): Counter =>
 
 /** Auch ein Save am Ende des Zuges steht schon ab seinem Anfang da, sonst käme die Frage erst, wenn der nächste dran ist. */
 const startTurn = (combat: Combat, id: string): Combat =>
-  update(tick(combat, id, 'start'), id, (c) => ({
+  update(tick(combat, id, 'start'), id, ({ reacted: _, ...c }) => ({
     ...c,
     ...(c.counters ? { counters: c.counters.map((k) => refresh(c, k)) } : {}),
     conditions: takesTurns(c) ? c.conditions.map((k) => (k.save ? { ...k, saveDue: true } : k)) : c.conditions,
@@ -468,6 +468,10 @@ export const setCondition = (combat: Combat, id: string, name: string, options: 
 
 export const removeCondition = (combat: Combat, id: string, name: string): Combat =>
   update(combat, id, (c) => ({ ...c, conditions: c.conditions.filter((k) => k.name !== name) }))
+
+/** Hakt die Reaction ab oder gibt sie zurück. */
+export const toggleReaction = (combat: Combat, id: string): Combat =>
+  update(combat, id, ({ reacted, ...c }) => (reacted ? c : { ...c, reacted: true }))
 
 /** Der Save dieses Zuges ist misslungen, der Effekt bleibt. Geschafft heißt removeCondition. */
 export const failSave = (combat: Combat, id: string, name: string): Combat =>

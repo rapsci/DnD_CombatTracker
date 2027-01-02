@@ -324,6 +324,14 @@ export function CombatantCard({ c, state, level, change, next, onCard, defenses,
             {combat.canMove(state, c.id, 1) && (
               <button aria-label="Move down (tie)" onClick={() => change((s) => combat.move(s, c.id, 1))}>↓</button>
             )}
+            {state.round > 0 && (
+              <button
+                aria-pressed={!!c.reacted} title="Used until the start of its next turn"
+                onClick={() => change((s) => combat.toggleReaction(s, c.id))}
+              >
+                Reaction
+              </button>
+            )}
             <button className="remove" onClick={() => change((s) => combat.removeCombatant(s, c.id))}>Remove</button>
           </div>
 
@@ -387,8 +395,9 @@ function Summary({ c, level, expanded, next }: { c: Combatant; level?: number; e
         {!expanded && dying === 'dying' && (
           <small>Death saves: {successes} passed, {failures} failed</small>
         )}
-        {!expanded && c.conditions.length > 0 && (
+        {!expanded && (c.conditions.length > 0 || c.reacted) && (
           <span className="tags">
+            {c.reacted && <span className="tag">Reaction used</span>}
             {c.conditions.map((k) => (
               <span key={k.name} className={isBuff(k.name) ? 'tag buff' : 'tag'}>
                 {k.name}{k.level !== undefined && ` ${k.level}`}{k.rounds !== undefined && ` (${k.rounds})`}
