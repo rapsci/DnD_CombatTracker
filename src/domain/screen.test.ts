@@ -20,6 +20,14 @@ describe('DM screen', () => {
     expect(saves).not.toContain('###')
   })
 
+  it('sorts the skills by ability', () => {
+    const part = DM_SCREEN.find((panel) => panel.title === 'Skills')!.parts[0]
+    const rows = partText(text(part.rule), part).split('\n').slice(2).map((row) => row.split('|').map((cell) => cell.trim()))
+    expect(rows).toHaveLength(18)
+    expect([...new Set(rows.map((row) => row[2]))]).toEqual(['Strength', 'Dexterity', 'Intelligence', 'Wisdom', 'Charisma'])
+    expect(rows.slice(0, 4).map((row) => row[1])).toEqual(['Athletics', 'Acrobatics', 'Sleight of Hand', 'Stealth'])
+  })
+
   it('drops references to the book and links the actions', () => {
     expect(partText(text('Dim Light'), { rule: 'Dim Light', first: true })).toBe('An area with Dim Light is Lightly Obscured.')
     expect(partText(text('Actions'), { rule: 'Actions', table: 'Actions', links: true })).toContain('| [[Dash]] |')

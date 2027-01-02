@@ -1,4 +1,4 @@
-import { refOf } from './srd'
+import { ABILITIES, refOf } from './srd'
 
 /** Ein Stück einer Regel. Ohne table und section gilt der ganze Text mit dem Namen der Regel davor. */
 export interface Part {
@@ -13,6 +13,8 @@ export interface Part {
   fold?: true
   /** die erste Spalte der Tabelle verweist auf die Regeln */
   links?: true
+  /** Zeilen nach der Ability in der zweiten Spalte, in der Reihenfolge des Charakterbogens */
+  byAbility?: true
 }
 
 const fold = (...rules: string[]): Part[] => rules.map((rule) => ({ rule, fold: true }))
@@ -37,7 +39,7 @@ export const DM_SCREEN: { title: string; parts: Part[] }[] = [
     ],
   },
   { title: 'Cover', parts: [{ rule: 'Cover (Combat)', table: 'Cover' }] },
-  { title: 'Skills', parts: [{ rule: 'Skill Proficiencies', table: 'Skills' }] },
+  { title: 'Skills', parts: [{ rule: 'Skill Proficiencies', table: 'Skills', byAbility: true }] },
   { title: 'Concentration', parts: [{ rule: 'Concentration' }] },
   {
     title: 'Death saving throws',
@@ -68,10 +70,18 @@ export const DM_SCREEN: { title: string; parts: Part[] }[] = [
 
 const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/** Zeilen mit derselben Ability behalten ihre Reihenfolge */
+function sortByAbility(table: string): string {
+  const [head, line, ...rows] = table.split('\n')
+  const rank = (row: string) => ABILITIES.findIndex((a) => row.split('|')[2].trim().toUpperCase().startsWith(a))
+  return [head, line, ...rows.sort((a, b) => rank(a) - rank(b))].join('\n')
+}
+
 /** Text dieses Stücks, leer = im Regeltext nicht gefunden */
-export function partText(text: string, { table, section, first, links }: Part): string {
+export function partText(text: string, { table, section, first, links, byAbility }: Part): string {
   if (table) {
     const found = new RegExp(`^\\*\\*${escaped(table)}\\*\\*\\n+((?:\\|.*\\n?)+)`, 'm').exec(text)?.[1].trim() ?? ''
+    if (byAbility && found) return sortByAbility(found)
     return links ? found.replace(/^\| ([^|]+) \|/gm, (row, name) => (refOf(name, 'rule') ? `| [[${name}]] |` : row)) : found
   }
   if (section) {
