@@ -1,7 +1,7 @@
 import { Fragment, useContext, useRef, useState } from 'react'
 import {
-  addGroup, addXp, deleteGroup, deleteMember, downState, isDead, longRest, needsRest, newGroup, renameGroup, saveMember,
-  updateAdventure,
+  addGroup, addXp, canRecover, deleteGroup, deleteMember, downState, isDead, longRest, needsRest, newGroup, renameGroup, saveMember,
+  shortRest, updateAdventure,
 } from '../domain/adventures'
 import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
@@ -161,6 +161,40 @@ function GroupXp({ group, setAdventure }: Pick<PartyProps, 'setAdventure'> & { g
   )
 }
 
+/** Trägt ein, was die Spieler mit ihren Hit Dice erwürfelt haben */
+function ShortRest({ members, onApply, onCancel }: {
+  members: PartyMember[]
+  onApply: (healed: { id: string; hp: number }[]) => void
+  onCancel: () => void
+}) {
+  const [rolled, setRolled] = useState<{ id: string; text: string }[]>([])
+  const textOf = (id: string) => rolled.find((r) => r.id === id)?.text ?? ''
+  const healed = rolled.map(({ id, text }) => ({ id, hp: Math.trunc(Number(text)) || 0 })).filter((h) => h.hp > 0)
+  return (
+    <form
+      className="panel-inline"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (healed.length) onApply(healed)
+      }}
+    >
+      <small>HP regained from Hit Point Dice</small>
+      <div className="row rest-fields">
+        {members.map((m) => (
+          <NumberField
+            key={m.id} label={`${m.name} (${m.hp}/${m.maxHp})`} value={textOf(m.id)} placeholder="0"
+            onChange={(text) => setRolled([...rolled.filter((r) => r.id !== m.id), { id: m.id, text }])}
+          />
+        ))}
+      </div>
+      <div className="row">
+        <button type="submit" className="primary" disabled={!healed.length}>Apply short rest</button>
+        <button type="button" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
+  )
+}
+
 interface MembersProps extends Omit<PartyProps, 'adventure' | 'member'> {
   group: PartyGroup
   onDelete: (m: PartyMember) => void
@@ -183,8 +217,12 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
   const [scores, setScores] = useState<Partial<Record<Score, string>>>({})
   const nameInput = useRef<HTMLInputElement>(null)
 
+  const [resting, setResting] = useState(false)
+
   const missing = (p: PartyMember) => !fight || !isInCombat(fight.encounter.combat, p)
   const add = (members: PartyMember[]) => fight?.change((s) => members.reduce(addMember, s))
+
+  const canRest = group.members.every(missing) && group.members.some(canRecover)
 
   const edited = group.members.find((p) => p.id === editing)
   const sameName = group.members.find((p) => p.name === name.trim())
@@ -312,6 +350,12 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
               </button>
             )}
             <button
+              aria-expanded={resting && canRest} disabled={!canRest} title="Enter the HP the players rolled"
+              onClick={() => setResting(!resting)}
+            >
+              Short rest
+            </button>
+            <button
               disabled={!group.members.every(missing) || !group.members.some(needsRest)}
               onClick={() =>
                 confirm(`Long rest: restore all HP of "${group.name}" and lower exhaustion by 1?${group.members.some(isDead) ? ' The dead stay dead.' : ''}`) &&
@@ -321,8 +365,17 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
               Long rest
             </button>
           </div>
+          {resting && canRest && (
+            <ShortRest
+              members={group.members.filter(canRecover)} onCancel={() => setResting(false)}
+              onApply={(healed) => {
+                setAdventure((a) => shortRest(a, group.id, healed))
+                setResting(false)
+              }}
+            />
+          )}
           <small className="hint">
-            HP and exhaustion carry over from combat. {group.members.every(missing) ? '' : 'Long rest is available after the combat or while it is paused.'}
+            HP and exhaustion carry over from combat. {group.members.every(missing) ? '' : 'Resting is available after the combat or while it is paused.'}
           </small>
           <GroupXp group={group} setAdventure={setAdventure} />
         </div>

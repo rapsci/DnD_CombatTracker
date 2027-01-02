@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addAdventure, addGroup, addXp, deleteAdventure, deleteGroup, deleteMember, downState, longRest, needsRest, newAdventure,
-  mergeData, newGroup, renameGroup, saveMember, updateAdventure,
+  mergeData, newGroup, renameGroup, saveMember, shortRest, updateAdventure,
 } from './adventures'
 import {
   addCombatants, addMember, damage, deathState, emptyCombat, heal, removeCondition, setCondition, setDeathSaves, setTempHp,
@@ -148,6 +148,19 @@ describe('HP between combats', () => {
     expect(hpOf(a)).toEqual([undefined, 1])
     a = fight(a, (c) => damage(c, id, 6))
     expect(hpOf(a)).toEqual([15, undefined])
+  })
+
+  it('rise in a short rest by what was rolled, but not for the unconscious', () => {
+    const group = newGroup('Party', [
+      { ...aria, hp: 5, tempHp: 2, exhaustion: 1 }, { ...member('2', 'Borin'), hp: 15 }, member('3', 'Cade'),
+      { ...member('4', 'Mira'), hp: 0, deathSaves: { successes: 3, failures: 0 } },
+    ])
+    const a = { ...start, parties: [group] }
+    const rested = shortRest(a, group.id, ['1', '2', '3', '4'].map((id) => ({ id, hp: 8 }))).parties[0].members
+    expect(rested[0]).toMatchObject({ hp: 13, tempHp: 2, exhaustion: 1 })
+    expect(rested[1]).toEqual(member('2', 'Borin'))
+    expect(rested.slice(2)).toEqual(group.members.slice(2))
+    expect(shortRest(a, group.id, [{ id: '1', hp: -3 }]).parties).toEqual(a.parties)
   })
 
   it('keep exhaustion, which a long rest lowers by one', () => {

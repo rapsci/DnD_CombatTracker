@@ -305,6 +305,7 @@ body:has(.toast.removed:not(:empty)) .toast:not(.removed) { display: none; }
 .actions.secondary button { min-height: 40px; }
 .actions.secondary .remove { margin-left: auto; }
 .break { display: none; }
+.rest-fields { display: grid; grid-template-columns: 1fr 1fr; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { min-height: 40px; font-weight: 400; }
 .saves { display: grid; gap: 4px; }

@@ -205,6 +205,19 @@ export const longRest = (adventure: Adventure, groupId: string): Adventure =>
     members: g.members.map((m) => (isDead(m) ? m : withState(m, m.maxHp, 0, (m.exhaustion ?? 0) - 1))),
   }))
 
+/** Nach den Regeln braucht man für eine Rast mindestens 1 HP, und nur Verletzte gewinnen etwas. */
+export const canRecover = (m: PartyMember): boolean => m.hp !== undefined && m.hp > 0
+
+/** Die am Tisch erwürfelten HP. Temp HP und Exhaustion bleiben bei einem Short rest, wie sie sind. */
+export const shortRest = (adventure: Adventure, groupId: string, healed: { id: string; hp: number }[]): Adventure =>
+  updateGroup(adventure, groupId, (g) => ({
+    ...g,
+    members: g.members.map((m) => {
+      const hp = healed.find((h) => h.id === m.id)?.hp ?? 0
+      return hp > 0 && canRecover(m) ? withState(m, m.hp! + hp, m.tempHp ?? 0, m.exhaustion ?? 0) : m
+    }),
+  }))
+
 /** Ob ein Long rest bei diesem Charakter etwas ändert */
 export const needsRest = (m: PartyMember): boolean => !isDead(m) && (m.hp !== undefined || !!m.tempHp || !!m.exhaustion)
 
