@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { awardXp, pendingAward } from '../domain/encounters'
 import { levelUpOf } from '../domain/levels'
+import { findTreasures, hiddenAt, lootOf, merge, emptyPocket, pocketText } from '../domain/loot'
 import type { Adventure, Encounter } from '../domain/types'
 import { count, membersOf, nameList, number } from './text'
 
@@ -8,17 +9,21 @@ interface ToastProps {
   adventure: Adventure
   encounter: Encounter
   setAdventure: (fn: (a: Adventure) => Adventure) => void
-  onShowParty: () => void
+  onArea: (area: 'party' | 'loot') => void
   onClose: () => void
 }
 
-/** Bietet nach dem Kampf die XP an und sagt danach, wer aufsteigt. Später geht beides noch am Encounter und im Party-Reiter. */
-export function AwardToast({ adventure, encounter, setAdventure, onShowParty, onClose }: ToastProps) {
-  const [step, setStep] = useState<'offer' | 'awarded'>('offer')
-  const award = step === 'offer' ? pendingAward(adventure, encounter) : null
-  const rising = step === 'awarded'
+/**
+ * Bietet nach dem Kampf die XP an, sagt, wer aufsteigt, und bietet dann den Loot an. Später geht alles noch am Encounter,
+ * in der Party und unter Loot.
+ */
+export function AwardToast({ adventure, encounter, setAdventure, onArea, onClose }: ToastProps) {
+  const [step, setStep] = useState<'xp' | 'level' | 'loot' | 'found'>('xp')
+  const award = step === 'xp' ? pendingAward(adventure, encounter) : null
+  const rising = step === 'level'
     ? membersOf(adventure, encounter.awarded?.members ?? []).filter((m) => levelUpOf(m) !== null)
     : []
+  const treasures = hiddenAt(lootOf(adventure), 'encounter', encounter.id)
   return (
     <div className="toast" role="status">
       {award ? (
@@ -29,30 +34,61 @@ export function AwardToast({ adventure, encounter, setAdventure, onShowParty, on
             )}
           </span>
           <div className="row">
-            <button onClick={onClose}>Not now</button>
+            <button onClick={() => setStep('loot')}>Not now</button>
             <button
               className="primary"
               onClick={() => {
                 setAdventure((a) => awardXp(a, encounter.id))
-                setStep('awarded')
+                setStep('level')
               }}
             >
               Award XP
             </button>
           </div>
         </>
-      ) : rising.length > 0 && (
+      ) : rising.length > 0 ? (
         <>
           <span><strong>Level up:</strong> {nameList(rising)}</span>
+          <div className="row">
+            <button onClick={() => setStep('loot')}>Close</button>
+            <button
+              onClick={() => {
+                onArea('party')
+                setStep('loot')
+              }}
+            >
+              Show party
+            </button>
+          </div>
+        </>
+      ) : step === 'found' ? (
+        <>
+          <span><strong>The loot is ready to hand out</strong></span>
           <div className="row">
             <button onClick={onClose}>Close</button>
             <button
               onClick={() => {
-                onShowParty()
+                onArea('loot')
                 onClose()
               }}
             >
-              Show party
+              Hand out
+            </button>
+          </div>
+        </>
+      ) : treasures.length > 0 && (
+        <>
+          <span><strong>Loot: {nameList(treasures)}</strong> <small>{pocketText(treasures.reduce(merge, emptyPocket))}</small></span>
+          <div className="row">
+            <button onClick={onClose}>Not now</button>
+            <button
+              className="primary"
+              onClick={() => {
+                setAdventure((a) => ({ ...a, loot: findTreasures(lootOf(a), treasures.map((t) => t.id)) }))
+                setStep('found')
+              }}
+            >
+              Found
             </button>
           </div>
         </>

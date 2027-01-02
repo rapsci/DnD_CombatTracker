@@ -1,5 +1,6 @@
 import type { Reward } from '../domain/challenge'
 import { DIFFICULTIES, type Difficulty } from '../domain/levels'
+import { allMembers } from '../domain/adventures'
 import type { Adventure } from '../domain/types'
 
 /** "1 encounter", "2 encounters" */
@@ -30,4 +31,4 @@ export const budgetText = ({ budgets }: Difficulty) =>
 export const nameList = (list: { name: string }[]) => list.map((m) => m.name).join(', ')
 
 export const membersOf = (adventure: Adventure, ids: string[]) =>
-  adventure.parties.flatMap((g) => g.members).filter((m) => ids.includes(m.id))
+  allMembers(adventure).filter((m) => ids.includes(m.id))

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { rewardOf } from '../domain/challenge'
 import { baseName, sideOf, standing } from '../domain/combat'
 import {
@@ -6,6 +6,7 @@ import {
   resumeEncounter, statusOf, takeBackXp, updateEncounter,
 } from '../domain/encounters'
 import { difficultyOf } from '../domain/levels'
+import { findTreasures, hiddenAt, lootOf, pocketText } from '../domain/loot'
 import type { Adventure, Encounter } from '../domain/types'
 import { Icon } from './Icon'
 import { count, membersOf, nameList, number, xpText } from './text'
@@ -95,6 +96,8 @@ function EncounterCard({ adventure, encounter, focused, setAdventure, onOpen }: 
   const enemies = combat.combatants.filter((c) => sideOf(c) === 'enemy').length + (combat.defeated?.length ?? 0)
   const kinds = countByName(monsters)
   const rating = status === 'prepared' && difficultyOf(adventure, combat)?.rating
+  const treasures = hiddenAt(lootOf(adventure), 'encounter', id).length
+  const loot = treasures > 0 && ` · ${count(treasures, 'treasure')}`
 
   const rename = () => {
     const next = prompt('Rename encounter', name)?.trim()
@@ -116,11 +119,11 @@ function EncounterCard({ adventure, encounter, focused, setAdventure, onOpen }: 
       >
         <strong>{name}</strong>
         {finished ? (
-          <small>{count(combat.round, 'round')} · <b className="xp">{xpText(rewardOf(combat, xpForAll))}</b></small>
+          <small>{count(combat.round, 'round')} · <b className="xp">{xpText(rewardOf(combat, xpForAll))}</b>{loot}</small>
         ) : status === 'running' ? (
-          <small>Round {combat.round} · {standing(combat, 'enemy').length} of {enemies} {enemies === 1 ? 'enemy' : 'enemies'} standing</small>
+          <small>Round {combat.round} · {standing(combat, 'enemy').length} of {enemies} {enemies === 1 ? 'enemy' : 'enemies'} standing{loot}</small>
         ) : (
-          <small>{monsters.length ? count(monsters.length, 'monster') : 'No monsters yet'}{rating && ` · ${rating}`}</small>
+          <small>{monsters.length ? count(monsters.length, 'monster') : 'No monsters yet'}{rating && ` · ${rating}`}{loot}</small>
         )}
         {kinds.length > 0 && (
           <span className="tokens">
@@ -145,6 +148,7 @@ function EncounterCard({ adventure, encounter, focused, setAdventure, onOpen }: 
           encounter={encounter}
           onAward={() => setAdventure((a) => awardXp(a, id))}
           onTakeBack={() => setAdventure((a) => takeBackXp(a, id))}
+          onFound={(ids) => setAdventure((a) => ({ ...a, loot: findTreasures(lootOf(a), ids) }))}
           onCountAll={() =>
             setAdventure((a) => updateEncounter(a, id, ({ xpForAll: all, ...e }) => (all ? e : { ...e, xpForAll: true })))}
           onResume={resume}
@@ -185,11 +189,13 @@ interface DetailsProps {
   encounter: Encounter
   onAward: () => void
   onTakeBack: () => void
+  /** mit den IDs der Schätze */
+  onFound: (ids: string[]) => void
   onCountAll: () => void
   onResume: () => void
 }
 
-function FinishedDetails({ adventure, encounter, onAward, onTakeBack, onCountAll, onResume }: DetailsProps) {
+function FinishedDetails({ adventure, encounter, onAward, onTakeBack, onFound, onCountAll, onResume }: DetailsProps) {
   const { combat, xpForAll, awarded } = encounter
   const award = pendingAward(adventure, encounter)
   const remaining = standing(combat, 'enemy')
@@ -197,6 +203,8 @@ function FinishedDetails({ adventure, encounter, onAward, onTakeBack, onCountAll
     ...combat.combatants.filter((c) => sideOf(c) === 'enemy' && !remaining.includes(c)), ...(combat.defeated ?? []),
   ]
   const characters = combat.combatants.filter((c) => c.kind === 'pc')
+  const treasures = lootOf(adventure).treasures.filter((t) => t.encounter === encounter.id)
+  const hidden = treasures.filter((t) => !t.found).map((t) => t.id)
   return (
     <div className="details">
       <dl>
@@ -209,6 +217,12 @@ function FinishedDetails({ adventure, encounter, onAward, onTakeBack, onCountAll
         {awarded && (
           <><dt>Awarded</dt><dd>{number(awarded.each)} XP each to {nameList(membersOf(adventure, awarded.members)) || 'deleted characters'}</dd></>
         )}
+        {treasures.map((t) => (
+          <Fragment key={t.id}>
+            <dt>Loot</dt>
+            <dd>{t.name}: {pocketText(t) || 'empty'}{t.found && ' (found)'}</dd>
+          </Fragment>
+        ))}
       </dl>
       {remaining.length > 0 && (
         <label className="check">
@@ -219,6 +233,7 @@ function FinishedDetails({ adventure, encounter, onAward, onTakeBack, onCountAll
       <div className="row">
         {award && <button className="primary" onClick={onAward}>Award XP</button>}
         {awarded && <button onClick={onTakeBack}>Take back XP</button>}
+        {hidden.length > 0 && <button className="primary" onClick={() => onFound(hidden)}>Found loot</button>}
         <button onClick={onResume}>Resume</button>
       </div>
     </div>

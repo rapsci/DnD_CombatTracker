@@ -149,6 +149,51 @@ export interface PartyGroup {
   members: PartyMember[]
 }
 
+/** Münzen je Sorte, fehlt = keine */
+export type Coins = Partial<Record<'pp' | 'gp' | 'ep' | 'sp' | 'cp', number>>
+
+export interface LootItem {
+  id: string
+  name: string
+  /** fehlt = 1 */
+  count?: number
+  /** Eintrag im SRD, dessen Beschreibung gilt, auch wenn der Name geändert wurde */
+  entry?: { kind: 'item' | 'gear'; name: string }
+  /** Wert eines Stücks in Kupfer; fehlt = unbekannt */
+  worth?: number
+  note?: string
+  attuned?: true
+}
+
+export interface Pocket {
+  coins: Coins
+  items: LootItem[]
+}
+
+/** Vorbereiteter Loot. Gefunden bleibt er als Erinnerung stehen, sein Inhalt liegt dann im Vorrat. */
+export interface Treasure extends Pocket {
+  id: string
+  name: string
+  note?: string
+  /** ID des Encounters, nach dem es ihn gibt */
+  encounter?: string
+  /** ID der Quest, deren Belohnung er ist */
+  quest?: string
+  found?: true
+}
+
+/**
+ * Liegt am Adventure und nicht am Charakter, sonst käme er mit in den Kampf und damit in jeden Undo-Stand. carried ist
+ * eine Liste, damit IDs aus importierten Dateien nie Schlüssel eines Objekts werden.
+ */
+export interface Loot {
+  /** gehört der Gruppe, noch nicht verteilt */
+  stash: Pocket
+  carried: (Pocket & { member: string })[]
+  /** ältester zuerst */
+  treasures: Treasure[]
+}
+
 /** In sich geschlossen: Gruppen und Encounters gehören nur zu diesem Adventure */
 export interface Adventure {
   id: string
@@ -156,6 +201,8 @@ export interface Adventure {
   parties: PartyGroup[]
   /** ältester zuerst, beendete rücken ans Ende */
   encounters: Encounter[]
+  /** fehlt = keiner, siehe lootOf */
+  loot?: Loot
 }
 
 export interface AppData {

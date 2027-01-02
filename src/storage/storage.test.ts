@@ -3,7 +3,7 @@ import { newAdventure, newGroup } from '../domain/adventures'
 import { addCombatants, addMember, damage, emptyCombat, setCondition } from '../domain/combat'
 import { newEncounter } from '../domain/encounters'
 import type { StatBlock } from '../domain/srd'
-import type { Adventure, AppData, Encounter } from '../domain/types'
+import type { Adventure, AppData, Encounter, Loot } from '../domain/types'
 import {
   BACKUP_KEY, backupOverdue, daysSinceExport, deserialize, emptyData, load, markExport, readForeign, save, serialize, STORAGE_KEY,
   unreadableText,
@@ -239,6 +239,27 @@ describe('storage', () => {
     const text = serialize(data)
     expect(deserialize(text)).toEqual(data)
     expect(() => deserialize(text.replace('"cr":"0"', '"cr":"99"'))).toThrow()
+  })
+
+  it('keeps loot and rejects amounts that are broken or out of range', () => {
+    const loot: Loot = {
+      stash: { coins: { gp: 340, cp: 2 }, items: [{ id: 'i1', name: 'Idol', count: 2, worth: 2500, note: 'heavy' }] },
+      carried: [{ member: 'p1', coins: {}, items: [{ id: 'i2', name: 'My ring', entry: { kind: 'item', name: 'Ring of Warmth' }, attuned: true }] }],
+      treasures: [{ id: 't1', name: 'Chest', note: 'trapped', encounter: 'e1', found: true, coins: { pp: 1 }, items: [] }],
+    }
+    const data = withAdventure({})
+    data.adventures[0].loot = loot
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    const broken = [
+      ['"gp":340', '"gp":-340'], ['"gp":340', '"gp":1e99'], ['"gp":340', '"gp":0.5'], ['"gp":340', '"gp":"340"'],
+      ['"count":2', '"count":0'], ['"worth":2500', '"worth":-1'], ['"kind":"item"', '"kind":"html"'],
+      ['"member":"p1"', '"member":1'], ['"found":true', '"found":"yes"'], ['"carried":[', '"carried":{"__proto__":[],"x":['],
+    ]
+    for (const [from, to] of broken) {
+      expect(text).toContain(from)
+      expect(() => deserialize(text.replace(from, to)), to).toThrow()
+    }
   })
 
   it('remembers when the last backup was made', () => {

@@ -8,6 +8,7 @@ import {
 import { endEncounter } from '../domain/encounters'
 import { applyCombat, describeChange, redo, undo } from '../domain/history'
 import { difficultyOf, memberOf, type Difficulty } from '../domain/levels'
+import { lootOf } from '../domain/loot'
 import { cardOf, saveMonster } from '../domain/monsters'
 import type { Adventure, AppData, Combat, Encounter, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
@@ -19,6 +20,7 @@ import { PartyPanel } from './LibraryPanels'
 import { TargetBar, type Share } from './TargetBar'
 import { budgetText, count, number, xpText } from './text'
 import { Token } from './Token'
+import { TreasureList } from './TreasureList'
 import { useShortcuts } from './useShortcuts'
 import { useWakeLock } from './useWakeLock'
 import { useWide } from './useWide'
@@ -31,6 +33,7 @@ const TABS = [
   ['add', 'Add', 'monster'],
   ['party', 'Party', 'hero'],
   ['card', 'Stat block', 'book'],
+  ['loot', 'Loot', 'loot'],
 ] as const
 type Tab = (typeof TABS)[number][0]
 /** Am Handy steht der Kampf im eigenen Reiter und der Stat Block öffnet sich darüber, am PC steht beides nebeneinander. */
@@ -269,6 +272,16 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
           </div>
           <div className="group party">
             <PartyPanel adventure={adventure} setAdventure={setAdventure} fight={{ encounter, change }} />
+          </div>
+          <div className="group loot">
+            <section className="panel">
+              <h2>Loot</h2>
+              <p className="hint">What the group finds here. It is offered when the combat ends.</p>
+              <TreasureList
+                adventure={adventure} only={{ encounter: encounter.id }}
+                change={(fn) => setAdventure((a) => ({ ...a, loot: fn(lootOf(a)) }))}
+              />
+            </section>
           </div>
           {wide && (
             <div className="group card-view">

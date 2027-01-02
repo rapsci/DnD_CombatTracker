@@ -1,11 +1,14 @@
+import { useState } from 'react'
+import { lootOf } from '../domain/loot'
 import { AREAS, type Area } from '../domain/places'
-import type { Adventure, Encounter } from '../domain/types'
+import type { Adventure, Encounter, Loot } from '../domain/types'
 import { AdventureHub } from './AdventureHub'
 import { AREA_INFO } from './areas'
 import { AwardToast } from './AwardToast'
 import { CombatsArea } from './CombatsArea'
 import { Icon } from './Icon'
 import { PartyPanel } from './LibraryPanels'
+import { LootArea } from './LootArea'
 import { SearchButton } from './MainBar'
 import { useWide } from './useWide'
 
@@ -39,6 +42,22 @@ export function AdventureView({
   }))
   const shared = { adventure, focus, setAdventure }
 
+  /** Loot vor und nach der letzten Änderung. Hat ihn seitdem etwas anderes geändert, lässt sie sich nicht mehr zurücknehmen. */
+  const [last, setLast] = useState<{ before?: Loot; after: Loot } | null>(null)
+  const changeLoot = (fn: (loot: Loot) => Loot) => {
+    const before = adventure.loot
+    const after = fn(lootOf(adventure))
+    if (after === lootOf(adventure)) return
+    setAdventure((a) => ({ ...a, loot: a.loot === before ? after : fn(lootOf(a)) }))
+    setLast({ before, after })
+  }
+  const undoLoot = last && last.after === adventure.loot
+    ? () => {
+      setAdventure((a) => ({ ...a, loot: last.before }))
+      setLast(null)
+    }
+    : undefined
+
   return (
     <div className="app overview" data-tab="main">
       <header className="head">
@@ -60,13 +79,14 @@ export function AdventureView({
       {ended && (
         <AwardToast
           key={ended.id} adventure={adventure} encounter={ended} setAdventure={setAdventure}
-          onShowParty={() => onArea('party')} onClose={onEnded}
+          onArea={onArea} onClose={onEnded}
         />
       )}
 
       <main key={`${area}/${jumps}`}>
         {area === 'combats' ? <CombatsArea {...shared} onOpen={onOpen} />
           : area === 'party' ? <PartyPanel adventure={adventure} setAdventure={setAdventure} member={focus} />
+          : area === 'loot' ? <LootArea adventure={adventure} focus={focus} change={changeLoot} onUndo={undoLoot} />
           : <AdventureHub adventure={adventure} onArea={onArea} onOpen={onOpen} />}
       </main>
 

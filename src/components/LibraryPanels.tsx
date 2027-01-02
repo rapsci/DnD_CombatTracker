@@ -6,6 +6,7 @@ import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
 import { titleCase } from '../domain/identity'
 import { levelUpOf, MAX_LEVEL, totalXpOf, xpAtLevel, xpForLevel } from '../domain/levels'
+import { lootOf } from '../domain/loot'
 import {
   CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type Encounter, type PartyGroup, type PartyMember,
 } from '../domain/types'
@@ -34,6 +35,7 @@ export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProp
   const [selected, setSelected] = useState(() => parties.find((g) => g.members.some((m) => m.id === member))?.id)
   const [groupName, setGroupName] = useState('')
   const group = parties.find((g) => g.id === selected) ?? parties[0]
+  const hasLoot = (m: PartyMember) => lootOf(adventure).carried.some((p) => p.member === m.id)
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -68,7 +70,7 @@ export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProp
               className="remove"
               aria-label={`Delete group ${group.name}`}
               onClick={() =>
-                confirm(`Delete group "${group.name}" and its characters?`) &&
+                confirm(`Delete group "${group.name}" and its characters?${group.members.some(hasLoot) ? LOOT_STAYS : ''}`) &&
                 setAdventure((a) => deleteGroup(a, group.id))
               }
             >
@@ -76,7 +78,7 @@ export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProp
             </button>
           </div>
           {/* key leert das Formular beim Wechsel, sonst landet ein Charakter in der falschen Gruppe */}
-          <GroupMembers key={group.id} group={group} setAdventure={setAdventure} fight={fight} />
+          <GroupMembers key={group.id} group={group} hasLoot={hasLoot} setAdventure={setAdventure} fight={fight} />
         </>
       ) : (
         <small className="hint">Create a group to add characters.</small>
@@ -91,6 +93,8 @@ export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProp
     </section>
   )
 }
+
+const LOOT_STAYS = ' Their coins and items go to the shared loot.'
 
 const LEVELS = Array.from({ length: MAX_LEVEL }, (_, i) => String(i + 1))
 
@@ -141,7 +145,12 @@ function GroupXp({ group, setAdventure }: Pick<PartyProps, 'setAdventure'> & { g
   )
 }
 
-function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventure' | 'member'> & { group: PartyGroup }) {
+interface MembersProps extends Omit<PartyProps, 'adventure' | 'member'> {
+  group: PartyGroup
+  hasLoot: (m: PartyMember) => boolean
+}
+
+function GroupMembers({ group, hasLoot, setAdventure, fight }: MembersProps) {
   /** ID des Charakters, der gerade bearbeitet wird; null = das Formular legt einen neuen an */
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -257,7 +266,7 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
                   className="remove"
                   aria-label={`Delete ${p.name}`}
                   onClick={() =>
-                    confirm(`Delete ${p.name} from ${group.name}?`) &&
+                    confirm(`Delete ${p.name} from ${group.name}?${hasLoot(p) ? LOOT_STAYS : ''}`) &&
                     setAdventure((a) => deleteMember(a, group.id, p.id))
                   }
                 >

@@ -1,6 +1,7 @@
-import { downState } from '../domain/adventures'
+import { allMembers, downState } from '../domain/adventures'
 import { statusOf } from '../domain/encounters'
 import { levelUpOf } from '../domain/levels'
+import { coinsText, isEmpty, lootOf } from '../domain/loot'
 import { AREAS, type Area } from '../domain/places'
 import type { Adventure } from '../domain/types'
 import { AREA_INFO } from './areas'
@@ -24,8 +25,8 @@ function combatLines({ encounters }: Adventure): Lines {
     : ['No encounters yet']
 }
 
-function partyLines({ parties }: Adventure): Lines {
-  const members = parties.flatMap((g) => g.members)
+function partyLines(adventure: Adventure): Lines {
+  const members = allMembers(adventure)
   const levels = members.flatMap((m) => m.level ?? [])
   const [low, high] = [Math.min(...levels), Math.max(...levels)]
   const rising = members.filter((m) => levelUpOf(m) !== null).length
@@ -38,7 +39,16 @@ function partyLines({ parties }: Adventure): Lines {
     : ['No characters yet']
 }
 
-const LINES: Record<Area, (a: Adventure) => Lines> = { combats: combatLines, party: partyLines }
+function lootLines(adventure: Adventure): Lines {
+  const { stash, treasures } = lootOf(adventure)
+  const prepared = treasures.filter((t) => !t.found).length
+  return [
+    isEmpty(stash) ? 'Nothing to hand out' : 'To hand out:', coinsText(stash.coins),
+    stash.items.length > 0 && count(stash.items.length, 'item'), prepared > 0 && `${count(prepared, 'treasure')} prepared`,
+  ]
+}
+
+const LINES: Record<Area, (a: Adventure) => Lines> = { combats: combatLines, party: partyLines, loot: lootLines }
 
 /** Einstieg ins Adventure: laufende Kämpfe zum Weiterspielen, darunter eine Kachel mit dem Stand jedes Bereichs */
 export function AdventureHub({ adventure, onArea, onOpen }: Props) {

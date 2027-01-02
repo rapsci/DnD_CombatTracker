@@ -1,6 +1,7 @@
 import { deathState, exhaustionOf, type DeathState } from './combat'
 import { newId } from './id'
 import { MAX_LEVEL, xpForLevel } from './levels'
+import { returnLoot } from './loot'
 import { saveMonster } from './monsters'
 import type { Adventure, AppData, Combat, Combatant, Encounter, PartyGroup, PartyMember } from './types'
 
@@ -10,6 +11,8 @@ export const newGroup = (name: string, members: PartyMember[] = []): PartyGroup 
 export const newAdventure = (name: string): Adventure => ({
   id: newId(), name, parties: [newGroup('Party')], encounters: [],
 })
+
+export const allMembers = (adventure: Adventure): PartyMember[] => adventure.parties.flatMap((g) => g.members)
 
 export const addAdventure = (data: AppData, adventure: Adventure): AppData => ({
   ...data,
@@ -49,7 +52,7 @@ export const renameGroup = (adventure: Adventure, id: string, name: string): Adv
   updateGroup(adventure, id, (g) => ({ ...g, name }))
 
 export const deleteGroup = (adventure: Adventure, id: string): Adventure => ({
-  ...adventure,
+  ...returnLoot(adventure, adventure.parties.find((g) => g.id === id)?.members ?? []),
   parties: adventure.parties.filter((g) => g.id !== id),
 })
 
@@ -143,6 +146,10 @@ export const downState = (m: PartyMember): DeathState | 'down' | null =>
 
 export const isDead = (m: PartyMember): boolean => downState(m) === 'dead'
 
+/** Wer etwas bekommt, solange der DM nichts anderes wählt: die Lebenden der ersten Gruppe, die Charaktere hat */
+export const usualRecipients = ({ parties }: Adventure): string[] =>
+  parties.find((g) => g.members.length)?.members.filter((m) => !isDead(m)).map((m) => m.id) ?? []
+
 /** Überträgt HP, Temp HP, Exhaustion und Death Saves aus dem Kampf zu den Charakteren. */
 export function syncParty(adventure: Adventure, combat: Combat): Adventure {
   const fighting = new Map(combat.combatants.map((c) => [c.memberId, c]))
@@ -180,4 +187,7 @@ export const longRest = (adventure: Adventure, groupId: string): Adventure =>
 export const needsRest = (m: PartyMember): boolean => !isDead(m) && (m.hp !== undefined || !!m.tempHp || !!m.exhaustion)
 
 export const deleteMember = (adventure: Adventure, groupId: string, memberId: string): Adventure =>
-  updateGroup(adventure, groupId, (g) => ({ ...g, members: g.members.filter((p) => p.id !== memberId) }))
+  updateGroup(
+    returnLoot(adventure, allMembers(adventure).filter((m) => m.id === memberId)),
+    groupId, (g) => ({ ...g, members: g.members.filter((p) => p.id !== memberId) }),
+  )

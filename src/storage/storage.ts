@@ -1,6 +1,7 @@
 import { fillDeathSaves, newAdventure, newGroup } from '../domain/adventures'
 import { newEncounter } from '../domain/encounters'
 import { MAX_LEVEL } from '../domain/levels'
+import { COINS, MAX_AMOUNT } from '../domain/loot'
 import {
   CHALLENGE_RATINGS, CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type Encounter,
   type PartyMember, type Template,
@@ -89,8 +90,31 @@ const isEncounter = (v: unknown) =>
   isOptional(v.finished, [true]) && isOptional(v.xpForAll, [true]) &&
   (v.awarded === undefined || isAward(v.awarded))
 
+/** Dateien können von überall kommen: nur ganze Zahlen ab 0, mit denen sich noch genau rechnen lässt */
+const isAmount = (v: unknown) => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= MAX_AMOUNT
+const isOptionalAmount = (v: unknown) => v === undefined || isAmount(v)
+
+const isLootItem = (v: unknown) =>
+  isObj(v) && isStr(v.id) && isStr(v.name) && isOptionalAmount(v.count) && v.count !== 0 && isOptionalAmount(v.worth) &&
+  isOptionalStr(v.note) && isOptional(v.attuned, [true]) &&
+  (v.entry === undefined || (isObj(v.entry) && isStr(v.entry.name) && ['item', 'gear'].includes(v.entry.kind as string)))
+
+const isPocket = (v: unknown): v is Obj => {
+  if (!isObj(v) || !isObj(v.coins)) return false
+  const { coins } = v
+  return COINS.every((c) => isOptionalAmount(coins[c])) && listOf(v.items, isLootItem)
+}
+
+const isTreasure = (v: unknown) =>
+  isPocket(v) && isStr(v.id) && isStr(v.name) && isOptionalStr(v.note) && isOptionalStr(v.encounter) &&
+  isOptionalStr(v.quest) && isOptional(v.found, [true])
+
+const isLoot = (v: unknown) =>
+  isObj(v) && isPocket(v.stash) && listOf(v.carried, (p) => isPocket(p) && isStr(p.member)) && listOf(v.treasures, isTreasure)
+
 const isAdventure = (v: unknown) =>
-  isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.parties, isGroup) && listOf(v.encounters, isEncounter)
+  isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.parties, isGroup) && listOf(v.encounters, isEncounter) &&
+  (v.loot === undefined || isLoot(v.loot))
 
 /** Bis Version 2 gab es einen einzigen Kampf, Encounters waren Listen von Monstern. */
 interface OldCombat extends Pick<Encounter, 'combat' | 'history' | 'redo'> {

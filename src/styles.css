@@ -128,6 +128,27 @@ button.remove { color: #f8a497; }
 .tiles .icon { width: 36px; margin-bottom: 6px; color: var(--gold); }
 .tiles strong { font: 500 1.6rem/1.1 var(--display); }
 .tiles small { font-weight: 400; font-size: 0.95rem; }
+/* Loot */
+.overview .title h2 { flex: 1; }
+.pockets { display: grid; gap: 10px; align-items: start; }
+.pocket { display: grid; gap: 12px; }
+.purse { font: 700 1.3rem/1.2 var(--serif); font-variant-numeric: lining-nums; }
+.pocket-head { display: flex; gap: 12px; align-items: center; padding: 0; background: none; text-align: left; }
+.pocket-head small { font-weight: 400; }
+.coin-fields input { padding: 0 6px; }
+.items { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.items > li { border-bottom: 1px solid var(--line); }
+.item { display: flex; gap: 10px; align-items: center; width: 100%; min-height: 48px; padding: 6px 0; border-radius: 0; background: none; text-align: left; }
+.item small { font-weight: 400; }
+.more { flex: none; font-size: 1.4rem; color: var(--muted); }
+.item-actions, .items .form { display: grid; gap: 10px; padding: 4px 0 14px; }
+.item-actions .actions button { min-height: 40px; }
+.start { justify-self: start; }
+.side .treasures { display: grid; gap: 10px; }
+.treasures .treasure { gap: 8px; padding: 14px 16px; }
+.treasure .actions { margin-top: 4px; }
+.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.found summary { min-height: 44px; align-content: center; color: var(--muted); cursor: pointer; }
 .members, .roster { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .new-encounter { align-items: end; }
 .new-encounter button { flex: none; }
@@ -313,7 +334,8 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 /* Immer nur die Werkzeuge des gewählten Reiters */
 [data-tab='add'] .group:not(.add),
 [data-tab='party'] .group:not(.party),
-[data-tab='card'] .group:not(.card-view) { display: none; }
+[data-tab='card'] .group:not(.card-view),
+[data-tab='loot'] .group:not(.loot) { display: none; }
 
 /* Nachschlagen: Texte aus dem SRD */
 .article { display: grid; gap: 14px; align-content: start; min-width: 0; }
@@ -483,6 +505,8 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .areas [aria-current] { color: var(--gold); box-shadow: inset 0 -3px var(--gold); }
   .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
   .tiles button { min-height: 168px; padding: 20px; }
+  .overview .pocket > :is(.row, .form) { max-width: 560px; }
+  .pockets { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
   .overview .members { grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; }
   .overview .members > .form { align-content: start; }
   .overview .new-group, .overview .new-encounter { max-width: 560px; }
@@ -497,8 +521,8 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   /* Werkzeuge bleiben neben einer langen Kampfliste stehen und scrollen für sich */
   .side { position: sticky; top: calc(var(--mainbar) + 72px); align-self: start; display: flex; flex-direction: column; height: calc(100dvh - var(--mainbar) - 72px); }
   aside { flex: 1; min-height: 0; overflow-y: auto; }
-  .tabs { position: static; gap: 6px; padding: 16px 12px 0; background: none; border: 0; }
-  .tabs button { flex: 1 0 auto; white-space: nowrap; grid-auto-flow: column; justify-content: center; align-items: center; gap: 8px; min-height: 48px; border-radius: 4px; background: var(--raised); color: var(--text); font-size: 1rem; }
+  .tabs { position: static; gap: 5px; padding: 16px 12px 0; background: none; border: 0; }
+  .tabs button { flex: 1 0 auto; white-space: nowrap; grid-auto-flow: column; justify-content: center; align-items: center; gap: 6px; padding: 0 7px; min-height: 48px; border-radius: 4px; background: var(--raised); color: var(--text); font-size: 1rem; }
   .tabs button[aria-pressed='true'] { background: #6b4f22; box-shadow: none; color: #ffdf9e; }
 }
 
