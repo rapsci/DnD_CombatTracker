@@ -1,29 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { loadSrd } from '../storage/srd'
 import { SRD_MONSTERS } from './monsters'
-import { ABILITIES, modifierOf, type StatBlock } from './srd'
-import { parseStatBlock } from './statblock'
+import type { StatBlock } from './srd'
+import { parseStatBlock, statBlockText } from './statblock'
 
 const blocks = await loadSrd('statblocks')
-const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
 const plain = (text: string) => text.replace(/\*\*|_/g, '')
 
-/** So kommt eine Karte beim Kopieren an: ohne Auszeichnung, die Attribute zeilenweise */
-const asText = (name: string, b: StatBlock) => [
-  name, b.line, `AC ${b.ac} Initiative ${b.initiative}`, `HP ${b.hp}`, `Speed ${b.speed}`, 'Mod Save',
-  ...b.abilities.map(([score, save], i) => `${ABILITIES[i]}\t${score}\t${signed(modifierOf(score))}\t${signed(save)}`),
-  ...b.details.map(([label, text]) => `${label} ${text}`),
-  ...b.sections.flatMap((s) => [s.name, ...(s.intro ? [s.intro] : []), ...s.entries.map(([title, text]) => `${title}. ${plain(text)}`)]),
-].join('\n')
-
 const withoutMarks = (b: StatBlock): StatBlock => ({
-  ...b, sections: b.sections.map((s) => ({ ...s, entries: s.entries.map(([title, text]) => [title, plain(text)]) })),
+  ...b, details: b.details.map(([label, text]) => [label, plain(text)]), sections: b.sections.map((s) => ({ ...s, entries: s.entries.map(([title, text]) => [title, plain(text)]) })),
 })
 
 describe('parseStatBlock', () => {
   it('reads every stat block of the SRD from plain text', () => {
     for (const source of SRD_MONSTERS) {
-      const { monster, problems } = parseStatBlock(asText(source.name, blocks[source.name]))
+      const { monster, problems } = parseStatBlock(statBlockText(source.name, blocks[source.name]))
       const { stats, ...values } = monster
       // Druckfehler im SRD: 8,000 statt 8,400 XP. Die App leitet die XP aus der CR ab.
       if (source.name === 'Archmage') delete values.xp
@@ -36,7 +27,7 @@ describe('parseStatBlock', () => {
 
   it('sets the spells and rolls in italics again', () => {
     const wrong = SRD_MONSTERS.flatMap(({ name }) => {
-      const { stats } = parseStatBlock(asText(name, blocks[name])).monster
+      const { stats } = parseStatBlock(statBlockText(name, blocks[name])).monster
       const names = (b: StatBlock) => b.sections.flatMap((s) => s.entries.flatMap(([, text]) =>
         [...text.matchAll(/_([^_]+)_/g)].flatMap((m) => m[1].split(/,\s*/)).filter(Boolean)))
       const [got, want] = [names(stats!), names(blocks[name])]
@@ -113,7 +104,7 @@ Habitat: Underdark`
     const cut = (text: string) => text.replace(/(.{45,60}) /g, '$1\n')
     const shape = (b: StatBlock) => b.sections.map((s) => [s.name, s.entries.map(([name, text]) => [name, plain(text).replace(/\s+/g, ' ')])])
     const wrong = SRD_MONSTERS.filter(({ name }) => {
-      const { stats } = parseStatBlock(cut(asText(name, blocks[name]))).monster
+      const { stats } = parseStatBlock(cut(statBlockText(name, blocks[name]))).monster
       return JSON.stringify(shape(stats!)) !== JSON.stringify(shape(blocks[name]))
     })
     expect(wrong.map((m) => m.name)).toEqual([])
@@ -136,9 +127,43 @@ Slam. It hits.`)
   })
 
   it('takes XP only when they differ from the CR', () => {
-    const block = asText('Ogre', blocks.Ogre)
+    const block = statBlockText('Ogre', blocks.Ogre)
     expect(parseStatBlock(block.replace('XP 450', 'XP 700')).monster.xp).toBe(700)
     expect(parseStatBlock(block).monster.xp).toBeUndefined()
+  })
+
+  it('names entries without a description and keeps them when the text is edited', () => {
+    const { monster, problems } = parseStatBlock(`Bog Lurker
+Large Aberration, Neutral
+AC 15 Initiative +1 (11)
+HP 60 (8d10 + 16)
+Speed 20 ft.
+STR 16 +3 +3
+DEX 12 +1 +1
+CON 14 +2 +2
+INT 6 −2 −2
+WIS 10 +0 +0
+CHA 8 −1 −1
+Senses Passive Perception 10
+Languages None
+CR 3 (XP 700; PB +2)
+Actions
+Multiattack.
+Slap.
+Legendary Actions
+Legendary Action Uses: 3 (4 in Lair).
+Hop.`)
+    expect(problems).toEqual(['No description for Multiattack, Slap, Hop. Your source may only list the names.'])
+    const text = statBlockText('Bog Lurker', monster.stats!)
+    expect(parseStatBlock(text).monster).toEqual(monster)
+    const edited = parseStatBlock(text.replace('Slap.', 'Slap. Melee Attack Roll: +5, reach 10 ft. Hit: 7 (1d8 + 3) Bludgeoning damage.'))
+    expect(edited.problems[0]).toContain('No description for Multiattack, Hop.')
+    expect(edited.monster.stats!.sections[0].entries[1][1]).toContain('_Hit:_ 7 (1d8 + 3)')
+  })
+
+  it('reads the same card again from the text of an older layout', () => {
+    const { monster } = parseStatBlock(OLD)
+    expect(parseStatBlock(statBlockText(monster.name, monster.stats!)).monster).toEqual(monster)
   })
 
   it('says what is missing instead of guessing', () => {

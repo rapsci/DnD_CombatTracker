@@ -140,6 +140,16 @@ function readAbilities(head: string): { found: ([number, number] | undefined)[];
   return { found, rest }
 }
 
+const signed = (n: number) => (n < 0 ? `−${-n}` : `+${n}`)
+
+/** Die Karte als reiner Text, so wie man sie kopieren würde. parseStatBlock liest daraus wieder dieselbe Karte. */
+export const statBlockText = (name: string, b: StatBlock): string => [
+  name, b.line, `AC ${b.ac} Initiative ${b.initiative}`, `HP ${b.hp}`, `Speed ${b.speed}`,
+  ...b.abilities.map(([score, save], i) => `${ABILITIES[i]} ${score} ${signed(modifierOf(score))} ${signed(save)}`),
+  ...b.details.map(([label, text]) => `${label} ${text}`),
+  ...b.sections.flatMap((s) => [s.name, s.intro ?? '', ...s.entries.map(([title, text]) => `${title}. ${text}`)]),
+].map((line) => line.replace(/\*\*|_/g, '').trim()).filter(Boolean).join('\n')
+
 export function parseStatBlock(text: string): ParsedMonster {
   const problems: string[] = []
   let lines = normalized(text)
@@ -174,7 +184,7 @@ export function parseStatBlock(text: string): ParsedMonster {
   const missing = ABILITIES.filter((_, i) => !found[i])
   const abilities = found.map((a) => a ?? [10, 0]) as StatBlock['abilities']
   const dexterity = modifierOf(abilities[1][0])
-  const initiative = labels.get('Initiative') ?? `${dexterity < 0 ? '−' : '+'}${Math.abs(dexterity)} (${10 + dexterity})`
+  const initiative = labels.get('Initiative') ?? `${signed(dexterity)} (${10 + dexterity})`
   const challenge = labels.get('CR') ?? ''
   const proficiency = labels.get('PB')
   const sections = readSections(body.slice(split))
@@ -207,6 +217,8 @@ export function parseStatBlock(text: string): ParsedMonster {
   if (missing.length) problems.push(`No ability scores found for ${missing.join(', ')}. They show as 10.`)
   if (!cr) problems.push('No Challenge Rating found.')
   if (!sections.some((s) => s.name !== 'Traits')) problems.push('No actions found.')
+  const empty = sections.flatMap((s) => s.entries).filter(([, text]) => !text.trim()).map(([title]) => title)
+  if (empty.length) problems.push(`No description for ${empty.join(', ')}. Your source may only list the names.`)
   const unread = sections.find((s) => s.name === 'Traits' && s.intro)?.intro
   if (unread) problems.push(`Not sure where this belongs, it is under Traits: "${unread.slice(0, 80)}${unread.length > 80 ? '…' : ''}"`)
 

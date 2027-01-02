@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { crOf } from '../domain/challenge'
 import { creatureTypeOf } from '../domain/identity'
 import { findMonster, type Monster } from '../domain/monsters'
-import { parseStatBlock } from '../domain/statblock'
+import { parseStatBlock, statBlockText } from '../domain/statblock'
 import { CREATURE_TYPES, type ChallengeRating, type CreatureType } from '../domain/types'
 import { ChallengeFields, readXp } from './ChallengeFields'
 import { NumberField } from './NumberField'
@@ -24,8 +24,9 @@ const text = (n: number | undefined) => (n ? String(n) : '')
 export function AddMonsterDialog({ start, ownMonsters, onSave, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const pasteId = useId()
-  const [pasted, setPasted] = useState('')
-  const [problems, setProblems] = useState<string[]>([])
+  const [pasted, setPasted] = useState(() => (start?.stats ? statBlockText(start.name, start.stats) : ''))
+  /** zuletzt aus dem Text gelesen */
+  const [parsed, setParsed] = useState(() => (pasted ? parseStatBlock(pasted) : undefined))
   const [source, setSource] = useState<Monster | undefined>(start)
   const [name, setName] = useState(start?.name ?? '')
   const [ac, setAc] = useState(text(start?.ac))
@@ -40,22 +41,26 @@ export function AddMonsterDialog({ start, ownMonsters, onSave, onClose }: Props)
   const read = (value: string) => {
     setPasted(value)
     if (!value.trim()) {
-      setProblems([])
-      setSource(start)
+      setParsed(undefined)
+      setSource(start && { ...start, stats: undefined })
       return
     }
-    const { monster, problems } = parseStatBlock(value)
-    setProblems(problems)
+    const next = parseStatBlock(value)
+    const { monster } = next
+    const before = parsed?.monster
+    setParsed(next)
     setSource(monster)
-    setName(monster.name)
-    setAc(text(monster.ac))
-    setHp(text(monster.hp))
-    setInit(String(monster.init))
-    setType(monster.type ?? '')
-    setCr(monster.cr ?? '')
-    setXp(monster.xp?.toString() ?? '')
+    // Was sich im Text nicht geändert hat, bleibt stehen, auch wenn der DM daneben einen eigenen Wert eingetragen hat
+    if (monster.name !== before?.name) setName(monster.name)
+    if (monster.ac !== before?.ac) setAc(text(monster.ac))
+    if (monster.hp !== before?.hp) setHp(text(monster.hp))
+    if (monster.init !== before?.init) setInit(String(monster.init))
+    if (monster.type !== before?.type) setType(monster.type ?? '')
+    if (monster.cr !== before?.cr) setCr(monster.cr ?? '')
+    if (monster.xp !== before?.xp) setXp(monster.xp?.toString() ?? '')
   }
 
+  const problems = parsed?.problems ?? []
   const title = name.trim()
   const maxHp = Math.trunc(Number(hp))
   const ready = title !== '' && maxHp > 0
@@ -70,8 +75,9 @@ export function AddMonsterDialog({ start, ownMonsters, onSave, onClose }: Props)
     onSave({
       name: title, hp: maxHp, ac: Math.trunc(Number(ac)) || 0, init: Math.trunc(Number(init)) || 0,
       ...(type ? { type } : {}), ...(cr ? { cr } : {}), ...(points !== undefined ? { xp: points } : {}),
-      ...(source?.legendary ? { legendary: source.legendary } : {}), ...(source?.basedOn ? { basedOn: source.basedOn } : {}),
-      ...(source?.stats ? { stats: source.stats } : {}),
+      ...(source?.basedOn ? { basedOn: source.basedOn } : {}),
+      // immer angeben, sonst behält saveMonster, was im Text nicht mehr steht
+      legendary: source?.legendary, stats: source?.stats,
     }, renamed)
     dialog.current?.close()
   }
@@ -85,11 +91,11 @@ export function AddMonsterDialog({ start, ownMonsters, onSave, onClose }: Props)
         </div>
         <form className="sheet-body form" onSubmit={submit}>
           <label className="field" htmlFor={pasteId}>
-            <span>Paste a stat block{start?.stats ? ' to replace the current one' : ' (optional)'}</span>
+            <span>{start?.stats ? 'Stat block (change the text or paste a new one)' : 'Paste a stat block (optional)'}</span>
           </label>
           <textarea
             id={pasteId}
-            rows={pasted ? 4 : 7}
+            rows={start?.stats ? 10 : pasted ? 4 : 7}
             value={pasted}
             placeholder={'Copy the whole stat block, e.g. from D&D Beyond or a PDF, from the name down to the last action.'}
             onChange={(e) => read(e.target.value)}
