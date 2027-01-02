@@ -45,12 +45,12 @@ export function findAnything({ adventures, monsters }: AppData, query: string): 
       { kind: 'adventure', key: id, name: adventure, place: { adventure: id } },
       ...encounters.map((e): Hit => ({
         kind: 'encounter', key: `${id}/${e.id}`, name: e.name, adventure,
-        // Beendete lassen sich nicht öffnen, sie stehen in der Übersicht
-        place: e.finished ? { adventure: id } : { adventure: id, encounter: e.id },
+        // Beendete lassen sich nicht öffnen, sie klappen in der Liste auf
+        place: e.finished ? { adventure: id, area: 'combats', focus: e.id } : { adventure: id, encounter: e.id },
       })),
       ...parties.flatMap((g) => g.members).map((member): Hit => ({
         kind: 'character', key: `${id}/${member.id}`, name: member.name, adventure, member,
-        place: { adventure: id, member: member.id },
+        place: { adventure: id, area: 'party', focus: member.id },
       })),
     ]),
     ...monsters.map((monster): Hit => {

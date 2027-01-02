@@ -142,7 +142,7 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
     <div className="app" data-tab={tab}>
       <header className="head">
         <div className="where">
-          <button onClick={onClose}><span aria-hidden="true">‹</span> Encounters</button>
+          <button onClick={onClose}><span aria-hidden="true">‹</span> Combats</button>
           <h1 title={encounter.name}>{encounter.name}</h1>
           {!wide && endButton}
         </div>

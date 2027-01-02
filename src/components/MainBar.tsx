@@ -9,8 +9,6 @@ interface Section {
   name: string
   icon: IconName
   page?: Page
-  /** Name des Reiters am Handy, wenn er mehr enthält als am PC */
-  tab?: string
 }
 
 /** Bereiche der App. Ein neuer braucht hier einen Eintrag und in App eine Seite. */
@@ -18,11 +16,8 @@ const SECTIONS: Section[] = [
   { name: 'Adventures', icon: 'book' },
   { name: 'Monsters', icon: 'monster', page: 'monsters' },
   { name: 'Rules', icon: 'rules', page: 'rules' },
-  { name: 'Backup', icon: 'backup', page: 'backup', tab: 'More' },
+  { name: 'Backup', icon: 'backup', page: 'backup' },
 ]
-
-/** Geplant, am PC in der Leiste und am Handy unter "More" */
-export const PLANNED = ['Notes', 'NPCs', 'Loot']
 
 interface Props {
   place: Place
@@ -36,14 +31,14 @@ interface Props {
 /** Am PC die ganze Navigation oben, am Handy oben nur Name und Suche und die Bereiche als Reiter am unteren Rand. */
 export function MainBar({ place, adventures, attention, onGo, onSearch }: Props) {
   const wide = useWide()
-  const button = ({ name, icon, page, tab }: Section) => (
+  const button = ({ name, icon, page }: Section) => (
     <button
       key={name}
       aria-current={place?.page === page ? 'page' : undefined}
       onClick={() => onGo(page ? { page } : null)}
     >
       {!wide && <Icon name={icon} />}
-      {wide ? name : (tab ?? name)}
+      {name}
       {page === 'backup' && attention && <span className="dot"><span className="sr-only">needs attention</span></span>}
     </button>
   )
@@ -63,7 +58,6 @@ export function MainBar({ place, adventures, attention, onGo, onSearch }: Props)
                   {!s.page && adventures.length > 0 && <AdventureMenu place={place} adventures={adventures} onGo={onGo} />}
                 </div>
               ))}
-              {PLANNED.map((name) => <span key={name} className="planned">{name} <small>soon</small></span>)}
             </nav>
           )}
           <SearchButton onClick={onSearch} />

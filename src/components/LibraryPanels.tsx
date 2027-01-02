@@ -220,9 +220,9 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
   }
 
   return (
-    <>
+    <div className="members">
       {group.members.length > 0 && (
-        <>
+        <div className="roster">
           <ul className="list">
             {group.members.map((p) => (
               <li key={p.id}>
@@ -286,7 +286,7 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
             HP and exhaustion carry over from combat. {group.members.every(missing) ? '' : 'Long rest is available after the combat or while it is paused.'}
           </small>
           <GroupXp group={group} setAdventure={setAdventure} />
-        </>
+        </div>
       )}
       <form className="form" onSubmit={submit}>
         <label className="field">
@@ -318,6 +318,6 @@ function GroupMembers({ group, setAdventure, fight }: Omit<PartyProps, 'adventur
           {edited && <button type="button" onClick={clear}>Cancel</button>}
         </div>
       </form>
-    </>
+    </div>
   )
 }

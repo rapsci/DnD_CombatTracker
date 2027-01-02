@@ -25,8 +25,8 @@ describe('findAnything', () => {
     const place = (query: string) => findAnything(data, query)[0].place
     expect(place('the mire')).toEqual({ adventure: adventure.id })
     expect(place('mirror')).toEqual({ adventure: adventure.id, encounter: open.id })
-    expect(place('old mire')).toEqual({ adventure: adventure.id })
-    expect(place('mira')).toEqual({ adventure: adventure.id, member: 'm1' })
+    expect(place('old mire')).toEqual({ adventure: adventure.id, area: 'combats', focus: done.id })
+    expect(place('mira')).toEqual({ adventure: adventure.id, area: 'party', focus: 'm1' })
     expect(place('mire hag')).toEqual({ page: 'monsters', entry: 'Mire Hag' })
   })
 

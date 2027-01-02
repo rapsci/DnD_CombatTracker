@@ -1,0 +1,85 @@
+import { AREAS, type Area } from '../domain/places'
+import type { Adventure, Encounter } from '../domain/types'
+import { AdventureHub } from './AdventureHub'
+import { AREA_INFO } from './areas'
+import { AwardToast } from './AwardToast'
+import { CombatsArea } from './CombatsArea'
+import { Icon } from './Icon'
+import { PartyPanel } from './LibraryPanels'
+import { SearchButton } from './MainBar'
+import { useWide } from './useWide'
+
+interface Props {
+  adventure: Adventure
+  /** fehlt = Übersicht */
+  area?: Area
+  /** ID dessen, was im Bereich offen sein soll, z. B. nach der Suche */
+  focus?: string
+  /** ändert sich bei jedem Sprung, dann geht der Bereich neu auf */
+  jumps: number
+  setAdventure: (fn: (a: Adventure) => Adventure) => void
+  /** gerade beendet, seine XP werden angeboten */
+  ended?: Encounter
+  onEnded: () => void
+  onArea: (area?: Area) => void
+  onOpen: (encounterId: string) => void
+  onSearch: () => void
+  onClose: () => void
+  /** Warnungen der App, stehen unter der Kopfzeile */
+  children: React.ReactNode
+}
+
+/** Ein Adventure: Übersicht oder einer seiner Bereiche, dazu die Leiste zum Wechseln */
+export function AdventureView({
+  adventure, area, focus, jumps, setAdventure, ended, onEnded, onArea, onOpen, onSearch, onClose, children,
+}: Props) {
+  const wide = useWide()
+  const areas = [undefined, ...AREAS].map((id) => ({
+    id, ...(id ? AREA_INFO[id] : { title: 'Overview', icon: 'book' as const }),
+  }))
+  const shared = { adventure, focus, setAdventure }
+
+  return (
+    <div className="app overview" data-tab="main">
+      <header className="head">
+        <div className="where">
+          <button onClick={onClose}><span aria-hidden="true">‹</span> {area ? 'Overview' : 'Adventures'}</button>
+          <h1 title={adventure.name}>{area && !wide ? AREA_INFO[area].title : adventure.name}</h1>
+          {!wide && <SearchButton onClick={onSearch} />}
+        </div>
+        {wide && (
+          <nav className="areas" aria-label={adventure.name}>
+            {areas.map(({ id, title }) => (
+              <button key={title} aria-current={id === area ? 'page' : undefined} onClick={() => onArea(id)}>{title}</button>
+            ))}
+          </nav>
+        )}
+      </header>
+
+      <div className="notices">{children}</div>
+      {ended && (
+        <AwardToast
+          key={ended.id} adventure={adventure} encounter={ended} setAdventure={setAdventure}
+          onShowParty={() => onArea('party')} onClose={onEnded}
+        />
+      )}
+
+      <main key={`${area}/${jumps}`}>
+        {area === 'combats' ? <CombatsArea {...shared} onOpen={onOpen} />
+          : area === 'party' ? <PartyPanel adventure={adventure} setAdventure={setAdventure} member={focus} />
+          : <AdventureHub adventure={adventure} onArea={onArea} onOpen={onOpen} />}
+      </main>
+
+      {!wide && (
+        <nav className="tabs" aria-label={adventure.name}>
+          {areas.map(({ id, title, icon }) => (
+            <button key={title} aria-current={id === area ? 'page' : undefined} onClick={() => onArea(id)}>
+              <Icon name={icon} />
+              {title}
+            </button>
+          ))}
+        </nav>
+      )}
+    </div>
+  )
+}

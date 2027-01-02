@@ -1,0 +1,71 @@
+import { downState } from '../domain/adventures'
+import { statusOf } from '../domain/encounters'
+import { levelUpOf } from '../domain/levels'
+import { AREAS, type Area } from '../domain/places'
+import type { Adventure } from '../domain/types'
+import { AREA_INFO } from './areas'
+import { Icon } from './Icon'
+import { count } from './text'
+
+interface Props {
+  adventure: Adventure
+  onArea: (area: Area) => void
+  onOpen: (encounterId: string) => void
+}
+
+/** Zeilen einer Kachel, die erste ist die wichtigste */
+type Lines = (string | false | undefined)[]
+
+function combatLines({ encounters }: Adventure): Lines {
+  const number = (status: string) => encounters.filter((e) => statusOf(e) === status).length
+  const [running, prepared, finished] = ['running', 'prepared', 'finished'].map(number)
+  return encounters.length
+    ? [running > 0 && `${running} in progress`, prepared > 0 && `${prepared} prepared`, finished > 0 && `${finished} finished`]
+    : ['No encounters yet']
+}
+
+function partyLines({ parties }: Adventure): Lines {
+  const members = parties.flatMap((g) => g.members)
+  const levels = members.flatMap((m) => m.level ?? [])
+  const [low, high] = [Math.min(...levels), Math.max(...levels)]
+  const rising = members.filter((m) => levelUpOf(m) !== null).length
+  const down = members.filter((m) => downState(m) !== null).length
+  return members.length
+    ? [
+      count(members.length, 'character'), levels.length > 0 && `Level ${low === high ? low : `${low}–${high}`}`,
+      rising > 0 && `${rising} can level up`, down > 0 && `${down} at 0 HP`,
+    ]
+    : ['No characters yet']
+}
+
+const LINES: Record<Area, (a: Adventure) => Lines> = { combats: combatLines, party: partyLines }
+
+/** Einstieg ins Adventure: laufende Kämpfe zum Weiterspielen, darunter eine Kachel mit dem Stand jedes Bereichs */
+export function AdventureHub({ adventure, onArea, onOpen }: Props) {
+  const running = adventure.encounters.filter((e) => statusOf(e) === 'running').reverse()
+  return (
+    <>
+      {running.map(({ id, name, combat }) => (
+        <button key={id} className="continue" onClick={() => onOpen(id)}>
+          <Icon name="fighter" />
+          <span className="entry">
+            <strong>{name}</strong>
+            <small>Round {combat.round} · {combat.combatants.find((c) => c.id === combat.activeId)?.name ?? 'Nobody'} is up</small>
+          </span>
+          <span>Continue</span>
+        </button>
+      ))}
+      <ul className="tiles">
+        {AREAS.map((area) => (
+          <li key={area}>
+            <button onClick={() => onArea(area)}>
+              <Icon name={AREA_INFO[area].icon} />
+              <strong>{AREA_INFO[area].title}</strong>
+              {LINES[area](adventure).map((line) => line && <small key={line}>{line}</small>)}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  )
+}

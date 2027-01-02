@@ -5,19 +5,12 @@ import {
   addEncounter, awardXp, countByName, defaultName, deleteEncounter, duplicateEncounter, newEncounter, pendingAward,
   resumeEncounter, statusOf, takeBackXp, updateEncounter,
 } from '../domain/encounters'
-import { difficultyOf, levelUpOf } from '../domain/levels'
+import { difficultyOf } from '../domain/levels'
 import type { Adventure, Encounter } from '../domain/types'
 import { Icon } from './Icon'
-import { PartyPanel } from './LibraryPanels'
-import { SearchButton } from './MainBar'
-import { count, number, xpText } from './text'
+import { count, membersOf, nameList, number, xpText } from './text'
 import { Token } from './Token'
-import { useWide } from './useWide'
-
-const TABS = [
-  ['main', 'Encounters', 'book'],
-  ['party', 'Party', 'hero'],
-] as const
+import { useReveal } from './useReveal'
 
 const SECTIONS = [
   ['running', 'In progress'],
@@ -27,23 +20,14 @@ const SECTIONS = [
 
 interface Props {
   adventure: Adventure
-  /** Charakter, dessen Gruppe offen sein soll, z. B. nach der Suche */
-  member?: string
+  /** beendeter Encounter, der aufgeklappt sein soll */
+  focus?: string
   setAdventure: (fn: (a: Adventure) => Adventure) => void
-  /** gerade beendet, seine XP werden angeboten */
-  ended?: Encounter
   onOpen: (encounterId: string) => void
-  onSearch: () => void
-  onClose: () => void
-  /** Warnungen der App, stehen unter der Kopfzeile */
-  children: React.ReactNode
 }
 
-export function AdventureOverview({ adventure, member, setAdventure, ended, onOpen, onSearch, onClose, children }: Props) {
-  const wide = useWide()
-  const [selected, setTab] = useState<(typeof TABS)[number][0]>(member ? 'party' : 'main')
-  // Auf breiten Schirmen sind die Encounters immer zu sehen und die Party daneben
-  const tab = wide ? 'party' : selected
+/** Alle Kämpfe des Adventures: laufende, vorbereitete und beendete */
+export function CombatsArea({ adventure, focus, setAdventure, onOpen }: Props) {
   const [name, setName] = useState('')
   const fallback = defaultName(adventure)
 
@@ -55,128 +39,39 @@ export function AdventureOverview({ adventure, member, setAdventure, ended, onOp
   }
 
   return (
-    <div className="app overview" data-tab={tab}>
-      <header className="head">
-        <div className="where">
-          <button onClick={onClose}><span aria-hidden="true">‹</span> Adventures</button>
-          <h1 title={adventure.name}>{adventure.name}</h1>
-          {!wide && <SearchButton onClick={onSearch} />}
+    <>
+      <form className="row new-encounter" onSubmit={create}>
+        <label className="field">
+          <span>Name (optional)</span>
+          <input value={name} placeholder={fallback} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <button type="submit" className="primary">+ New encounter</button>
+      </form>
+      {adventure.encounters.length === 0 && (
+        <div className="empty">
+          <Icon name="dragon" />
+          <p>No encounters yet. Create one to prepare or start a combat.</p>
         </div>
-      </header>
-
-      <div className="notices">{children}</div>
-      {ended && (
-        <AwardToast adventure={adventure} encounter={ended} setAdventure={setAdventure} onShowParty={() => setTab('party')} />
       )}
-
-      <main>
-        <form className="row new-encounter" onSubmit={create}>
-          <label className="field">
-            <span>Name (optional)</span>
-            <input value={name} placeholder={fallback} onChange={(e) => setName(e.target.value)} />
-          </label>
-          <button type="submit" className="primary">+ New encounter</button>
-        </form>
-        {adventure.encounters.length === 0 && (
-          <div className="empty">
-            <Icon name="dragon" />
-            <p>No encounters yet. Create one to prepare or start a combat.</p>
-          </div>
-        )}
-        {SECTIONS.map(([status, title]) => {
-          const encounters = adventure.encounters.filter((e) => statusOf(e) === status).reverse()
-          return encounters.length > 0 && (
-            <section key={status}>
-              <h2>{title}</h2>
-              <ul className="adventures">
-                {encounters.map((e) => (
-                  <EncounterCard key={e.id} adventure={adventure} encounter={e} setAdventure={setAdventure} onOpen={() => onOpen(e.id)} />
-                ))}
-              </ul>
-            </section>
-          )
-        })}
-      </main>
-
-      <div className="side">
-        {!wide && (
-          <nav className="tabs">
-            {TABS.map(([id, label, icon]) => (
-              <button key={id} aria-pressed={tab === id} onClick={() => setTab(id)}>
-                <Icon name={icon} />
-                {label}
-              </button>
-            ))}
-          </nav>
-        )}
-        <aside>
-          <PartyPanel adventure={adventure} setAdventure={setAdventure} member={member} />
-        </aside>
-      </div>
-    </div>
+      {SECTIONS.map(([status, title]) => {
+        const encounters = adventure.encounters.filter((e) => statusOf(e) === status).reverse()
+        return encounters.length > 0 && (
+          <section key={status}>
+            <h2>{title}</h2>
+            <ul className="adventures">
+              {encounters.map((e) => (
+                <EncounterCard
+                  key={e.id} adventure={adventure} encounter={e} focused={e.id === focus} setAdventure={setAdventure}
+                  onOpen={() => onOpen(e.id)}
+                />
+              ))}
+            </ul>
+          </section>
+        )
+      })}
+    </>
   )
 }
-
-interface ToastProps {
-  adventure: Adventure
-  encounter: Encounter
-  setAdventure: (fn: (a: Adventure) => Adventure) => void
-  onShowParty: () => void
-}
-
-/** Bietet nach dem Kampf die XP an und sagt danach, wer aufsteigt. Später geht beides noch am Encounter und im Party-Reiter. */
-function AwardToast({ adventure, encounter, setAdventure, onShowParty }: ToastProps) {
-  const [step, setStep] = useState<'offer' | 'awarded' | 'closed'>('offer')
-  const award = step === 'offer' ? pendingAward(adventure, encounter) : null
-  const rising = step === 'awarded'
-    ? membersOf(adventure, encounter.awarded?.members ?? []).filter((m) => levelUpOf(m) !== null)
-    : []
-  return (
-    <div className="toast" role="status">
-      {award ? (
-        <>
-          <span><strong>{number(award.each)} XP each</strong> <small>for {nameList(award.members)}</small>
-            {award.unknown > 0 && (
-              <small>{count(award.unknown, 'defeated enemy', 'defeated enemies')} without XP</small>
-            )}
-          </span>
-          <div className="row">
-            <button onClick={() => setStep('closed')}>Not now</button>
-            <button
-              className="primary"
-              onClick={() => {
-                setAdventure((a) => awardXp(a, encounter.id))
-                setStep('awarded')
-              }}
-            >
-              Award XP
-            </button>
-          </div>
-        </>
-      ) : rising.length > 0 && (
-        <>
-          <span><strong>Level up:</strong> {nameList(rising)}</span>
-          <div className="row">
-            <button onClick={() => setStep('closed')}>Close</button>
-            <button
-              onClick={() => {
-                onShowParty()
-                setStep('closed')
-              }}
-            >
-              Show party
-            </button>
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-const nameList = (list: { name: string }[]) => list.map((m) => m.name).join(', ')
-
-const membersOf = (adventure: Adventure, ids: string[]) =>
-  adventure.parties.flatMap((g) => g.members).filter((m) => ids.includes(m.id))
 
 /** So viele Tokens passen auch am Handy in eine Zeile */
 const MAX_TOKENS = 6
@@ -184,13 +79,15 @@ const MAX_TOKENS = 6
 interface CardProps {
   adventure: Adventure
   encounter: Encounter
+  focused: boolean
   setAdventure: (fn: (a: Adventure) => Adventure) => void
   onOpen: () => void
 }
 
-function EncounterCard({ adventure, encounter, setAdventure, onOpen }: CardProps) {
+function EncounterCard({ adventure, encounter, focused, setAdventure, onOpen }: CardProps) {
   const [managing, setManaging] = useState(false)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(focused)
+  const card = useReveal<HTMLLIElement>(focused)
   const { id, name, combat, xpForAll } = encounter
   const status = statusOf(encounter)
   const finished = status === 'finished'
@@ -211,7 +108,7 @@ function EncounterCard({ adventure, encounter, setAdventure, onOpen }: CardProps
   }
 
   return (
-    <li className="panel">
+    <li ref={card} className="panel">
       <button
         className="open-adventure"
         aria-expanded={finished ? open : undefined}

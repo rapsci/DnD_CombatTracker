@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
-import { AdventureOverview } from './components/AdventureOverview'
+import { AdventureView } from './components/AdventureView'
 import { Backdrop } from './components/Backdrop'
 import { EncounterView } from './components/EncounterView'
 import { EntryDialog } from './components/EntryDialog'
@@ -32,7 +32,7 @@ export function App() {
   const [data, setData] = useState(initial.data)
   const [saved, setSaved] = useState(true)
   const [place, setPlace] = useState<Place>(null)
-  /** gerade beendeter Encounter, für den die Übersicht die XP anbietet */
+  /** gerade beendeter Encounter, für den das Adventure die XP anbietet */
   const [ended, setEnded] = useState<string | null>(null)
   const update = useAppUpdate()
   const wide = useWide()
@@ -84,7 +84,7 @@ export function App() {
     setPlace(next)
   }
 
-  /** Zählt die Sprünge, damit die Übersicht auch im selben Adventure neu aufgeht, z. B. im Party-Reiter */
+  /** Zählt die Sprünge, damit auch derselbe Bereich neu aufgeht, z. B. bei einem anderen Charakter */
   const [jumps, setJumps] = useState(0)
   /** Ziel eines Sprungs, solange der Browser noch ins Main Menu zurückgeht */
   const jump = useRef<{ to: Place } | null>(null)
@@ -118,14 +118,13 @@ export function App() {
   useLayoutEffect(() => {
     // Klammern nötig: neue Browser geben hier ein Promise zurück, React hielte es für die Aufräumfunktion
     window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [place?.page, place?.section, place?.adventure, place?.encounter])
+  }, [place?.page, place?.section, place?.adventure, place?.area, place?.encounter])
 
   const open = (next: NonNullable<Place>) => {
     // Bittet den Browser, die Daten bei Platzmangel nicht von sich aus zu löschen
     void navigator.storage?.persist?.().catch(() => {})
-    // Nach einem Sprung zu einem Charakter führte "Zurück" sonst aus dem Kampf wieder in den Party-Reiter
-    if (next.encounter) window.history.replaceState({ adventure: next.adventure }, '')
-    window.history.pushState(next, '')
+    // Aus der Übersicht direkt in einen Kampf: Auch die Combats dazwischen kommen in den Verlauf, sonst stimmt depthOf nicht
+    for (const level of pathTo(next).slice(depthOf(placeInHistory()))) window.history.pushState(level, '')
     show(next)
   }
 
@@ -161,7 +160,7 @@ export function App() {
   useEffect(() => {
     // Sonst spränge es ungefragt auf, sobald ein Import es wiederherstellt
     if (place?.adventure && !adventure) setPlace(null)
-    else if (place?.adventure && place.encounter && !encounter) setPlace({ adventure: place.adventure })
+    else if (place?.adventure && place.encounter && !encounter) setPlace({ adventure: place.adventure, area: 'combats' })
   }, [place, adventure, encounter])
 
   return (
@@ -194,18 +193,22 @@ export function App() {
           {warnings}
         </EncounterView>
       ) : adventure ? (
-        <AdventureOverview
-          key={`${adventure.id}/${jumps}`}
+        <AdventureView
+          key={adventure.id}
           adventure={adventure}
-          member={place?.member}
+          area={place?.area}
+          focus={place?.focus}
+          jumps={jumps}
           setAdventure={(fn: (a: Adventure) => Adventure) => setData((d) => updateAdventure(d, adventure.id, fn))}
           ended={adventure.encounters.find((e) => e.id === ended)}
+          onEnded={() => setEnded(null)}
+          onArea={(area) => go({ adventure: adventure.id, area })}
           onOpen={(id) => open({ adventure: adventure.id, encounter: id })}
           onSearch={search}
           onClose={back}
         >
           {warnings}
-        </AdventureOverview>
+        </AdventureView>
       ) : place?.page === 'monsters' ? (
         <MonstersPage data={data} setData={setData} entry={place.entry} onSelect={select} onBack={back}>{warnings}</MonstersPage>
       ) : place?.page === 'rules' ? (

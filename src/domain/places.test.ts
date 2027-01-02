@@ -1,14 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { depthOf, pathTo, placeOf } from './places'
+import { depthOf, pathTo, placeOf, type Place } from './places'
 
 describe('places', () => {
   it('leads to an encounter through its adventure', () => {
-    expect(pathTo({ adventure: 'a', encounter: 'e' })).toEqual([{ adventure: 'a' }, { adventure: 'a', encounter: 'e' }])
+    expect(pathTo({ adventure: 'a', encounter: 'e' }))
+      .toEqual([{ adventure: 'a' }, { adventure: 'a', area: 'combats' }, { adventure: 'a', encounter: 'e' }])
   })
 
   it('keeps pages and adventures right below the main menu', () => {
     expect(pathTo({ page: 'backup' })).toEqual([{ page: 'backup' }])
-    expect(pathTo({ adventure: 'a', member: 'm' })).toEqual([{ adventure: 'a', member: 'm' }])
+    expect(pathTo({ adventure: 'a' })).toEqual([{ adventure: 'a' }])
+  })
+
+  it('leads to an area through the overview of its adventure', () => {
+    const party = { adventure: 'a', area: 'party', focus: 'm' } as const
+    expect(pathTo(party)).toEqual([{ adventure: 'a' }, party])
   })
 
   it('leads to an entry through its list', () => {
@@ -29,7 +35,9 @@ describe('places', () => {
   })
 
   it('counts the steps back to the main menu', () => {
-    expect([null, { page: 'monsters' } as const, { adventure: 'a' }, { adventure: 'a', encounter: 'e' }].map(depthOf))
-      .toEqual([0, 1, 1, 2])
+    const places: Place[] = [
+      null, { page: 'monsters' }, { adventure: 'a' }, { adventure: 'a', area: 'combats' }, { adventure: 'a', encounter: 'e' },
+    ]
+    expect(places.map(depthOf)).toEqual([0, 1, 1, 2, 3])
   })
 })

@@ -111,12 +111,24 @@ button.remove { color: #f8a497; }
 .manage[aria-expanded='true'] { background: var(--raised); }
 .tokens { display: flex; gap: 5px; align-items: center; }
 .tokens .token { --size: 32px; border-width: 2px; }
-/* Übersicht der Encounters: nur eine Zeile oben, sie bleibt stehen */
+/* Adventure: nur eine Zeile oben, sie bleibt stehen */
 .overview header { top: 0; }
 .overview .where { height: 60px; padding: 0; }
 .overview main { display: grid; gap: 14px; align-content: start; }
 .overview main section, .overview .adventures { display: grid; gap: 10px; }
 .overview main section { margin-top: 8px; }
+.overview main > .panel { margin-top: 0; }
+.overview li { scroll-margin-top: 80px; }
+.continue { display: flex; gap: 14px; align-items: center; min-height: 68px; padding: 8px 18px; background: var(--blood); color: #fff3e2; text-align: left; }
+.continue .icon { flex: none; width: 34px; }
+.continue small { color: #f3cdbd; font-weight: 400; }
+/* Übersicht: eine Kachel je Bereich */
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.tiles button { display: grid; gap: 2px; align-content: start; justify-items: start; width: 100%; height: 100%; min-height: 148px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; corner-shape: scoop; background: var(--surface); text-align: left; overflow-wrap: anywhere; }
+.tiles .icon { width: 36px; margin-bottom: 6px; color: var(--gold); }
+.tiles strong { font: 500 1.6rem/1.1 var(--display); }
+.tiles small { font-weight: 400; font-size: 0.95rem; }
+.members, .roster { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .new-encounter { align-items: end; }
 .new-encounter button { flex: none; }
 .details { display: grid; gap: 10px; padding: 0 16px 14px; }
@@ -421,11 +433,9 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .mainbar > div { height: 100%; }
   .sections { flex: 1; display: flex; align-self: stretch; }
   .section { position: relative; display: flex; align-items: center; }
-  .section > button, .planned { padding: 0 10px; font: 700 1.1rem/1 var(--serif); font-variant-caps: all-small-caps; letter-spacing: 0.07em; }
+  .section > button { padding: 0 10px; font: 700 1.1rem/1 var(--serif); font-variant-caps: all-small-caps; letter-spacing: 0.07em; }
   .section > button { display: flex; gap: 7px; align-items: center; height: 100%; border-radius: 0; color: var(--text); }
   .section > [aria-current] { color: var(--gold); box-shadow: inset 0 -3px var(--gold); }
-  .planned { display: grid; align-content: center; justify-items: center; color: var(--muted); font-weight: 400; }
-  .planned small { font: 400 0.75rem/1 'Alegreya Sans', system-ui, sans-serif; font-variant-caps: normal; letter-spacing: 0; }
   .switcher > button { display: grid; place-items: center; width: 32px; margin-left: -6px; padding: 0; color: var(--muted); }
   .switcher > button svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 2; transition: rotate 0.15s; }
   .switcher [aria-expanded='true'] svg { rotate: 180deg; }
@@ -461,6 +471,22 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .turn { justify-items: center; max-width: 260px; }
   .turn small { max-width: 100%; font-size: 1rem; }
   .controls { justify-self: end; gap: 8px; }
+  /* Adventure: volle Breite, rechts in der Kopfzeile die Bereiche */
+  .overview { grid-template-columns: minmax(0, 1fr); }
+  .overview .head { grid-template-columns: minmax(0, 1fr) auto; }
+  .overview main { padding-block: 24px 48px; }
+  .overview .adventures { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; }
+  .overview li { scroll-margin-top: calc(var(--mainbar) + 92px); }
+  .overview .toast { left: 50%; bottom: 24px; }
+  .areas { display: flex; gap: 2px; align-self: stretch; }
+  .areas button { padding: 0 10px; border-radius: 0; background: none; }
+  .areas [aria-current] { color: var(--gold); box-shadow: inset 0 -3px var(--gold); }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .tiles button { min-height: 168px; padding: 20px; }
+  .overview .members { grid-template-columns: minmax(0, 1fr) 400px; gap: 32px; }
+  .overview .members > .form { align-content: start; }
+  .overview .new-group, .overview .new-encounter { max-width: 560px; }
+  .overview .group-xp { border-bottom: 0; }
   .controls .primary { min-width: 116px; }
   .card { scroll-margin: calc(var(--mainbar) + 80px) 0 80px; }
   .initiative { scroll-margin-top: calc(var(--mainbar) + 90px); }

@@ -1,5 +1,6 @@
 import type { Reward } from '../domain/challenge'
 import { DIFFICULTIES, type Difficulty } from '../domain/levels'
+import type { Adventure } from '../domain/types'
 
 /** "1 encounter", "2 encounters" */
 export const count = (n: number, word: string, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`
@@ -25,3 +26,8 @@ export const xpText = ({ total, each, unknown }: Reward) =>
 /** z. B. "Low 600 · Moderate 900 · High 1,600" */
 export const budgetText = ({ budgets }: Difficulty) =>
   DIFFICULTIES.map((name, i) => `${name} ${number(budgets[i])}`).join(' · ')
+
+export const nameList = (list: { name: string }[]) => list.map((m) => m.name).join(', ')
+
+export const membersOf = (adventure: Adventure, ids: string[]) =>
+  adventure.parties.flatMap((g) => g.members).filter((m) => ids.includes(m.id))

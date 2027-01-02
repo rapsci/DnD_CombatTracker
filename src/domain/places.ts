@@ -6,19 +6,34 @@ export type Page = 'monsters' | 'rules' | 'backup'
 export const RULE_SECTIONS = ['screen', 'rules', 'spells', 'items', 'gear', 'hazards'] as const
 export type RuleSection = (typeof RULE_SECTIONS)[number]
 
+/** Bereiche eines Adventures, in der Reihenfolge der Leiste */
+export const AREAS = ['combats', 'party'] as const
+export type Area = (typeof AREAS)[number]
+
 /**
- * Was offen ist. null = Main Menu, ohne encounter die Übersicht des Adventures, mit member deren Party-Reiter mit der
- * Gruppe dieses Charakters. section = Abschnitt von Rules, entry = Name des offenen Eintrags auf einer Seite zum Nachschlagen.
+ * Was offen ist. null = Main Menu, ohne area und encounter die Übersicht des Adventures. focus = ID dessen, was im
+ * Bereich aufgeklappt sein soll, z. B. nach der Suche. section = Abschnitt von Rules, entry = Name des offenen Eintrags
+ * auf einer Seite zum Nachschlagen.
  */
 export type Place =
-  | { page: Page; section?: RuleSection; entry?: string; adventure?: undefined; encounter?: undefined; member?: undefined }
-  | { page?: undefined; section?: undefined; entry?: undefined; adventure: string; encounter?: string; member?: string }
+  | {
+    page: Page; section?: RuleSection; entry?: string
+    adventure?: undefined; area?: undefined; encounter?: undefined; focus?: undefined
+  }
+  | {
+    page?: undefined; section?: undefined; entry?: undefined
+    adventure: string; area?: Area; encounter?: string; focus?: string
+  }
   | null
 
 /** Die Ebenen unter dem Main Menu bis zum Ziel, oberste zuerst. Jede ist ein Eintrag im Browserverlauf. */
 export function pathTo(place: Place): NonNullable<Place>[] {
   if (!place) return []
-  if (place.encounter) return [{ adventure: place.adventure }, place]
+  if (place.adventure !== undefined) {
+    const { adventure, area, encounter } = place
+    if (encounter) return [{ adventure }, { adventure, area: 'combats' }, place]
+    return area ? [{ adventure }, place] : [place]
+  }
   if (place.entry) return [{ ...place, entry: undefined }, place]
   return [place]
 }

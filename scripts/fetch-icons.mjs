@@ -42,6 +42,7 @@ const ICONS = {
   item: 'lorc/gem-pendant',
   gear: 'delapouite/light-backpack',
   loot: 'delapouite/two-coins',
+  quest: 'lorc/treasure-map',
   notes: 'lorc/quill-ink',
   npcs: 'lorc/conversation',
 }
