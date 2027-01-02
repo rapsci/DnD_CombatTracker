@@ -218,7 +218,8 @@ main, aside { padding: 16px 12px; min-width: 0; }
 [data-look='hero'] { --tint: #274665; }
 
 .combatants, .adventures, .list, .dropdown { list-style: none; margin: 0; padding: 0; }
-.combatants { display: grid; gap: 8px; margin-bottom: 20px; }
+/* Die Liste hält die angetippte Karte selbst fest, der Browser würde sonst ein zweites Mal ausgleichen */
+.combatants { overflow-anchor: none; display: grid; gap: 8px; margin-bottom: 20px; }
 /* corner-shape: Statblock-Ecken, wo der Browser es kann, sonst normal gerundet */
 .card, .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; corner-shape: scoop; }
 .panel { display: grid; gap: 14px; padding: 16px; }

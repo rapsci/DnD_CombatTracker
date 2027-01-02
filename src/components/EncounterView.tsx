@@ -114,6 +114,16 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
     </>
   )
 
+  /** Aufgeklappt ist, wer am Zug ist, und höchstens einer dazu. Mit jedem Zug ist die Liste wieder aufgeräumt. */
+  const [openId, setOpenId] = useState<string | null>(null)
+  useEffect(() => setOpenId(null), [combat.activeId, combat.round])
+  /** Klappt dabei weiter oben eine Karte zu, bleibt die angetippte, wo sie ist, soweit die Seite das hergibt */
+  const toggle = (id: string, card: HTMLElement) => {
+    const before = card.getBoundingClientRect().top
+    flushSync(() => setOpenId(openId === id ? null : id))
+    window.scrollBy({ top: card.getBoundingClientRect().top - before, behavior: 'instant' })
+  }
+
   /** Zielmodus: Anteil am Schaden je Combatant. null = aus */
   const [shares, setShares] = useState<Record<string, Share | null> | null>(null)
   // Undo kann Combatants entfernen, die schon gewählt waren
@@ -255,6 +265,8 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
                     changeMember={(fn) => member && changeMember(member.id, fn)}
                     change={change}
                     next={c === next}
+                    open={openId === c.id}
+                    onToggle={(card) => toggle(c.id, card)}
                     onFollow={() => follow(c, member)}
                     onCard={member ? () => showSheet(member.id) : name ? () => showCard(name) : undefined}
                     defenses={defensesOf(c, data.monsters)}

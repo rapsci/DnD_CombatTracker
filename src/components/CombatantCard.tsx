@@ -33,6 +33,9 @@ interface Props {
   change: Change
   /** nach dem laufenden Zug dran */
   next: boolean
+  /** aufgeklappt, ohne am Zug zu sein. Das ist höchstens eine Karte, deshalb weiß es die Liste */
+  open: boolean
+  onToggle: (card: HTMLElement) => void
   /** zeigt den Stat Block oder den Bogen; fehlt, wenn es keinen gibt */
   onCard?: () => void
   /** Auf der Karte wurde etwas angeklickt: Der Stat Block daneben zieht mit */
@@ -45,13 +48,12 @@ interface Props {
 
 export const initiativeId = (id: string) => `initiative-${id}`
 
-export function CombatantCard({ c, state, member, changeMember, change, next, onCard, onFollow, defenses, target }: Props) {
+export function CombatantCard({ c, state, member, changeMember, change, next, open, onToggle, onCard, onFollow, defenses, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [panel, setPanel] = useState<'conditions' | 'rules' | 'edit' | 'notes' | null>(null)
-  const [open, setOpen] = useState(false)
   const card = useRef<HTMLLIElement>(null)
   const initiative = useRef<HTMLInputElement>(null)
   const bodyId = useId()
@@ -64,7 +66,6 @@ export function CombatantCard({ c, state, member, changeMember, change, next, on
 
   // Mit jedem Zug beginnt die Liste wieder aufgeräumt
   useEffect(() => {
-    setOpen(false)
     setPanel(null)
     setAmount('')
   }, [state.activeId, state.round])
@@ -124,7 +125,7 @@ export function CombatantCard({ c, state, member, changeMember, change, next, on
         {active || target ? (
           <div className="summary"><Summary c={c} member={member} expanded={expanded} next={next} /></div>
         ) : (
-          <button className="summary" aria-expanded={open} aria-controls={bodyId} onClick={() => setOpen(!open)}>
+          <button className="summary" aria-expanded={open} aria-controls={bodyId} onClick={() => onToggle(card.current!)}>
             <Summary c={c} member={member} expanded={open} next={next} />
           </button>
         )}
