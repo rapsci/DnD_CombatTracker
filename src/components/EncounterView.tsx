@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { allMembers, updateAdventure, updateMember } from '../domain/adventures'
 import { rewardOf } from '../domain/challenge'
@@ -11,7 +11,7 @@ import { applyCombat, describeChange, redo, undo } from '../domain/history'
 import { difficultyOf, memberOf, type Difficulty } from '../domain/levels'
 import { lootOf } from '../domain/loot'
 import { cardOf, defensesOf, saveMonster } from '../domain/monsters'
-import type { Adventure, AppData, Combat, Encounter, PartyMember, Side } from '../domain/types'
+import type { Adventure, AppData, Combat, Combatant, Encounter, PartyMember, Side } from '../domain/types'
 import { AddPanel } from './AddPanel'
 import { CharacterSheet } from './CharacterSheet'
 import { CombatantCard, initiativeId } from './CombatantCard'
@@ -74,15 +74,27 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
   const difficulty = combat.round ? null : difficultyOf(adventure, combat)
 
   /**
-   * Was im Reiter "Stat block" steht: Name eines Monsters oder ID eines Charakters. Er folgt dem Zug der Monster; ist ein
-   * Charakter dran, bleibt das letzte stehen, sein Bogen kommt nur auf Wunsch.
+   * Was im Reiter "Stat block" steht: Name eines Monsters, ID eines Charakters oder wer keine Karte hat. Er folgt dem Zug
+   * der Monster und jedem Klick auf eine Karte. Ist ein Charakter dran, bleibt das letzte stehen, bis man ihn anklickt.
    */
-  const [card, setCard] = useState<{ monster: string } | { member: string } | null>(null)
+  const [card, setCard] = useState<{ monster: string } | { member: string } | { none: string } | null>(null)
+  const side = useRef<HTMLElement>(null)
   const openLookup = useContext(Lookup)
-  const activeCard = active && cardOf(active, data.monsters)
+  const monsterCard = (c: Combatant) => {
+    const monster = cardOf(c, data.monsters)
+    return monster ? { monster } : { none: c.name }
+  }
+  const turnOf = active && active.kind !== 'pc' ? JSON.stringify(monsterCard(active)) : null
   useEffect(() => {
-    if (activeCard) setCard({ monster: activeCard })
-  }, [activeCard, combat.activeId])
+    if (turnOf) setCard(JSON.parse(turnOf))
+  }, [turnOf, combat.activeId])
+  /** Am Handy nicht: Dort wäre jeder Tipp ein Dialog */
+  const follow = (c: Combatant, member?: PartyMember) => wide && setCard(member ? { member: member.id } : monsterCard(c))
+  // Eine andere Karte beginnt oben
+  const cardKey = JSON.stringify(card)
+  useEffect(() => {
+    if (tab === 'card') side.current?.scrollTo(0, 0)
+  }, [cardKey])
   const showCard = (name: string) => {
     if (!wide) return openLookup({ kind: 'monster', name })
     setCard({ monster: name })
@@ -243,6 +255,7 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
                     changeMember={(fn) => member && changeMember(member.id, fn)}
                     change={change}
                     next={c === next}
+                    onFollow={() => follow(c, member)}
                     onCard={member ? () => showSheet(member.id) : name ? () => showCard(name) : undefined}
                     defenses={defensesOf(c, data.monsters)}
                     target={shares
@@ -285,7 +298,7 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
           {/* am PC steht die Suche in der Hauptleiste */}
           {!wide && <button onClick={onSearch}><Icon name="rules" />Look up</button>}
         </nav>
-        <aside>
+        <aside ref={side}>
           <div className="group add">
             <AddPanel
               ownMonsters={data.monsters}
@@ -317,7 +330,9 @@ export function EncounterView({ adventure, encounter, data, setData, onEnd, onSe
               <section className="panel">
                 {sheet ?? (card && 'monster' in card
                   ? <EntryView entry={{ kind: 'monster', name: card.monster }} ownMonsters={data.monsters} />
-                  : <p className="hint">Shows the stat block of the monster whose turn it is. "Stats" or "Sheet" on a card opens it here, too.</p>)}
+                  : card && 'none' in card
+                    ? <p className="hint">{card.none} has no stat block. Add one with "Add monster" under Monsters, using the same name.</p>
+                    : <p className="hint">Shows whose turn it is, or the card you click.</p>)}
               </section>
             </div>
           )}

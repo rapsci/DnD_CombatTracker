@@ -35,6 +35,8 @@ interface Props {
   next: boolean
   /** zeigt den Stat Block oder den Bogen; fehlt, wenn es keinen gibt */
   onCard?: () => void
+  /** Auf der Karte wurde etwas angeklickt: Der Stat Block daneben zieht mit */
+  onFollow: () => void
   /** Resistances, Immunities und Vulnerabilities */
   defenses: StatBlock['details']
   /** nur im Zielmodus: Anteil am Schaden, null = kein Ziel */
@@ -43,7 +45,7 @@ interface Props {
 
 export const initiativeId = (id: string) => `initiative-${id}`
 
-export function CombatantCard({ c, state, member, changeMember, change, next, onCard, defenses, target }: Props) {
+export function CombatantCard({ c, state, member, changeMember, change, next, onCard, onFollow, defenses, target }: Props) {
   const [amount, setAmount] = useState('')
   // Beim Tippen steht der Würfelwert im Feld, sonst die Summe. null = nichts geändert
   const [draft, setDraft] = useState<string | null>(null)
@@ -90,6 +92,7 @@ export function CombatantCard({ c, state, member, changeMember, change, next, on
       ref={card}
       className={`card ${roleOf(c)} ${health} ${active ? 'active' : ''} ${expanded ? 'open' : ''}`}
       aria-current={active || undefined}
+      onClick={target ? undefined : onFollow}
     >
       <div className="card-head">
         <div className="init">
