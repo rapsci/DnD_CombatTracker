@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { crOf } from '../domain/challenge'
 import { creatureTypeOf, titleCase } from '../domain/identity'
 import { filterMonsters, mergeMonsters, saveMonster, SRD_MONSTERS, type Monster, type MonsterFilter } from '../domain/monsters'
@@ -7,6 +7,7 @@ import { AddMonsterDialog } from './AddMonsterDialog'
 import { Browser } from './Browser'
 import { EntryView } from './EntryView'
 import type { SharedProps } from './LibraryPanels'
+import { Remove } from './Remove'
 import { SelectField } from './SelectField'
 import { Token } from './Token'
 
@@ -32,9 +33,10 @@ export function MonstersPage({ data, setData, entry, onSelect, onBack, children 
     onSelect(monster.name)
   }
 
+  const removeEntry = useContext(Remove)
   const remove = () => {
-    if (!own || !confirm(`Delete ${own.name} from your monsters?`)) return
-    setData((d) => ({ ...d, monsters: d.monsters.filter((m) => m.name !== own.name) }))
+    if (!own) return
+    removeEntry(own.name, (d) => ({ ...d, monsters: d.monsters.filter((m) => m.name !== own.name) }))
     onBack()
   }
 

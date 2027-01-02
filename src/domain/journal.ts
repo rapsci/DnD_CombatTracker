@@ -20,7 +20,9 @@ export const deleteNpc = (adventure: Adventure, id: string): Adventure =>
 
 /** Ändert nur, was es noch gibt: Eine gelöschte Notiz kommt durch verspätetes Speichern nicht zurück. */
 export const updateNote = (adventure: Adventure, id: string, change: Partial<Omit<Note, 'id'>>): Adventure =>
-  ({ ...adventure, notes: notesOf(adventure).map((n) => (n.id === id ? { ...n, ...change } : n)) })
+  notesOf(adventure).some((n) => n.id === id)
+    ? { ...adventure, notes: notesOf(adventure).map((n) => (n.id === id ? { ...n, ...change } : n)) }
+    : adventure
 
 export const addNote = (adventure: Adventure, note: Note): Adventure => ({ ...adventure, notes: [...notesOf(adventure), note] })
 

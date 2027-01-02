@@ -39,6 +39,11 @@ describe('adventures', () => {
     expect(combatOf(undone.adventures[1]).combatants).toHaveLength(1)
   })
 
+  it('stays the same when nothing changes, so a deletion can still be undone', () => {
+    expect(updateAdventure(data, strahd.id, (a) => a)).toBe(data)
+    expect(updateAdventure(data, 'unknown', () => strahd)).toBe(data)
+  })
+
   it('merges an import: same id replaces, others stay or join', () => {
     const eye = { name: 'Eye Tyrant', hp: 100, ac: 15, init: 3 }
     const zed = { name: 'Zed', hp: 5, ac: 10, init: 0 }

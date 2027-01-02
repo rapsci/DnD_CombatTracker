@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { updateAdventure } from '../domain/adventures'
 import { deleteTreasure, findTreasures, lootOf, pocketText, saveTreasure } from '../domain/loot'
 import { questsOf } from '../domain/quests'
 import type { Adventure, Treasure } from '../domain/types'
 import type { ChangeLoot } from './PocketView'
+import { Remove } from './Remove'
 import { TreasureDialog } from './TreasureDialog'
 import { useReveal } from './useReveal'
 
@@ -18,6 +20,7 @@ interface Props {
 
 /** Vorbereitete Schätze, darunter die schon gefundenen */
 export function TreasureList({ adventure, change, only, focus, findable }: Props) {
+  const remove = useContext(Remove)
   /** offener Dialog: neuer Schatz oder der, der bearbeitet wird */
   const [form, setForm] = useState<'new' | Treasure | null>(null)
   const all = lootOf(adventure).treasures
@@ -29,7 +32,8 @@ export function TreasureList({ adventure, change, only, focus, findable }: Props
       key={t.id} adventure={adventure} treasure={t} linked={!only} focused={t.id === focus}
       onFound={findable ? () => change((loot) => findTreasures(loot, [t.id])) : undefined}
       onEdit={() => setForm(t)}
-      onDelete={() => confirm(`Delete "${t.name}"?`) && change((loot) => deleteTreasure(loot, t.id))}
+      onDelete={() =>
+        remove(t.name, (d) => updateAdventure(d, adventure.id, (a) => ({ ...a, loot: deleteTreasure(lootOf(a), t.id) })))}
     />
   )
   return (

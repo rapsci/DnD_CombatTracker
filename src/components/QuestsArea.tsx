@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { allMembers, usualRecipients } from '../domain/adventures'
+import { useContext, useState } from 'react'
+import { allMembers, updateAdventure, usualRecipients } from '../domain/adventures'
 import { newId } from '../domain/id'
 import { npcsOf } from '../domain/journal'
 import { levelUpOf } from '../domain/levels'
@@ -10,6 +10,7 @@ import { Icon } from './Icon'
 import { NumberField } from './NumberField'
 import type { ChangeLoot } from './PocketView'
 import { RecipientChips } from './RecipientChips'
+import { Remove } from './Remove'
 import { membersOf, nameList, number } from './text'
 import { TextField } from './TextField'
 import { TreasureList } from './TreasureList'
@@ -27,6 +28,7 @@ interface Props {
 }
 
 export function QuestsArea({ adventure, focus, setAdventure, changeLoot, onLoot }: Props) {
+  const remove = useContext(Remove)
   const [adding, setAdding] = useState(false)
   /** was die zuletzt abgeschlossene Quest gebracht hat */
   const [result, setResult] = useState<{ text: string; loot: boolean } | null>(null)
@@ -92,8 +94,10 @@ export function QuestsArea({ adventure, focus, setAdventure, changeLoot, onLoot 
                     setResult(null)
                   }}
                   onDelete={() =>
-                    confirm(`Delete the quest "${q.name}"?${hiddenAt(lootOf(adventure), 'quest', q.id).length ? ' Its treasure stays under Loot.' : ''}`) &&
-                    setAdventure((a) => deleteQuest(a, q.id))
+                    remove(
+                      q.name, (d) => updateAdventure(d, adventure.id, (a) => deleteQuest(a, q.id)),
+                      hiddenAt(lootOf(adventure), 'quest', q.id).length ? 'Its treasure stays under Loot.' : undefined,
+                    )
                   }
                 />
               ))}

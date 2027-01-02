@@ -283,6 +283,9 @@ main, aside { padding: 16px 12px; min-width: 0; }
 .toast:empty { display: none; }
 .toast span { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
 .toast small { display: block; }
+/* Gelöschtes geht vor: Es ist nur kurz zu retten, die anderen Hinweise warten so lange. */
+.toast.removed { --bar: 0px; z-index: 4; }
+body:has(.toast.removed:not(:empty)) .toast:not(.removed) { display: none; }
 /* auf sehr schmalen Handys rutschen beide Buttons zusammen unter den Text */
 .toast .row > * { flex: none; }
 /* offene Zielleiste ist höher */
@@ -535,6 +538,9 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .target-bar { bottom: 0; }
   /* mittig über der Kampfliste, rechts daneben liegen 390px Werkzeuge */
   .toast { inset: auto auto calc(var(--bar) + 12px) calc(50% - 195px); translate: -50%; width: 400px; }
+  .toast.removed { left: 50%; bottom: 24px; }
+  body:has(.target-bar) .toast.removed { bottom: 76px; }
+  body:has(.target-bar:not(.closed)) .toast.removed { bottom: 190px; }
   .with-bar { min-height: calc(100dvh - var(--mainbar) - 72px); margin-bottom: 0; }
   /* Werkzeuge bleiben neben einer langen Kampfliste stehen und scrollen für sich */
   .side { position: sticky; top: calc(var(--mainbar) + 72px); align-self: start; display: flex; flex-direction: column; height: calc(100dvh - var(--mainbar) - 72px); }

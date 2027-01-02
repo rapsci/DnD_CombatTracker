@@ -1,4 +1,5 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useContext, useState } from 'react'
+import { updateAdventure } from '../domain/adventures'
 import { rewardOf } from '../domain/challenge'
 import { baseName, sideOf, standing } from '../domain/combat'
 import {
@@ -9,6 +10,7 @@ import { difficultyOf } from '../domain/levels'
 import { findTreasures, hiddenAt, lootOf, pocketText } from '../domain/loot'
 import type { Adventure, Encounter } from '../domain/types'
 import { Icon } from './Icon'
+import { Remove } from './Remove'
 import { count, membersOf, nameList, number, xpText } from './text'
 import { Token } from './Token'
 import { useReveal } from './useReveal'
@@ -86,6 +88,7 @@ interface CardProps {
 }
 
 function EncounterCard({ adventure, encounter, focused, setAdventure, onOpen }: CardProps) {
+  const remove = useContext(Remove)
   const [managing, setManaging] = useState(false)
   const [open, setOpen] = useState(focused)
   const card = useReveal<HTMLLIElement>(focused)
@@ -171,7 +174,7 @@ function EncounterCard({ adventure, encounter, focused, setAdventure, onOpen }: 
           <button
             className="remove"
             aria-label={`Delete ${name}`}
-            onClick={() => confirm(`Delete encounter "${name}"?`) && setAdventure((a) => deleteEncounter(a, id))}
+            onClick={() => remove(name, (d) => updateAdventure(d, adventure.id, (a) => deleteEncounter(a, id)))}
           >
             Delete
           </button>

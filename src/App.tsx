@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react'
 import { AdventureView } from './components/AdventureView'
 import { Backdrop } from './components/Backdrop'
 import { EncounterView } from './components/EncounterView'
@@ -8,6 +8,7 @@ import { MainBar } from './components/MainBar'
 import { MainMenu } from './components/MainMenu'
 import { MonstersPage } from './components/MonstersPage'
 import { BackupPage } from './components/Pages'
+import { Remove } from './components/Remove'
 import { RulesPage } from './components/RulesPage'
 import { SearchDialog } from './components/SearchDialog'
 import { useAppUpdate } from './components/useAppUpdate'
@@ -27,6 +28,9 @@ const placeInHistory = (): Place => {
   return state?.adventure || state?.page ? state : null
 }
 
+/** So lange lässt sich Gelöschtes zurückholen, in Millisekunden */
+const REMOVED_TIME = 10_000
+
 export function App() {
   const [initial] = useState(() => load(localStorage))
   const [data, setData] = useState(initial.data)
@@ -43,6 +47,28 @@ export function App() {
   useShortcuts({ 'ctrl+k': search })
   /** Das letzte Backup steht nicht in den Daten, ein Export zeichnet die App deshalb eigens neu */
   const [, onBackup] = useReducer((n: number) => n + 1, 0)
+  /** Stand vor und nach dem letzten Löschen. Hat sich seitdem etwas geändert, lässt es sich nicht mehr zurücknehmen. */
+  const [removed, setRemoved] = useState<{ name: string; hint?: string; before: AppData; after: AppData } | null>(null)
+  const latest = useRef(data)
+  useLayoutEffect(() => {
+    latest.current = data
+  })
+  const remove = useCallback((name: string, fn: (d: AppData) => AppData, hint?: string) => {
+    const before = latest.current
+    const after = fn(before)
+    setData(after)
+    setRemoved({ name, hint, before, after })
+  }, [])
+  useEffect(() => {
+    if (!removed) return
+    const timer = setTimeout(() => setRemoved(null), REMOVED_TIME)
+    return () => clearTimeout(timer)
+  }, [removed])
+  const restore = () => {
+    // Kopie: Kam der alte Stand aus einem anderen Fenster, hielte die App ihn sonst für schon gespeichert
+    if (removed) setData({ ...removed.before })
+    setRemoved(null)
+  }
   const attention = backupOverdue(localStorage, data, Date.now()) || unreadableText(localStorage) !== null
 
   /** Text im Speicher, den dieses Fenster kennt. Weicht er ab, hat ein anderes Fenster geschrieben. */
@@ -165,6 +191,7 @@ export function App() {
 
   return (
     <Lookup.Provider value={setLookup}>
+    <Remove.Provider value={remove}>
       <Backdrop />
       {/* Am Handy haben Adventure und Kampf ihre eigene Kopfzeile und eigene Reiter */}
       {(wide || !adventure) && (
@@ -241,6 +268,15 @@ export function App() {
           )}
         </MainMenu>
       )}
+      <div className="toast removed" role="status">
+        {removed?.after === data && (
+          <>
+            <span>Deleted: <strong>{removed.name}</strong>{removed.hint && <small>{removed.hint}</small>}</span>
+            <button onClick={restore}>Undo</button>
+          </>
+        )}
+      </div>
+    </Remove.Provider>
     </Lookup.Provider>
   )
 }

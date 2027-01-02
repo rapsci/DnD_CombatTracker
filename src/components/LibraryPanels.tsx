@@ -1,6 +1,7 @@
-import { useRef, useState } from 'react'
+import { useContext, useRef, useState } from 'react'
 import {
   addGroup, addXp, deleteGroup, deleteMember, downState, isDead, longRest, needsRest, newGroup, renameGroup, saveMember,
+  updateAdventure,
 } from '../domain/adventures'
 import { addMember, isInCombat } from '../domain/combat'
 import { newId } from '../domain/id'
@@ -11,6 +12,7 @@ import {
   CLASS_NAMES, type Adventure, type AppData, type ClassName, type Combat, type Encounter, type PartyGroup, type PartyMember,
 } from '../domain/types'
 import { NumberField } from './NumberField'
+import { Remove } from './Remove'
 import { SelectField } from './SelectField'
 import { number } from './text'
 import { Token } from './Token'
@@ -31,6 +33,7 @@ export interface SharedProps {
 }
 
 export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProps) {
+  const remove = useContext(Remove)
   const { parties } = adventure
   const [selected, setSelected] = useState(() => parties.find((g) => g.members.some((m) => m.id === member))?.id)
   const [groupName, setGroupName] = useState('')
@@ -70,15 +73,22 @@ export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProp
               className="remove"
               aria-label={`Delete group ${group.name}`}
               onClick={() =>
-                confirm(`Delete group "${group.name}" and its characters?${group.members.some(hasLoot) ? LOOT_STAYS : ''}`) &&
-                setAdventure((a) => deleteGroup(a, group.id))
+                confirm(`Delete group "${group.name}" and its characters?${group.members.some(hasLoot) ? ` ${LOOT_STAYS}` : ''}`) &&
+                remove(group.name, (d) => updateAdventure(d, adventure.id, (a) => deleteGroup(a, group.id)))
               }
             >
               ✕
             </button>
           </div>
           {/* key leert das Formular beim Wechsel, sonst landet ein Charakter in der falschen Gruppe */}
-          <GroupMembers key={group.id} group={group} hasLoot={hasLoot} setAdventure={setAdventure} fight={fight} />
+          <GroupMembers
+            key={group.id} group={group} setAdventure={setAdventure} fight={fight}
+            onDelete={(p) =>
+              remove(
+                p.name, (d) => updateAdventure(d, adventure.id, (a) => deleteMember(a, group.id, p.id)),
+                hasLoot(p) ? LOOT_STAYS : undefined,
+              )}
+          />
         </>
       ) : (
         <small className="hint">Create a group to add characters.</small>
@@ -94,7 +104,7 @@ export function PartyPanel({ adventure, setAdventure, member, fight }: PartyProp
   )
 }
 
-const LOOT_STAYS = ' Their coins and items go to the shared loot.'
+const LOOT_STAYS = 'Their coins and items go to the shared loot.'
 
 const LEVELS = Array.from({ length: MAX_LEVEL }, (_, i) => String(i + 1))
 
@@ -147,10 +157,10 @@ function GroupXp({ group, setAdventure }: Pick<PartyProps, 'setAdventure'> & { g
 
 interface MembersProps extends Omit<PartyProps, 'adventure' | 'member'> {
   group: PartyGroup
-  hasLoot: (m: PartyMember) => boolean
+  onDelete: (m: PartyMember) => void
 }
 
-function GroupMembers({ group, hasLoot, setAdventure, fight }: MembersProps) {
+function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
   /** ID des Charakters, der gerade bearbeitet wird; null = das Formular legt einen neuen an */
   const [editing, setEditing] = useState<string | null>(null)
   const [name, setName] = useState('')
@@ -262,16 +272,7 @@ function GroupMembers({ group, hasLoot, setAdventure, fight }: MembersProps) {
                   <button aria-label={`Edit ${p.name}`} onClick={() => edit(p)}>Edit</button>
                 )}
                 {fight && <button disabled={!missing(p)} onClick={() => add([p])}>Add</button>}
-                <button
-                  className="remove"
-                  aria-label={`Delete ${p.name}`}
-                  onClick={() =>
-                    confirm(`Delete ${p.name} from ${group.name}?${hasLoot(p) ? LOOT_STAYS : ''}`) &&
-                    setAdventure((a) => deleteMember(a, group.id, p.id))
-                  }
-                >
-                  ✕
-                </button>
+                <button className="remove" aria-label={`Delete ${p.name}`} onClick={() => onDelete(p)}>✕</button>
               </li>
             ))}
           </ul>

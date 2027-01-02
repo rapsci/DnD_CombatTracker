@@ -1,4 +1,5 @@
 import { useContext, useState } from 'react'
+import { updateAdventure } from '../domain/adventures'
 import { newId } from '../domain/id'
 import { titleCase } from '../domain/identity'
 import { deleteNpc, npcsOf, saveNpc } from '../domain/journal'
@@ -7,6 +8,7 @@ import { searchByName } from '../domain/search'
 import type { Adventure, Npc } from '../domain/types'
 import { Icon } from './Icon'
 import { Lookup } from './Lookup'
+import { Remove } from './Remove'
 import { SelectField } from './SelectField'
 import { nameList } from './text'
 import { TextField } from './TextField'
@@ -23,6 +25,7 @@ const attitudeOf = ({ attitude }: Npc) => titleCase(attitude ?? 'indifferent')
 
 /** Alle Personen des Adventures */
 export function NpcsArea({ adventure, focus, setAdventure }: Props) {
+  const remove = useContext(Remove)
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
   const npcs = npcsOf(adventure)
@@ -66,7 +69,7 @@ export function NpcsArea({ adventure, focus, setAdventure }: Props) {
           <NpcCard
             key={npc.id} npc={npc} focused={npc.id === focus} onSave={save}
             quests={nameList(questsOf(adventure).filter((q) => q.giver === npc.name))}
-            onDelete={() => confirm(`Delete ${npc.name}?`) && setAdventure((a) => deleteNpc(a, npc.id))}
+            onDelete={() => remove(npc.name, (d) => updateAdventure(d, adventure.id, (a) => deleteNpc(a, npc.id)))}
           />
         ))}
       </ul>

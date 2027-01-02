@@ -1,7 +1,10 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
+import { flushSync } from 'react-dom'
+import { updateAdventure } from '../domain/adventures'
 import { addNote, deleteNote, freeNotesOf, newNote, newSession, sessionsOf, updateNote } from '../domain/journal'
 import type { Adventure, Note } from '../domain/types'
 import { Icon } from './Icon'
+import { Remove } from './Remove'
 import { dayText } from './text'
 import { useDraft } from './useDraft'
 import { useReveal } from './useReveal'
@@ -18,6 +21,7 @@ interface Props {
 
 /** Ein Eintrag je Spielabend und freie Notizen. Alles speichert sich beim Schreiben von selbst. */
 export function NotesArea({ adventure, focus, setAdventure }: Props) {
+  const remove = useContext(Remove)
   const [open, setOpen] = useState(focus ?? null)
   const sections = [['Sessions', sessionsOf(adventure)], ['Notes', freeNotesOf(adventure)]] as const
 
@@ -46,6 +50,7 @@ export function NotesArea({ adventure, focus, setAdventure }: Props) {
               <NoteCard
                 key={n.id} note={n} open={open === n.id} focused={focus === n.id}
                 onToggle={() => setOpen(open === n.id ? null : n.id)} setAdventure={setAdventure}
+                onDelete={() => remove(n.title || 'Untitled', (d) => updateAdventure(d, adventure.id, (a) => deleteNote(a, n.id)))}
               />
             ))}
           </ul>
@@ -61,9 +66,10 @@ interface CardProps {
   focused: boolean
   onToggle: () => void
   setAdventure: Props['setAdventure']
+  onDelete: () => void
 }
 
-function NoteCard({ note, open, focused, onToggle, setAdventure }: CardProps) {
+function NoteCard({ note, open, focused, onToggle, setAdventure, onDelete }: CardProps) {
   const card = useReveal<HTMLLIElement>(focused)
   const title = note.title || 'Untitled'
   return (
@@ -73,12 +79,12 @@ function NoteCard({ note, open, focused, onToggle, setAdventure }: CardProps) {
         {note.date && <small>{dayText(note.date)}</small>}
         {!open && note.text && <span className="excerpt">{note.text}</span>}
       </button>
-      {open && <NoteEditor note={note} setAdventure={setAdventure} />}
+      {open && <NoteEditor note={note} setAdventure={setAdventure} onDelete={onDelete} />}
     </li>
   )
 }
 
-function NoteEditor({ note, setAdventure }: Pick<CardProps, 'note' | 'setAdventure'>) {
+function NoteEditor({ note, setAdventure, onDelete }: Pick<CardProps, 'note' | 'setAdventure' | 'onDelete'>) {
   const change = (part: Partial<Note>) => setAdventure((a) => updateNote(a, note.id, part))
   const [title, setTitle, saveTitle] = useDraft(note.title, (value) => change({ title: value }))
   const [text, setText, saveText] = useDraft(note.text, (value) => change({ text: value }))
@@ -110,7 +116,14 @@ function NoteEditor({ note, setAdventure }: Pick<CardProps, 'note' | 'setAdventu
         <small className="saved" role="status">{text === note.text && title === note.title ? 'Saved' : 'Saving…'}</small>
         <button
           className="remove"
-          onClick={() => (!(text || title) || confirm(`Delete "${title || 'Untitled'}"?`)) && setAdventure((a) => deleteNote(a, note.id))}
+          onClick={() => {
+            // Erst speichern, damit Undo auch die letzten Buchstaben zurückbringt
+            flushSync(() => {
+              saveTitle()
+              saveText()
+            })
+            onDelete()
+          }}
         >
           Delete
         </button>

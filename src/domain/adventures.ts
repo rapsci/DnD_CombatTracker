@@ -19,10 +19,11 @@ export const addAdventure = (data: AppData, adventure: Adventure): AppData => ({
   adventures: [...data.adventures, adventure],
 })
 
-export const updateAdventure = (data: AppData, id: string, fn: (a: Adventure) => Adventure): AppData => ({
-  ...data,
-  adventures: data.adventures.map((a) => (a.id === id ? fn(a) : a)),
-})
+/** Ändert fn nichts, bleibt es dasselbe Objekt, sonst wäre nach dem Löschen das Undo verfallen. */
+export function updateAdventure(data: AppData, id: string, fn: (a: Adventure) => Adventure): AppData {
+  const adventures = data.adventures.map((a) => (a.id === id ? fn(a) : a))
+  return adventures.every((a, i) => a === data.adventures[i]) ? data : { ...data, adventures }
+}
 
 export const deleteAdventure = (data: AppData, id: string): AppData => ({
   ...data,

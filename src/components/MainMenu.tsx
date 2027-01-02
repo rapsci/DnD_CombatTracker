@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { deleteAdventure, updateAdventure } from '../domain/adventures'
 import { statusOf } from '../domain/encounters'
 import type { Adventure, AppData } from '../domain/types'
 import { daysSinceExport, unreadableText } from '../storage/storage'
 import { download } from './download'
 import { Icon } from './Icon'
+import { Remove } from './Remove'
 import { backupText, count } from './text'
 import { Token } from './Token'
 
@@ -42,6 +43,7 @@ function AdventureCard({ adventure: { name, parties, encounters }, onOpen }: { a
 }
 
 export function MainMenu({ data, setData, onOpen, onCreate, onBackup, children }: Props) {
+  const remove = useContext(Remove)
   const [name, setName] = useState('')
   /** Adventure, dessen Rename und Delete gerade offen sind */
   const [managing, setManaging] = useState<string | null>(null)
@@ -95,7 +97,7 @@ export function MainMenu({ data, setData, onOpen, onCreate, onBackup, children }
                       aria-label={`Delete ${a.name}`}
                       onClick={() =>
                         confirm(`Delete "${a.name}" with everything in it: encounters, party, loot, quests, NPCs and notes?`) &&
-                        setData((d) => deleteAdventure(d, a.id))
+                        remove(a.name, (d) => deleteAdventure(d, a.id))
                       }
                     >
                       Delete

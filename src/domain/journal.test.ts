@@ -36,6 +36,7 @@ describe('notes', () => {
   it('do not come back when they are saved after being deleted', () => {
     const a = withNotes(note('a'))
     expect(notesOf(updateNote(a, 'a', { text: 'hello' }))[0].text).toBe('hello')
-    expect(notesOf(updateNote(deleteNote(a, 'a'), 'a', { text: 'hello' }))).toEqual([])
+    const deleted = deleteNote(a, 'a')
+    expect(updateNote(deleted, 'a', { text: 'hello' })).toBe(deleted)
   })
 })
