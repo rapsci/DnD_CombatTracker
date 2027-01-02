@@ -415,12 +415,13 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .subnav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .subnav button { padding: 0 4px; }
 
-/* DM-Screen: Kästen in Spalten, am Handy zugeklappt untereinander */
-.screen { columns: 440px; column-gap: 16px; }
-.screen > .panel { display: block; margin-bottom: 12px; padding: 0; break-inside: avoid; }
+/* DM-Screen: kein `columns`, das verteilte die Kästen bei jedem Aufklappen neu */
+.screen { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px 16px; align-items: start; }
+.screen > div { display: grid; gap: 12px; min-width: 0; }
+.screen .panel { display: block; padding: 0; }
 .screen summary { cursor: pointer; }
-.screen > .panel > summary { padding: 14px 16px; list-style: none; }
-.screen > .panel > summary::-webkit-details-marker { display: none; }
+.screen .panel > summary { padding: 14px 16px; list-style: none; }
+.screen .panel > summary::-webkit-details-marker { display: none; }
 .parts { display: grid; gap: 10px; padding: 0 16px 16px; }
 .parts details { border-bottom: 1px solid var(--line); }
 .parts details:last-child { border: 0; }
