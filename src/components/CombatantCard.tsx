@@ -17,7 +17,7 @@ import { RichLine } from './RichText'
 import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
 
-import { signed } from './text'
+import { saveText, signed } from './text'
 import { Token } from './Token'
 
 type Change = (fn: (c: Combat) => Combat) => void
@@ -172,6 +172,15 @@ export function CombatantCard({ c, state, level, change, next, onCard, defenses,
         </div>
       )}
 
+      {!target && c.conditions.map((k) => k.save && k.saveDue && (
+        <div key={k.name} className="card-row concentration" role="group" aria-label={`${k.name} on ${c.name}`}>
+          <span>
+            {k.name}: <strong>{saveText(k.save)}</strong> <small>at the {k.save.at ?? 'end'} of this turn</small>
+          </span>
+          <button onClick={() => change((s) => combat.removeCondition(s, c.id, k.name))}>Saved</button>
+          <button className="damage" onClick={() => change((s) => combat.failSave(s, c.id, k.name))}>Failed</button>
+        </div>
+      ))}
       {!target && c.counters?.map((k) => k.due && (
         <div key={k.name} className="card-row concentration" role="group" aria-label={`Recharge of ${c.name}`}>
           <span>{k.name}: <strong>roll 1d6</strong> <small>{rechargeText(k)}</small></span>
@@ -193,7 +202,8 @@ export function CombatantCard({ c, state, level, change, next, onCard, defenses,
                 >
                   {k.name}
                   {k.level !== undefined && ` ${k.level}`}
-                  {k.rounds === undefined ? (k.heldBy ? '' : ' ∞') : ` (${k.rounds} rd${turnOf(k, state)})`}{holderOf(k, state)} ✕
+                  {k.rounds === undefined ? (k.heldBy || k.save ? '' : ' ∞') : ` (${k.rounds} rd${turnOf(k, state)})`}
+                  {holderOf(k, state)}{k.save && `, ${saveText(k.save)}`} ✕
                 </button>
               ))}
               {c.conditions.some((k) => effectRef(k.name)) && (

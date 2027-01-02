@@ -17,6 +17,7 @@ export interface StatBlock {
 }
 
 export const ABILITIES = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const
+export type Ability = (typeof ABILITIES)[number]
 
 export const modifierOf = (score: number) => Math.floor((score - 10) / 2)
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { newAdventure } from './adventures'
 import {
   addCombatants, addCounter, canMove, concentrationDc, damage, damageMany, deathState, editCombatant, emptyCombat, enemiesDown,
-  expiryRound, heal, keepConcentration, missingInitiative, move, nextTurn, previousTurn, removeCombatant, removeCondition, removeCounter,
+  expiryRound, failSave, heal, keepConcentration, missingInitiative, move, nextTurn, previousTurn, removeCombatant, removeCondition, removeCounter,
   sameKind, setCondition, setCounterUsed, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp, sideOf, standing, toTemplate,
   upNext,
 } from './combat'
@@ -142,6 +142,36 @@ describe('notes and counters', () => {
       ...template('A'), note: 'flees at 5 HP', counters: [{ name: 'Breath', max: 1 }],
     })
     expect(byName(setNote(c, id, ' '), 'A')).not.toHaveProperty('note')
+  })
+})
+
+describe('repeated saves', () => {
+  const start = nextTurn(three())
+  const [a, b] = ['A', 'B'].map((n) => byName(start, n).id)
+  const fear = (c: Combat, name = 'B') => byName(c, name).conditions[0]
+  const save = { ability: 'WIS', dc: 15 } as const
+
+  it('are due from the start of each turn of the target until answered', () => {
+    const scared = setCondition(start, b, 'Frightened', { save })
+    expect(fear(scared)).toEqual({ name: 'Frightened', save })
+    const turn = nextTurn(scared)
+    expect(fear(turn).saveDue).toBe(true)
+    const failed = failSave(turn, b, 'Frightened')
+    expect(fear(failed)).toEqual({ name: 'Frightened', save })
+    expect(fear(nextTurn(nextTurn(nextTurn(failed)))).saveDue).toBe(true)
+    expect(byName(removeCondition(turn, b, 'Frightened'), 'B').conditions).toEqual([])
+    expect(fear(damage(nextTurn(damage(scared, b, 10)), b, 1)).saveDue).toBeUndefined()
+  })
+
+  it('are due at once in the own turn, unless they come at its start', () => {
+    expect(fear(setCondition(start, a, 'Frightened', { save }), 'A').saveDue).toBe(true)
+    expect(fear(setCondition(start, a, 'Frightened', { save: { ...save, at: 'start' } }), 'A').saveDue).toBeUndefined()
+  })
+
+  it('end together with the duration', () => {
+    const scared = nextTurn(setCondition(start, b, 'Frightened', { rounds: 1, save }))
+    expect(fear(scared)).toMatchObject({ rounds: 1, saveDue: true })
+    expect(byName(nextTurn(scared), 'B').conditions).toEqual([])
   })
 })
 

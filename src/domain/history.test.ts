@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newAdventure } from './adventures'
 import {
-  addCombatants, addCounter, damage, damageMany, editCombatant, emptyCombat, heal, keepConcentration, move, nextTurn,
+  addCombatants, addCounter, damage, damageMany, editCombatant, emptyCombat, failSave, heal, keepConcentration, move, nextTurn,
   previousTurn, removeCombatant, removeCondition, setCondition, setDeathSaves, setNote, setRoll, setRollForAll, setTempHp,
 } from './combat'
 import { addEncounter, newEncounter } from './encounters'
@@ -53,6 +53,8 @@ describe('description of a change', () => {
   const c = fight()
   const [mira, g1, g2] = ['Mira', 'Goblin 1', 'Goblin 2'].map((n) => idOf(c, n))
   const running = nextTurn(c)
+  /** Goblin 1 ist dran und muss würfeln */
+  const turn = nextTurn(setCondition(running, g1, 'Frightened', { save: { ability: 'WIS', dc: 12 } }))
   const caster = setCondition(setCondition(c, mira, 'Concentration'), g1, 'Hold', { heldBy: mira })
   const all = [mira, g1, g2].map((id) => ({ id, share: 'full' as const }))
 
@@ -81,6 +83,8 @@ describe('description of a change', () => {
     ['End Hold on Goblin 1', caster, removeCondition(caster, g1, 'Hold')],
     ['Concentration save of Mira', damage(caster, mira, 1), keepConcentration(damage(caster, mira, 1), mira)],
     ['Notes of Mira', c, setNote(c, mira, 'hidden')],
+    ['Failed save of Goblin 1', turn, failSave(turn, g1, 'Frightened')],
+    ['End Frightened on Goblin 1', turn, removeCondition(turn, g1, 'Frightened')],
     ['Uses of Goblin 1', c, addCounter(c, g1, { name: 'Recharge', max: 1 })],
     ['Change', c, c],
   ])('%s', (text, before, after) => {

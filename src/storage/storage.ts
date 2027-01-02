@@ -2,6 +2,7 @@ import { applyExhaustion, fillDeathSaves, newAdventure, newGroup } from '../doma
 import { newEncounter } from '../domain/encounters'
 import { MAX_LEVEL } from '../domain/levels'
 import { COINS, MAX_AMOUNT } from '../domain/loot'
+import { ABILITIES } from '../domain/srd'
 import {
   CHALLENGE_RATINGS, CLASS_NAMES, CREATURE_TYPES, type Adventure, type AppData, type Combat, type Encounter,
   type PartyMember, type Template,
@@ -51,10 +52,14 @@ const isMonster = (v: unknown) =>
   isOptional(v.cr, CHALLENGE_RATINGS) && isOptionalNum(v.xp) && isOptionalStr(v.basedOn) &&
   (v.legendary === undefined || isLegendary(v.legendary)) && (v.stats === undefined || isStatBlock(v.stats))
 
+const isSave = (v: unknown) =>
+  isObj(v) && ABILITIES.some((a) => a === v.ability) && isOptionalNum(v.dc) && isOptional(v.at, ['start'])
+
 const isCondition = (v: unknown) =>
   isObj(v) && typeof v.name === 'string' && v.name.trim() !== '' &&
   isOptionalNum(v.rounds) && isOptionalNum(v.level) &&
-  (v.by === undefined || isStr(v.by)) && isOptional(v.at, ['start']) && (v.heldBy === undefined || isStr(v.heldBy))
+  (v.by === undefined || isStr(v.by)) && isOptional(v.at, ['start']) && (v.heldBy === undefined || isStr(v.heldBy)) &&
+  (v.save === undefined || isSave(v.save)) && isOptional(v.saveDue, [true])
 
 const isDeathSaves = (v: unknown) => isObj(v) && isNum(v.successes) && isNum(v.failures)
 

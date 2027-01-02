@@ -64,6 +64,10 @@ const KINDS: [matches: (...pair: Pair) => boolean, label: (pairs: Pair[]) => str
   [(a, b) => a.tempHp !== b.tempHp, (p) => `Temp HP of ${who(p)}`],
   [(a, b) => !same(a.deathSaves, b.deathSaves), (p) => `Death saves of ${who(p)}`],
   [
+    (a, b) => a.conditions.some(({ saveDue, ...k }) => saveDue && b.conditions.some((o) => same(o, k))),
+    (p) => `Failed save of ${who(p)}`,
+  ],
+  [
     (a, b) => !!extra(b.conditions, a.conditions),
     (p) => `${extra(p[0][1].conditions, p[0][0].conditions)!.name} on ${who(p)}`,
   ],

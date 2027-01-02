@@ -1,4 +1,5 @@
 import type { Monster } from './monsters'
+import type { Ability } from './srd'
 
 export const CONDITION_NAMES = [
   'Blinded', 'Charmed', 'Deafened', 'Exhaustion', 'Frightened', 'Grappled', 'Incapacitated', 'Invisible',
@@ -45,6 +46,10 @@ export interface Condition {
   heldBy?: string
   /** nur Exhaustion: 1–6 */
   level?: number
+  /** Save, der den Effekt beendet, in jedem Zug des Ziels wieder. at fehlt = am Ende des Zuges */
+  save?: { ability: Ability; dc?: number; at?: 'start' }
+  /** der Save dieses Zuges steht noch aus */
+  saveDue?: true
 }
 
 export type Kind = 'pc' | 'monster'

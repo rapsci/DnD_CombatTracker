@@ -1,13 +1,16 @@
 import type { Reward } from '../domain/challenge'
 import { DIFFICULTIES, type Difficulty } from '../domain/levels'
 import { allMembers } from '../domain/adventures'
-import type { Adventure } from '../domain/types'
+import type { Adventure, Condition } from '../domain/types'
 
 /** "1 encounter", "2 encounters" */
 export const count = (n: number, word: string, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`
 
 /** 2 wird "+2" */
 export const signed = (n: number) => (n >= 0 ? `+${n}` : `−${-n}`)
+
+/** z. B. "WIS save DC 15" */
+export const saveText = ({ ability, dc }: NonNullable<Condition['save']>) => `${ability} save${dc ? ` DC ${dc}` : ''}`
 
 /** 6500 wird "6,500" */
 export const number = (n: number) => n.toLocaleString('en')

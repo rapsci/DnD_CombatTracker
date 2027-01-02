@@ -2,7 +2,9 @@ import { useId, useState } from 'react'
 import { expiryRound, isConcentrating, type Duration } from '../domain/combat'
 import { conditionName, searchConditions } from '../domain/conditions'
 import type { Combat, Combatant } from '../domain/types'
+import { ABILITIES, type Ability } from '../domain/srd'
 import { NumberField } from './NumberField'
+import { SelectField } from './SelectField'
 
 interface Props {
   state: Combat
@@ -18,6 +20,10 @@ export function ConditionPicker({ state, target, onPick }: Props) {
   const [by, setBy] = useState('')
   /** ID dessen, an dessen Concentration der Effekt hängt, leer = an keiner */
   const [heldBy, setHeldBy] = useState('')
+  /** Save, der den Effekt in jedem Zug beenden kann, leer = keiner */
+  const [ability, setAbility] = useState<Ability | ''>('')
+  const [dc, setDc] = useState('')
+  const [saveAt, setSaveAt] = useState<'start' | 'end'>('end')
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   // -1 = nichts gewählt, damit Enter im leeren Feld nichts setzt
@@ -43,7 +49,13 @@ export function ConditionPicker({ state, target, onPick }: Props) {
       ...(caster ? { by } : {}),
       ...(moment === 'start' ? { at: moment } : {}),
       ...(holder ? { heldBy } : {}),
+      ...(ability
+        ? { save: { ability, ...(Number(dc) > 0 ? { dc: Math.trunc(Number(dc)) } : {}), ...(saveAt === 'start' ? { at: saveAt } : {}) } }
+        : {}),
     })
+    setAbility('')
+    setDc('')
+    setSaveAt('end')
     setText('')
     setHeldBy('')
     setRounds('')
@@ -121,6 +133,21 @@ export function ConditionPicker({ state, target, onPick }: Props) {
           </select>
         </label>
       )}
+      <div className="row">
+        <SelectField label="Repeat save" value={ability} onChange={setAbility} options={ABILITIES} none="None" />
+        {ability && (
+          <>
+            <NumberField label="DC" value={dc} onChange={setDc} placeholder="Optional" />
+            <label className="field">
+              <span>Each turn at the</span>
+              <select value={saveAt} onChange={(e) => setSaveAt(e.target.value as 'start' | 'end')}>
+                <option value="end">End</option>
+                <option value="start">Start</option>
+              </select>
+            </label>
+          </>
+        )}
+      </div>
       {options.length > 0 && (
         <ul className="dropdown inline" id={listId} role="listbox">
           {options.map((name, i) => (

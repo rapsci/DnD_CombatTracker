@@ -223,10 +223,13 @@ function tick(combat: Combat, ownerId: string, at: Moment): Combat {
 const refresh = (c: Combatant, k: Counter): Counter =>
   k.eachTurn ? unused(k) : k.recharge !== undefined && k.used && takesTurns(c) ? { ...k, due: true } : k
 
+/** Auch ein Save am Ende des Zuges steht schon ab seinem Anfang da, sonst käme die Frage erst, wenn der nächste dran ist. */
 const startTurn = (combat: Combat, id: string): Combat =>
-  update(tick(combat, id, 'start'), id, (c) =>
-    c.counters ? { ...c, counters: c.counters.map((k) => refresh(c, k)) } : c,
-  )
+  update(tick(combat, id, 'start'), id, (c) => ({
+    ...c,
+    ...(c.counters ? { counters: c.counters.map((k) => refresh(c, k)) } : {}),
+    conditions: takesTurns(c) ? c.conditions.map((k) => (k.save ? { ...k, saveDue: true } : k)) : c.conditions,
+  }))
 
 /** Runde, in der ein jetzt gesetzter Effekt endet. null = Kampf läuft nicht. */
 export function expiryRound(combat: Combat, ownerId: string, at: Moment, rounds: number): number | null {
@@ -432,7 +435,7 @@ export function editCombatant(combat: Combat, id: string, changes: Omit<Template
 }
 
 /** Dauer eines Effekts */
-export type Duration = Pick<Condition, 'rounds' | 'by' | 'at' | 'heldBy'>
+export type Duration = Pick<Condition, 'rounds' | 'by' | 'at' | 'heldBy' | 'save'>
 
 /**
  * Setzt eine Condition oder ersetzt die vorhandene gleichen Namens. Exhaustion steigt dabei um eine Stufe. Neue
@@ -451,6 +454,9 @@ export const setCondition = (combat: Combat, id: string, name: string, options: 
           }
         : {}),
       ...(options.heldBy && name !== CONCENTRATION ? { heldBy: options.heldBy } : {}),
+      ...(options.save ? { save: options.save } : {}),
+      // Trifft es jemanden in seinem eigenen Zug, würfelt er an dessen Ende schon
+      ...(options.save && !options.save.at && combat.activeId === id ? { saveDue: true as const } : {}),
       ...(name === EXHAUSTION ? { level: Math.min(MAX_EXHAUSTION, exhaustionOf(c) + 1) } : {}),
     }
     const conditions = current ? c.conditions.map((k) => (k.name === name ? condition : k)) : [...c.conditions, condition]
@@ -462,6 +468,17 @@ export const setCondition = (combat: Combat, id: string, name: string, options: 
 
 export const removeCondition = (combat: Combat, id: string, name: string): Combat =>
   update(combat, id, (c) => ({ ...c, conditions: c.conditions.filter((k) => k.name !== name) }))
+
+/** Der Save dieses Zuges ist misslungen, der Effekt bleibt. Geschafft heißt removeCondition. */
+export const failSave = (combat: Combat, id: string, name: string): Combat =>
+  update(combat, id, (c) => ({
+    ...c,
+    conditions: c.conditions.map((k) => {
+      if (k.name !== name) return k
+      const { saveDue: _, ...rest } = k
+      return rest
+    }),
+  }))
 
 /** Ein leerer Text löscht die Notiz. */
 export const setNote = (combat: Combat, id: string, text: string): Combat =>

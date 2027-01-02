@@ -164,6 +164,18 @@ describe('storage', () => {
     expect(() => deserialize(text.replace('"at":"start"', '"at":"noon"'))).toThrow()
   })
 
+  it('keeps repeated saves and rejects broken ones', () => {
+    const fight = addCombatants(emptyCombat, wolf)
+    const combat = setCondition(fight, fight.combatants[0].id, 'Frightened', { save: { ability: 'WIS', dc: 15, at: 'start' } })
+    combat.combatants[0].conditions[0].saveDue = true
+    const data = withAdventure({ combat })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    for (const [from, to] of [['"WIS"', '"LUCK"'], ['"dc":15', '"dc":"15"'], ['"at":"start"', '"at":"noon"'], ['"saveDue":true', '"saveDue":1']]) {
+      expect(() => deserialize(text.replace(from, to))).toThrow()
+    }
+  })
+
   it('keeps notes and counters and rejects broken ones', () => {
     const counters = [
       { name: 'Legendary Actions', max: 3, used: 1, eachTurn: true as const },
