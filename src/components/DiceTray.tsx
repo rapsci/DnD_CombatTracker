@@ -17,6 +17,39 @@ const colorOf = (solid: SolidName, light: number) => {
 interface Piece { die: number; solid: SolidName; faded: boolean }
 interface Scene { tray: Tray & { unit: number }; pieces: Piece[]; poses: Pose[] }
 
+const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** Längste Zeit zwischen zwei Bildern, in Millisekunden. Stockt es doch einmal, geht es danach dort weiter statt zu springen. */
+const LONGEST_GAP = 34
+
+/**
+ * Was der Browser zum ersten Mal zeichnet, muss die Grafikkarte erst vorbereiten, der erste Wurf ruckelte dadurch. Deshalb
+ * laufen alle Würfel nach dem Öffnen einmal unsichtbar, groß und klein. Gibt zurück, womit man es abbricht.
+ */
+function rehearse(node: HTMLCanvasElement): () => void {
+  const solids = Object.keys(SOLIDS) as SolidName[]
+  const scenes = [solids.length, 20].flatMap((count) => {
+    const pieces = Array.from({ length: count }, (_, i): Piece => ({ die: i, solid: solids[i % solids.length], faded: i % 5 === 4 }))
+    const tray = trayFor(count, node.clientWidth, node.clientHeight)
+    const path = tumble(pieces.map(({ solid }, i): Body => ({ solid, face: i % SOLIDS[solid].faces.length })), tray)
+    return [0.1, 0.25, 0.4, 0.6, 0.8, 1].map((part): Scene => ({ tray, pieces, poses: path[Math.floor((path.length - 1) * part)] }))
+  })
+  // nicht ganz 0, sonst ließe der Browser das Zeichnen womöglich aus
+  node.style.opacity = '0.001'
+  let frame = 0
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    node.style.opacity = ''
+  }
+  const tick = () => {
+    const scene = scenes.shift()
+    draw(node, scene ?? null)
+    if (scene) frame = requestAnimationFrame(tick)
+    else stop()
+  }
+  frame = requestAnimationFrame(tick)
+  return stop
+}
+
 interface Props {
   /** null = noch nichts geworfen */
   thrown: Throw | null
@@ -30,6 +63,8 @@ export function DiceTray({ thrown, rolling, onSettled, onPick }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const scene = useRef<Scene | null>(null)
   const settled = useRef(onSettled)
+  /** bricht die Probe ab */
+  const stopRehearsal = useRef(() => {})
   useLayoutEffect(() => {
     settled.current = onSettled
   })
@@ -40,13 +75,23 @@ export function DiceTray({ thrown, rolling, onSettled, onPick }: Props) {
     const observer = new ResizeObserver(redraw)
     observer.observe(node)
     // Ohne die Schrift stünden die ersten Zahlen in einer anderen da
-    void document.fonts.load(`600 20px ${FONT}`, '0123456789').then(redraw)
-    return () => observer.disconnect()
+    let closed = false
+    void document.fonts.load(`600 20px ${FONT}`, '0123456789').then(() => {
+      if (closed) return
+      if (scene.current || reducedMotion()) redraw()
+      else stopRehearsal.current = rehearse(node)
+    })
+    return () => {
+      closed = true
+      stopRehearsal.current()
+      observer.disconnect()
+    }
   }, [])
 
   useEffect(() => {
     const node = canvas.current!
     if (!thrown) return
+    stopRehearsal.current()
     const pieces = thrown.dice.flatMap((die) =>
       solidsOf(die.kind).map((solid): Piece => ({ die: die.id, solid, faded: isDropped(die, thrown) })))
     const faces = thrown.dice.flatMap((die) => die.faces)
@@ -64,13 +109,15 @@ export function DiceTray({ thrown, rolling, onSettled, onPick }: Props) {
       draw(node, scene.current)
       settled.current()
     }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return finish()
+    if (reducedMotion()) return finish()
 
     let frame = 0
-    let start: number | null = null
+    let before: number | null = null
+    let elapsed = 0
     const tick = (now: number) => {
-      start ??= now
-      const step = Math.floor(((now - start) / 1000) * RATE)
+      elapsed += Math.min(LONGEST_GAP, now - (before ?? now))
+      before = now
+      const step = Math.floor((elapsed / 1000) * RATE)
       if (step >= last) return finish()
       scene.current = { tray, pieces: rollingPieces, poses: path[step] }
       draw(node, scene.current)
