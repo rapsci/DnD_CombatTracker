@@ -120,8 +120,18 @@ export interface Combat {
   defeated?: Pick<Template, 'name' | 'cr' | 'xp'>[]
 }
 
+/** Was der DM am Tisch nachsieht, ohne dass jemand würfelt; fehlt = nicht eingetragen */
+export interface PassiveScores {
+  perception?: number
+  insight?: number
+  investigation?: number
+}
+
 export interface PartyMember extends Template {
   id: string
+  passive?: PassiveScores
+  /** DC der Saves gegen die Zauber des Charakters */
+  spellDc?: number
   /** Stand nach dem letzten Kampf; fehlt = volle HP */
   hp?: number
   tempHp?: number

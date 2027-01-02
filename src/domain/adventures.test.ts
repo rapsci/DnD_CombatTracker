@@ -222,6 +222,14 @@ describe('HP between combats', () => {
     expect(combatOf(hurt).combatants.some((c) => 'level' in c || 'totalXp' in c)).toBe(false)
   })
 
+  it('leave passive scores alone and out of the combat', () => {
+    const scores = { passive: { perception: 14 }, spellDc: 15 }
+    const a = saveMember(start, start.parties[0].id, { ...aria, ...scores })
+    const hurt = fight(fight(a, (c) => a.parties[0].members.reduce(addMember, c)), (c) => damage(c, c.combatants[0].id, 5))
+    expect(hurt.parties[0].members[0]).toMatchObject({ hp: 15, ...scores })
+    expect(combatOf(hurt).combatants.some((c) => 'passive' in c || 'spellDc' in c)).toBe(false)
+  })
+
   it('adds nobody twice', () => {
     expect(addMember(combatOf(fighting), aria)).toBe(combatOf(fighting))
     const old = addCombatants(emptyCombat, aria)

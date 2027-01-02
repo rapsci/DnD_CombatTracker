@@ -79,10 +79,14 @@ const isCombat = (v: unknown): v is Combat =>
 
 const isLevel = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= MAX_LEVEL
 
+const isPassive = (v: unknown) =>
+  isObj(v) && isOptionalNum(v.perception) && isOptionalNum(v.insight) && isOptionalNum(v.investigation)
+
 const isMember = (v: unknown) =>
   isTemplate(v) && isStr(v.id) && isOptionalNum(v.hp) && isOptionalNum(v.tempHp) && isOptionalNum(v.exhaustion) &&
   (v.deathSaves === undefined || isDeathSaves(v.deathSaves)) &&
-  (v.level === undefined || isLevel(v.level)) && isOptionalNum(v.totalXp)
+  (v.level === undefined || isLevel(v.level)) && isOptionalNum(v.totalXp) &&
+  (v.passive === undefined || isPassive(v.passive)) && isOptionalNum(v.spellDc)
 
 const isGroup = (v: unknown) => isObj(v) && isStr(v.id) && isStr(v.name) && listOf(v.members, isMember)
 

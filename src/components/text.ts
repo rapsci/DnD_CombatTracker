@@ -1,7 +1,7 @@
 import type { Reward } from '../domain/challenge'
 import { DIFFICULTIES, type Difficulty } from '../domain/levels'
 import { allMembers } from '../domain/adventures'
-import type { Adventure, Condition } from '../domain/types'
+import type { Adventure, Condition, PartyMember } from '../domain/types'
 
 /** "1 encounter", "2 encounters" */
 export const count = (n: number, word: string, plural = `${word}s`) => `${n} ${n === 1 ? word : plural}`
@@ -36,6 +36,12 @@ export function dayText(date: string): string {
   const [year, month, day] = date.split('-').map(Number)
   return new Date(year, month - 1, day).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 }
+
+/** Beschriftung und Wert von allem, was eingetragen ist */
+export const scoresOf = ({ passive = {}, spellDc }: PartyMember): [label: string, value: number][] =>
+  ([
+    ['Perception', passive.perception], ['Insight', passive.insight], ['Investigation', passive.investigation], ['Spell DC', spellDc],
+  ] as [string, number | undefined][]).flatMap(([label, value]) => (value === undefined ? [] : [[label, value]]))
 
 export const nameList = (list: { name: string }[]) => list.map((m) => m.name).join(', ')
 

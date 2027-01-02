@@ -215,6 +215,16 @@ describe('storage', () => {
     expect(encounters.map((e) => e.combat.combatants[0].hp)).toEqual([0, 20])
   })
 
+  it('keeps passive scores and the spell save DC', () => {
+    const data = withAdventure({
+      parties: [newGroup('Party', [{ ...aria, id: 'p1', passive: { perception: 14, insight: 11 }, spellDc: 15 }])],
+    })
+    const text = serialize(data)
+    expect(deserialize(text)).toEqual(data)
+    expect(() => deserialize(text.replace('"insight":11', '"insight":"11"'))).toThrow()
+    expect(() => deserialize(text.replace('"spellDc":15', '"spellDc":[]'))).toThrow()
+  })
+
   it('keeps death saves of the party', () => {
     const data = withAdventure({
       parties: [newGroup('Party', [{ ...aria, id: 'p1', hp: 0, deathSaves: { successes: 3, failures: 1 } }])],

@@ -370,6 +370,12 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
 .rich .nested { margin-left: 18px; }
 .lead { font-family: var(--serif); font-style: italic; }
 .table { overflow-x: auto; }
+.glance table { width: 100%; border-collapse: collapse; }
+.glance :is(th, td) { padding: 6px 4px; text-align: center; }
+.glance :is(th, td):first-child { padding-left: 0; text-align: left; }
+.glance thead th { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
+.glance tbody tr { border-top: 1px solid var(--line); }
+.glance td { font-weight: 700; }
 .rich table { border-collapse: collapse; font-size: 0.95rem; }
 .rich :is(th, td) { padding: 5px 14px 5px 0; text-align: left; vertical-align: top; }
 .rich tr { border-bottom: 1px solid var(--line); }
@@ -467,6 +473,8 @@ aside, .group { display: grid; gap: 16px; align-content: start; }
   .hp-label { display: none; }
   .actions.secondary { gap: 5px; }
   .break { display: block; flex-basis: 100%; }
+  .row.scores { display: grid; grid-template-columns: 1fr 1fr; }
+  .glance thead th { font-size: 0.8rem; }
   .actions.secondary button { padding: 0 7px; }
 }
 

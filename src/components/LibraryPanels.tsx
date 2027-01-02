@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react'
+import { Fragment, useContext, useRef, useState } from 'react'
 import {
   addGroup, addXp, deleteGroup, deleteMember, downState, isDead, longRest, needsRest, newGroup, renameGroup, saveMember,
   updateAdventure,
@@ -14,7 +14,7 @@ import {
 import { NumberField } from './NumberField'
 import { Remove } from './Remove'
 import { SelectField } from './SelectField'
-import { number } from './text'
+import { number, scoresOf } from './text'
 import { Token } from './Token'
 
 interface PartyProps {
@@ -108,6 +108,12 @@ const LOOT_STAYS = 'Their coins and items go to the shared loot.'
 
 const LEVELS = Array.from({ length: MAX_LEVEL }, (_, i) => String(i + 1))
 
+const SCORES = [['perception', 'Perception'], ['insight', 'Insight'], ['investigation', 'Investigation']] as const
+type Score = (typeof SCORES)[number][0] | 'spellDc'
+
+/** leer oder 0 heißt nicht eingetragen */
+const readScore = (text: string) => Math.max(0, Math.trunc(Number(text)) || 0) || undefined
+
 /** Stand und Ziel, z. B. "2,900 / 6,500 XP"; auf dem höchsten Level und ohne Level nur der Stand */
 const progressText = (p: PartyMember) =>
   `${number(totalXpOf(p))}${p.level && p.level < MAX_LEVEL ? ` / ${number(xpForLevel(p.level + 1))}` : ''} XP`
@@ -173,6 +179,8 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
   const [ac, setAc] = useState('')
   const [bonus, setBonus] = useState('')
   const [className, setClassName] = useState<ClassName | ''>('')
+  /** nur, was angefasst wurde; sonst gilt der Stand des Charakters */
+  const [scores, setScores] = useState<Partial<Record<Score, string>>>({})
   const nameInput = useRef<HTMLInputElement>(null)
 
   const missing = (p: PartyMember) => !fight || !isInCombat(fight.encounter.combat, p)
@@ -193,6 +201,12 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
   const shownXp = (shownLevel ? xp : null)
     ?? (existing && xpAtLevel(existing, shownLevel ? Number(shownLevel) : undefined))?.toString() ?? ''
 
+  const shownScore = (key: Score) =>
+    scores[key] ?? (key === 'spellDc' ? existing?.spellDc : existing?.passive?.[key])?.toString() ?? ''
+  const scoreField = (key: Score, label: string) => (
+    <NumberField key={key} label={label} value={shownScore(key)} onChange={(value) => setScores({ ...scores, [key]: value })} placeholder="–" />
+  )
+
   /** Bei einem Aufstieg steht das neue Level schon im Formular */
   const edit = (p: PartyMember) => {
     setEditing(p.id)
@@ -205,6 +219,7 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
     setAc(String(p.ac))
     setBonus(String(p.initiativeBonus))
     setClassName(p.class ?? '')
+    setScores({})
     nameInput.current?.focus()
   }
 
@@ -219,12 +234,18 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
     setAc('')
     setBonus('')
     setClassName('')
+    setScores({})
   }
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     const maxHp = Math.trunc(Number(hp))
     if (!name.trim() || !(maxHp > 0) || clash) return
+    const passive = Object.fromEntries(SCORES.flatMap(([key]) => {
+      const value = readScore(shownScore(key))
+      return value ? [[key, value]] : []
+    }))
+    const spellDc = readScore(shownScore('spellDc'))
     const member: PartyMember = {
       id: edited?.id ?? newId(), name: name.trim(), kind: 'pc', maxHp,
       ac: Math.trunc(Number(ac)) || 0, initiativeBonus: Math.trunc(Number(bonus)) || 0,
@@ -233,6 +254,7 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
       exhaustion: Math.trunc(Number(shownExhaustion)) || 0,
       ...(shownLevel ? { level: Number(shownLevel) } : {}),
       ...(shownXp.trim() ? { totalXp: Math.trunc(Number(shownXp)) || 0 } : {}),
+      ...(Object.keys(passive).length ? { passive } : {}), ...(spellDc ? { spellDc } : {}),
     }
     setAdventure((a) => saveMember(a, group.id, member, fight?.encounter.id))
     clear()
@@ -258,6 +280,13 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
                     {p.exhaustion !== undefined && <> · <span className="together">Exhaustion {p.exhaustion}</span></>}
                   </small>
                   {(p.level || p.totalXp !== undefined) && <small>{progressText(p)}</small>}
+                  {scoresOf(p).length > 0 && (
+                    <small>
+                      {scoresOf(p).map(([label, value], i) => (
+                        <Fragment key={label}>{i > 0 && ' · '}<span className="together">{label} {value}</span></Fragment>
+                      ))}
+                    </small>
+                  )}
                 </span>
                 {levelUpOf(p) ? (
                   <button
@@ -322,6 +351,10 @@ function GroupMembers({ group, setAdventure, fight, onDelete }: MembersProps) {
             label="XP" value={shownXp} onChange={setXp} disabled={!shownLevel}
             placeholder={shownLevel ? String(xpForLevel(Number(shownLevel))) : 'Set level'}
           />
+        </div>
+        <div className="form" role="group" aria-label="Passive scores and spell save DC">
+          <small>Passive scores and spell save DC</small>
+          <div className="row scores">{SCORES.map(([key, label]) => scoreField(key, label))}{scoreField('spellDc', 'Spell DC')}</div>
         </div>
         <div className="row">
           <button type="submit" disabled={clash}>Save character</button>

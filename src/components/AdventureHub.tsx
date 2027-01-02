@@ -8,7 +8,7 @@ import { questsOf, questStatus } from '../domain/quests'
 import type { Adventure } from '../domain/types'
 import { AREA_INFO } from './areas'
 import { Icon } from './Icon'
-import { count, dayText } from './text'
+import { count, dayText, scoresOf } from './text'
 
 interface Props {
   adventure: Adventure
@@ -72,6 +72,35 @@ const LINES: Record<Area, (a: Adventure) => Lines> = {
   combats: combatLines, party: partyLines, loot: lootLines, quests: questLines, npcs: npcLines, notes: noteLines,
 }
 
+const COLUMNS = ['Perception', 'Insight', 'Investigation', 'Spell DC']
+
+/** Was der DM nachsieht, ohne jemanden würfeln zu lassen. Ohne Einträge gibt es die Tabelle nicht. */
+function PartyGlance({ adventure }: { adventure: Adventure }) {
+  const members = allMembers(adventure)
+  const columns = COLUMNS.filter((label) => members.some((m) => scoresOf(m).some(([x]) => x === label)))
+  if (!columns.length) return null
+  return (
+    <section className="panel glance">
+      <h2>Party at a glance</h2>
+      <small>AC, passive scores and spell save DC</small>
+      <div className="table">
+        <table>
+          <thead><tr><th>Name</th><th>AC</th>{columns.map((label) => <th key={label}>{label}</th>)}</tr></thead>
+          <tbody>
+            {members.map((m) => (
+              <tr key={m.id}>
+                <th scope="row">{m.name}</th>
+                <td>{m.ac}</td>
+                {columns.map((label) => <td key={label}>{scoresOf(m).find(([x]) => x === label)?.[1] ?? '–'}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
 /** Einstieg ins Adventure: laufende Kämpfe zum Weiterspielen, darunter eine Kachel mit dem Stand jedes Bereichs */
 export function AdventureHub({ adventure, onArea, onOpen }: Props) {
   const running = adventure.encounters.filter((e) => statusOf(e) === 'running').reverse()
@@ -105,6 +134,7 @@ export function AdventureHub({ adventure, onArea, onOpen }: Props) {
           </li>
         ))}
       </ul>
+      <PartyGlance adventure={adventure} />
     </>
   )
 }
