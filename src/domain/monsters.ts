@@ -3,7 +3,7 @@ import { defensesIn, limitedUses } from './limits'
 import { searchByName } from './search'
 import { baseName, MAX_USES } from './combat'
 import type { StatBlock } from './srd'
-import { CHALLENGE_RATINGS, type ChallengeRating, type Counter, type CreatureType, type Template } from './types'
+import { CHALLENGE_RATINGS, type ChallengeRating, type Counter, type CreatureType, type Side, type Template } from './types'
 
 export interface Monster {
   name: string
@@ -83,6 +83,16 @@ export function countersOf(m: Monster): Counter[] {
     ...(actions ? [{ name: 'Legendary Actions', max: actions, eachTurn: true as const }] : []),
     ...limits.map((k) => ({ ...k, max: Math.min(MAX_USES, k.max) })),
   ]
+}
+
+/** Vorlage für den Kampf. origin ist das Monster, von dem die Zähler kommen, falls m nur dessen Werte trägt. */
+export function templateOf(m: Monster, side: Side, origin = m): Template {
+  const counters = countersOf(origin)
+  return {
+    name: m.name, kind: 'monster', maxHp: m.hp, ac: m.ac, initiativeBonus: m.init, side,
+    ...(m.type ? { type: m.type } : {}), ...(m.cr ? { cr: m.cr } : {}), ...(m.xp !== undefined ? { xp: m.xp } : {}),
+    ...(m.basedOn ? { basedOn: m.basedOn } : {}), ...(counters.length ? { counters } : {}),
+  }
 }
 
 export interface MonsterFilter {

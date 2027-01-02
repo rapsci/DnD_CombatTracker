@@ -1,16 +1,16 @@
-import { useId, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { crOf } from '../domain/challenge'
 import {
-  countersOf, findMonster, hasMonster, mergeMonsters, searchMonsters, SRD_MONSTERS, type Monster,
+  findMonster, hasMonster, mergeMonsters, SRD_MONSTERS, templateOf, type Monster,
 } from '../domain/monsters'
 import {
   CLASS_NAMES, CREATURE_TYPES, type ChallengeRating, type ClassName, type CreatureType, type Kind, type Side, type Template,
 } from '../domain/types'
 import { ChallengeFields, readXp } from './ChallengeFields'
+import { MonsterField } from './MonsterField'
 import { NumberField } from './NumberField'
 import { SelectField } from './SelectField'
 import { SideToggle } from './SideToggle'
-import { Token } from './Token'
 
 interface Props {
   ownMonsters: Monster[]
@@ -19,7 +19,6 @@ interface Props {
 }
 
 export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
-  const listId = useId()
   const [name, setName] = useState('')
   /** aus der Liste gewählt; bekommt es danach einen anderen Namen, gilt seine Karte weiter */
   const [picked, setPicked] = useState<Monster | null>(null)
@@ -33,15 +32,12 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
   const [xp, setXp] = useState('')
   const [className, setClassName] = useState<ClassName | ''>('')
   const [side, setSide] = useState<Side>('enemy')
-  const [open, setOpen] = useState(false)
-  const [cursor, setCursor] = useState(0)
   const [message, setMessage] = useState('')
   /** Wie oft das gewählte Monster schon hinzugefügt wurde, damit jeder weitere Klick sichtbar ist */
   const [added, setAdded] = useState(0)
   const nameInput = useRef<HTMLInputElement>(null)
 
   const monsters = mergeMonsters(SRD_MONSTERS, ownMonsters)
-  const hits = open && kind === 'monster' ? searchMonsters(monsters, name) : []
 
   const pick = (m: Monster) => {
     setPicked(m)
@@ -53,7 +49,6 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     setCr(crOf(m) ?? '')
     setXp(m.xp?.toString() ?? '')
     setAdded(0)
-    setOpen(false)
   }
 
   const clear = () => {
@@ -119,18 +114,10 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     const m = readForm()
     if (!m) return
     const n = Math.max(1, Math.min(30, Math.trunc(Number(count)) || 1))
-    const counters = kind === 'monster' && origin ? countersOf(origin) : []
     onAdd(
-      {
-        name: m.name, kind, maxHp: m.hp, ac: m.ac, initiativeBonus: m.init,
-        ...(kind === 'monster' ? { side } : {}),
-        ...(m.type ? { type: m.type } : {}),
-        ...(m.cr ? { cr: m.cr } : {}),
-        ...(m.xp !== undefined ? { xp: m.xp } : {}),
-        ...(m.basedOn ? { basedOn: m.basedOn } : {}),
-        ...(counters.length ? { counters } : {}),
-        ...(kind === 'pc' && className ? { class: className } : {}),
-      },
+      kind === 'monster'
+        ? templateOf(m, side, origin ?? m)
+        : { name: m.name, kind, maxHp: m.hp, ac: m.ac, initiativeBonus: m.init, ...(className ? { class: className } : {}) },
       n,
     )
     const total = added + n
@@ -141,16 +128,6 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
     setCount('1')
     setAdded(total)
     if (document.activeElement === nameInput.current) nameInput.current?.select()
-  }
-
-  const onKeyDown = (e: React.KeyboardEvent) => {
-    if (!hits.length) return
-    if (e.key === 'ArrowDown') setCursor((cursor + 1) % hits.length)
-    else if (e.key === 'ArrowUp') setCursor((cursor - 1 + hits.length) % hits.length)
-    else if (e.key === 'Enter') pick(hits[cursor] ?? hits[0])
-    else if (e.key === 'Escape') setOpen(false)
-    else return
-    e.preventDefault()
   }
 
   return (
@@ -165,51 +142,15 @@ export function AddPanel({ ownMonsters, onAdd, onSaveMonster }: Props) {
           ))}
         </div>
         {kind === 'monster' && <SideToggle value={side} onChange={setSide} />}
-        <label className="field combobox">
-          <span>Name</span>
-          <input
-            ref={nameInput}
-            value={name}
-            placeholder={kind === 'monster' ? 'Type to search' : 'Character name'}
-            autoComplete="off"
-            role="combobox"
-            aria-expanded={hits.length > 0}
-            aria-controls={listId}
-            onChange={(e) => {
-              setName(e.target.value)
-              setOpen(true)
-              setCursor(0)
-              setMessage('')
-              setAdded(0)
-            }}
-            // Lostippen ersetzt das zuletzt gewählte Monster
-            onFocus={(e) => e.target.select()}
-            onBlur={() => setOpen(false)}
-            onKeyDown={onKeyDown}
-          />
-          {hits.length > 0 && (
-            <ul className="dropdown" id={listId} role="listbox">
-              {hits.map((m, i) => (
-                <li
-                  key={m.name}
-                  role="option"
-                  aria-selected={i === cursor}
-                  ref={i === cursor ? (li) => li?.scrollIntoView({ block: 'nearest' }) : undefined}
-                  // verhindert, dass onBlur die Liste vor dem Klick schließt
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={(e) => {
-                    e.preventDefault()
-                    pick(m)
-                  }}
-                >
-                  <Token c={{ ...m, kind: 'monster', side }} />
-                  <span>{m.name}</span>
-                  <small>{ownMonsters.includes(m) && 'Own · '}AC {m.ac} · HP {m.hp}{crOf(m) && ` · CR ${crOf(m)}`}</small>
-                </li>
-              ))}
-            </ul>
-          )}
-        </label>
+        <MonsterField
+          label="Name" value={name} search={kind === 'monster'} side={side} ownMonsters={ownMonsters} inputRef={nameInput}
+          placeholder={kind === 'monster' ? 'Type to search' : 'Character name'} onPick={pick}
+          onText={(text) => {
+            setName(text)
+            setMessage('')
+            setAdded(0)
+          }}
+        />
         {kind === 'monster' ? (
           <SelectField label="Creature type" value={type} onChange={setType} options={CREATURE_TYPES} none="Not set" />
         ) : (
